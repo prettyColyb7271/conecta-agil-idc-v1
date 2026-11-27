@@ -1,0 +1,65 @@
+flowchart LR
+  subgraph client["Cliente"]
+    start["Inicia solicitud"]
+    privacy["Acepta privacidad<br/>captura datos"]
+    reqs["Aporta requisitos<br/>R01–R09"]
+    physical["Firma F-01/F-02<br/>en persona"]
+    fixes["Corrige los documentos<br/>que le corresponden"]
+  end
+
+  subgraph idc["Gestor IDC"]
+    create["Registra expediente<br/>y responsable"]
+    gate1["Gate 1<br/>Registro completo y privacidad"]
+    review["Revisa R01–R09<br/>genera F-01–F-06"]
+    gate2["Gate 2<br/>Requisitos listos para firma"]
+    mark["Marca F-01/F-02<br/>para firma"]
+    uploadScan["Carga escaneos R01/R07"]
+    r10r11["Después de instalar:<br/>carga R10 y R11"]
+    receipt["Registra PDF de acuse<br/>medio + número CFE"]
+    gate4["Gate 4<br/>Ingreso a CFE"]
+    resolution["Registra oficio<br/>resultado + vigencia + PDF"]
+    gate5["Gate 5<br/>Oficio resolutivo"]
+    contract["Registra contrato PDF"]
+    gate6["Gate 6<br/>Contrato"]
+    ureq["Revisa U01–U17"]
+    uiieVisit["Registra visita UIIE<br/>y certificado"]
+    gate7["Gate 7<br/>Inspección"]
+    assets["Registra medidor,<br/>interconexión y alta"]
+    gate8["Gate 8<br/>Cierre del expediente"]
+  end
+
+  subgraph other["Otro Gestor IDC"]
+    verify["Verifica escaneo<br/>distinto del cargador"]
+    closeFinal["Cierra Gate 8<br/>distinto del responsable"]
+  end
+
+  subgraph cfe["CFE"]
+    cfeReceive["Recibe expediente"]
+    outcome{"¿Resultado del oficio?"}
+    favorable["Favorable"]
+    conditional["Condicionado"]
+    unfavorable["No favorable<br/>no permite cerrar Gate 5"]
+    incomplete{"¿Reporta incompleto?"}
+  end
+
+  subgraph external["UVIE / UIIE"]
+    uvie["Emite dictamen UVIE"]
+    inspect["Realiza inspección UIIE<br/>emite certificado"]
+  end
+
+  start --> create --> privacy --> gate1 --> reqs --> review --> gate2
+  review -->|observado| fixes --> review
+  gate2 --> mark --> physical --> uploadScan --> verify --> gate3["Gate 3<br/>Firma presencial"]
+  gate3 --> r10r11 --> uvie --> cfeReceive --> receipt --> incomplete
+  incomplete -->|No| gate4
+  incomplete -.->|Sí · ★ D10/A2b, aún no integrado aquí| selective["Reproceso selectivo:<br/>solo R marcados observados;<br/>feedback cliente + nota IDC;<br/>reabre Gate 2 y exige acuse nuevo"]
+  selective -.-> fixes
+  gate4 --> resolution --> outcome
+  outcome --> favorable --> gate5
+  outcome --> conditional --> subgate["Gestor carga evidencia<br/>del subgate"] --> gate5
+  outcome --> unfavorable
+  gate5 --> contract --> gate6 --> ureq --> inspect --> uiieVisit --> gate7
+  gate7 --> assets --> closeFinal --> gate8 --> done["Expediente cerrado"]
+
+  classDef future stroke-dasharray: 5 5,color:#666;
+  class selective future;

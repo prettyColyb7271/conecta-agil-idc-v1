@@ -1,0 +1,35 @@
+flowchart LR
+  access["Acceso común<br/>Inicio · Registro · Contraseña<br/>Preferencias locales"]
+
+  subgraph client["Cliente"]
+    portal["/portal<br/>Inicio, captura y requisitos"]
+    docs["/portal/formatos<br/>Formatos CFE y cargas"]
+  end
+
+  subgraph manager["Gestor IDC"]
+    home["/gestor<br/>Proyectos, pendientes y revisión"]
+    projects["/gestor/proyectos<br/>Alta de expediente"]
+    users["/gestor/usuarios<br/>Solicitudes de cuenta"]
+    a2["★ A2 · Eventos externos G3–G7<br/>pendiente de integrar en desarrollo"]
+  end
+
+  subgraph security["Administrador de seguridad"]
+    adminHome["/admin<br/>Marcador de fase"]
+    accounts["/admin/usuarios<br/>Metadatos y acciones de cuenta"]
+    accessLog["/admin/accesos<br/>Bitácora de metadatos"]
+    mfa["/seguridad<br/>Vinculación MFA TOTP"]
+  end
+
+  access --> portal
+  access --> home
+  access --> adminHome
+  portal --> docs
+  home --> projects
+  home --> users
+  home -.-> a2
+  adminHome --> accounts
+  adminHome --> accessLog
+  adminHome --> mfa
+
+  classDef future stroke-dasharray: 5 5,color:#666;
+  class a2 future;

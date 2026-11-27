@@ -1,0 +1,22 @@
+sequenceDiagram
+  participant G as Gestor IDC
+  participant C as Cliente
+  participant O as Otro Gestor IDC
+  participant API as API / expediente
+
+  Note over G,API: Gate 2 queda disponible después de cerrar Gate 1
+  G->>API: Genera F-01/F-02
+  G->>API: action=print + formatCode + versionId
+  API-->>G: R01/R07 en pendiente_firma_presencial
+  C->>C: Firma F-01 y F-02 en persona
+  G->>API: Carga escaneo con requirementCode + sourceVersionId
+  API-->>G: R01/R07 en escaneo_recibido
+  G->>API: Solicita verify_scan de su propio escaneo
+  API-->>G: Respuesta 409: debe verificarlo otro Gestor IDC
+  O->>API: verify_scan con versionId del escaneo
+  API-->>O: escaneo_verificado_idc
+  G->>API: Sube evidencia firma_presencial
+  G->>API: Completa el mismo evento con fecha, lugar y firmantes
+  API-->>G: Un evento de firma actualizado y auditado
+  G->>API: Solicita cerrar Gate 2
+  API-->>G: Cierre si R01/R07 están verificados y existe la firma

@@ -1,0 +1,35 @@
+stateDiagram-v2
+  direction LR
+  [*] --> requerido
+  requerido --> cargado: Cliente o IDC sube archivo
+  requerido --> pdf_generado: IDC genera formato
+  cargado --> validado_idc: IDC valida; no es quien lo cargó
+  cargado --> observado: IDC observa con motivo
+  cargado --> no_aplica_justificado: IDC justifica no aplica
+  observado --> cargado: Cliente/IDC sube nueva versión
+  validado_idc --> cargado: Nueva carga sustituye estado vigente
+  no_aplica_justificado --> cargado: Se carga evidencia
+  pdf_generado --> pendiente_firma_presencial: IDC marca para imprimir
+  pendiente_firma_presencial --> escaneo_recibido: IDC carga escaneo firmado
+  escaneo_recibido --> escaneo_verificado_idc: Otro Gestor IDC verifica
+
+  state "en_captura" as en_captura
+  state "en_revision_idc" as en_revision_idc
+  state "invalidado_por_cambio" as invalidado_por_cambio
+  state "ingresado_con_acuse" as ingresado_con_acuse
+  state "vencido / archivado" as otros
+
+  pdf_generado --> invalidado_por_cambio: Cambio material invalida documento generado
+  invalidado_por_cambio --> requerido: Requisito generado vuelve a requerirse
+
+  note right of invalidado_por_cambio
+    En cambios materiales de datos, el código invalida el registro de documento generado
+    F-01/F-02, pone de nuevo su requisito en requerido y conserva change_reason
+    en las versiones. No significa que toda carga ordinaria pase por este estado.
+  end note
+
+  note left of en_captura
+    en_captura, en_revision_idc, ingresado_con_acuse, vencido y archivado
+    están admitidos por el esquema; no todos tienen una transición activa
+    en la interfaz/flujo de esta rama. El acuse se guarda como evento externo.
+  end note
