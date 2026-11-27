@@ -4,19 +4,31 @@ sequenceDiagram
   participant O as Otro Gestor IDC
   participant API as API / expediente
 
-  Note over G,API: Gate 2 queda disponible después de cerrar Gate 1
+  Note over G,API: Gate 3 · Cita única de firma queda disponible después de cerrar Gate 2
   G->>API: Genera F-01/F-02
-  G->>API: action=print + formatCode + versionId
+  G->>API: Marca versión para imprimir
   API-->>G: R01/R07 en pendiente_firma_presencial
   C->>C: Firma F-01 y F-02 en persona
-  G->>API: Carga escaneo con requirementCode + sourceVersionId
+  G->>API: Carga escaneo con requisito y versión fuente
   API-->>G: R01/R07 en escaneo_recibido
-  G->>API: Solicita verify_scan de su propio escaneo
+  G->>API: Solicita verificar su propio escaneo
   API-->>G: Respuesta 409: debe verificarlo otro Gestor IDC
-  O->>API: verify_scan con versionId del escaneo
+  O->>API: Verifica escaneo firmado
   API-->>O: escaneo_verificado_idc
-  G->>API: Sube evidencia firma_presencial
-  G->>API: Completa el mismo evento con fecha, lugar y firmantes
-  API-->>G: Un evento de firma actualizado y auditado
-  G->>API: Solicita cerrar Gate 2
-  API-->>G: Cierre si R01/R07 están verificados y existe la firma
+  G->>API: Registra evidencia de firma presencial
+  G->>API: Registra fecha, lugar y firmantes
+  API-->>G: Evento de firma auditado
+
+  alt R01 o R07 fue observado en un reproceso CFE
+    G->>API: Genera nueva versión de F-01 o F-02
+    C->>C: Firma el formato actualizado en persona
+    G->>API: Carga nuevo escaneo firmado
+    O->>API: Verifica el nuevo escaneo
+    G->>API: Registra una nueva firma presencial
+    API-->>G: La firma anterior no satisface el reinicio
+  else R01 y R07 no fueron observados
+    API-->>G: Se conservan las firmas verificadas
+  end
+
+  G->>API: Solicita cerrar Gate 3
+  API-->>G: Cierre si R01/R07 están verificados<br/>y existe la firma presencial vigente

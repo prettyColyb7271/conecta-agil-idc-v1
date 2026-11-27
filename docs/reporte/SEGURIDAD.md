@@ -1,6 +1,6 @@
 # 9. Seguridad y control
 
-Este resumen se limita a controles observables en el código de `desarrollo` (`d29d462`). No es una certificación ni sustituye una revisión de despliegue, configuración, sistema operativo o almacenamiento.
+Este resumen se limita a controles observables en el código de `desarrollo` (`3554d68`, A2 + A3/A3b). No es una certificación ni sustituye una revisión de despliegue, configuración, sistema operativo o almacenamiento.
 
 | Control | Implementación y límites | Fuente |
 |---|---|---|
@@ -14,7 +14,7 @@ Este resumen se limita a controles observables en el código de `desarrollo` (`d
 | Validación de origen | Las escrituras sensibles requieren encabezado `Origin`; se acepta solo origen de la solicitud/host o valores configurados (`PUBLIC_BASE_URL`, `ALLOWED_ORIGINS`). Origen faltante o no permitido devuelve 403. | `lib/auth.ts` (`assertSameOrigin`) y Route Handlers |
 | Control de acceso a expediente | Los datos y archivos se obtienen mediante funciones de acceso al expediente y se filtran por usuario/rol; las rutas administrativas no incluyen el rol admin en los endpoints de contenido. | `lib/data/expedientes.ts`, `lib/data/documents.ts`, `app/api/expedientes/`, `app/api/documents/` |
 | Cuatro ojos | Un Gestor IDC no puede validar un documento que subió; tampoco puede verificar su propio escaneo firmado. El cierre de G7 exige un Gestor IDC distinto de la persona responsable del expediente. | `lib/data/documents.ts`, `lib/data/gates.ts`, `components/LocalGestorReview.tsx` |
-| Auditoría | Las acciones se añaden a `audit_events`; migración `001_inicial.sql` crea triggers que rechazan `UPDATE` y `DELETE` sobre la bitácora. Registra metadatos, no es un registro de contenido del archivo. | `lib/auth.ts` (`auditEvent`), migración `001_inicial.sql` |
+| Auditoría | Las acciones se añaden a `audit_events`; migración `001_inicial.sql` crea triggers que rechazan `UPDATE` y `DELETE` sobre la bitácora. Las consultas autorizadas al detalle y la apertura del portal del cliente también registran `consulta_detalle_expediente` con `metadata_json` vacío; no guardan el contenido consultado. | `lib/auth.ts` (`auditEvent`), `app/api/expedientes/[id]/route.ts`, `app/portal/datos.ts`, migración `001_inicial.sql`; base `3554d68` |
 | Integridad de archivos | Al cargar un archivo se registra su SHA-256, tamaño, MIME y autor; el adaptador local comprueba que la clave de almacenamiento permanezca dentro de la raíz configurada. La huella detecta diferencias, no cifra el documento. | `lib/data/documents.ts`, `lib/adapters/local.ts` |
 | Cookies | Cookies de sesión `httpOnly`, `sameSite=lax`, con expiración y atributo `secure` cuando la petición usa HTTPS. | `lib/auth.ts` (`sessionCookieOptions`) |
 | Privacidad frente a admin | `admin_seguridad` consulta cuentas y metadatos de acceso, pero la API le niega lista/detalle de expedientes, documentos, requisitos y archivos. No se debe confundir la administración de seguridad con acceso al contenido. | `app/api/expedientes/route.ts`, `app/api/expedientes/[id]/route.ts`, `app/api/admin/` |
@@ -22,6 +22,8 @@ Este resumen se limita a controles observables en el código de `desarrollo` (`d
 ## Figura 8 · Acceso y autorización
 
 Fuente Mermaid: [`diagramas/figura8-acceso.mmd`](diagramas/figura8-acceso.mmd). El diagrama representa la configuración local; el modo demo es un flujo ilustrativo separado.
+
+![Figura 8 · Acceso y autorización](diagramas/figura8-acceso.png)
 
 ## Límites importantes
 

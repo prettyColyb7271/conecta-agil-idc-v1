@@ -2,15 +2,18 @@ flowchart LR
   access["Acceso común<br/>Inicio · Registro · Contraseña<br/>Preferencias locales"]
 
   subgraph client["Cliente"]
-    portal["/portal<br/>Inicio, captura y requisitos"]
-    docs["/portal/formatos<br/>Formatos CFE y cargas"]
+    portal["/portal<br/>Expediente, avance y aviso de vigencia<br/>sin metas ilustrativas en local"]
+    docs["/portal/formatos<br/>Formatos, cargas y reproceso CFE<br/>feedback visible; notas internas ocultas"]
+    fullDocs["Panel desplegable<br/>R01–R11 en orden<br/>semáforo y “Le toca a”"]
   end
 
   subgraph manager["Gestor IDC"]
-    home["/gestor<br/>Proyectos, pendientes y revisión"]
+    home["/gestor<br/>Proyectos, pendientes y datos reales en local<br/>alerta de vigencia por expediente"]
     projects["/gestor/proyectos<br/>Alta de expediente"]
     users["/gestor/usuarios<br/>Solicitudes de cuenta"]
-    a2["★ A2 · Eventos externos G3–G7<br/>pendiente de integrar en desarrollo"]
+    review["Detalle del expediente<br/>Gate 1–8, firma y reproceso selectivo"]
+    events["Registrar eventos<br/>Gates 4–8 · oficio con vigencia calendario"]
+    status["Encabezado de carga/error<br/>“Cargando…” · Reintentar"]
   end
 
   subgraph security["Administrador de seguridad"]
@@ -24,12 +27,12 @@ flowchart LR
   access --> home
   access --> adminHome
   portal --> docs
+  docs --> fullDocs
   home --> projects
   home --> users
-  home -.-> a2
+  home --> review
+  review --> events
+  review --> status
   adminHome --> accounts
   adminHome --> accessLog
   adminHome --> mfa
-
-  classDef future stroke-dasharray: 5 5,color:#666;
-  class a2 future;

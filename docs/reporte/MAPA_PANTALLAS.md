@@ -2,11 +2,13 @@
 
 ## Base de lectura
 
-Mapa de la navegación y páginas presentes en `desarrollo` (`d29d462`). No presupone las pantallas A2/A3 que no están integradas en esa rama. Los enlaces de fuente apuntan al código de esta aplicación.
+Mapa de la navegación y páginas de la aplicación en `desarrollo` (`3554d68`, A2 + A3/A3b). Los enlaces de fuente apuntan al código de esta base; las ★ del apartado final identifican solo trabajo futuro.
 
 ## Figura 3 · Mapa por perfil
 
 Fuente Mermaid: [`diagramas/figura3-pantallas-por-perfil.mmd`](diagramas/figura3-pantallas-por-perfil.mmd).
+
+![Figura 3 · Pantallas actuales por perfil](diagramas/figura3-pantallas-por-perfil.png)
 
 ## Acceso compartido
 
@@ -52,35 +54,39 @@ Pantalla de vinculación TOTP restringida al administrador de seguridad, quien t
 
 ### Inicio — `/portal`
 
-Muestra el expediente visible del cliente, su avance, captura y requisitos. Las observaciones con visibilidad `interno_idc` se excluyen del objeto que se entrega al portal; el cliente solo recibe las observaciones `cliente`. Fuente: [`app/portal/page.tsx`](../../app/portal/page.tsx), [`app/portal/datos.ts`](../../app/portal/datos.ts).
+Muestra el expediente visible del cliente, su avance, captura y requisitos. Las observaciones con visibilidad `interno_idc` se excluyen del objeto que se entrega al portal; el cliente solo recibe las observaciones `cliente`. Al abrir el portal se registra `consulta_detalle_expediente` sin contenido en `audit_events`. El local usa datos del expediente y no muestra las metas ilustrativas del anteproyecto; esas tarjetas aparecen solo en demo como “Metas del proyecto” y con valores “Meta: …”. Fuentes: [`app/portal/page.tsx`](../../app/portal/page.tsx), [`app/portal/datos.ts`](../../app/portal/datos.ts), [`app/portal/LocalPortal.tsx`](../../app/portal/LocalPortal.tsx), [`app/portal/PortalClient.tsx`](../../app/portal/PortalClient.tsx).
 
 **Qué se puede hacer aquí**
 - Aceptar el aviso de privacidad y completar los datos del expediente.
-- Consultar estado, documentos y observaciones visibles.
+- Consultar estado en Gate 1–8, documentos y observaciones visibles; los errores de API se traducen a la numeración visible.
+- Ver el aviso contextual de vigencia del oficio CFE mientras Gate 6 no esté cerrado.
 - Cargar documentos cuando el catálogo y la etapa permiten participación del cliente.
 
 ### Formatos CFE — `/portal/formatos`
 
-Lista formatos/documentos vinculados al expediente y expone la carga permitida al cliente. La generación y acciones de firma las controla el flujo IDC, no una firma electrónica del cliente dentro de la página. Fuente: [`app/portal/formatos/page.tsx`](../../app/portal/formatos/page.tsx).
+Lista formatos/documentos vinculados al expediente y expone la carga permitida al cliente. En el reproceso CFE presenta la retroalimentación individual y solo los requisitos observados como pendientes; el panel desplegable permite consultar los 11 documentos en orden. No entrega las notas internas IDC. Las fechas se muestran en `dd/mm/aaaa`. La generación y acciones de firma las controla el flujo IDC, no una firma electrónica del cliente dentro de la página. Fuentes: [`app/portal/formatos/page.tsx`](../../app/portal/formatos/page.tsx), [`components/ReprocesoCfe.tsx`](../../components/ReprocesoCfe.tsx), [`lib/data/documents.ts`](../../lib/data/documents.ts).
 
 **Qué se puede hacer aquí**
 - Consultar formatos y documentos autorizados.
 - Subir requisitos cuya integración incluye al cliente.
 - Revisar observaciones publicadas para el cliente.
+- Ver quién debe corregir cada documento (“Le toca a”) y su semáforo durante un reproceso.
 
 ## Gestor IDC (`coordinador_idc`)
 
 ### Inicio y revisión — `/gestor`
 
-En modo local, el resumen de proyectos y los pendientes se cargan de expedientes de la base. Los indicadores y la serie temporal siguen siendo datos ilustrativos en el componente; no son métricas reales de desempeño. La revisión local muestra G0–G7, requisitos y el flujo de firma G2. Fuente: [`app/gestor/page.tsx`](../../app/gestor/page.tsx), [`components/GestorInicio.tsx`](../../components/GestorInicio.tsx), [`components/LocalGestorReview.tsx`](../../components/LocalGestorReview.tsx).
+En modo local, proyectos, pendientes e indicadores se calculan con los expedientes de la base: distribución por Gate, semáforo, días promedio de registro a acuse/alta y expedientes con evento `cfe_incompleto`. Sin expedientes se muestra “Aún no hay datos”. En demo se mantienen las metas y tendencias ilustrativas. La tabla y revisión muestran Gate 1–8 con su nombre, eventos externos, firma, reproceso selectivo D10 y alertas contextuales de vigencia. El detalle registra `consulta_detalle_expediente` en auditoría sin guardar contenido. Fuentes: [`app/gestor/page.tsx`](../../app/gestor/page.tsx), [`components/GestorInicio.tsx`](../../components/GestorInicio.tsx), [`components/LocalGestorReview.tsx`](../../components/LocalGestorReview.tsx), [`components/RegistrarEventos.tsx`](../../components/RegistrarEventos.tsx), [`lib/gate-display.ts`](../../lib/gate-display.ts), [`app/api/expedientes/[id]/route.ts`](../../app/api/expedientes/[id]/route.ts).
 
 **Qué se puede hacer aquí**
 - Filtrar proyectos por semáforo y revisar pendientes.
-- Dar seguimiento al expediente y a su Gate actual.
+- Dar seguimiento al expediente y a su Gate actual; el detalle muestra “Cargando…” o “No se pudo cargar el avance” y ofrece “Reintentar” cuando falla la carga.
 - Validar u observar requisitos y justificar “no aplica”.
 - Generar formatos y completar el flujo de firma G2 con verificación por otro gestor.
+- Registrar eventos de los Gates 4–8, incluida la vigencia en meses calendario del oficio; las fechas visibles se formatean `dd/mm/aaaa`.
+- En un reproceso, elegir R01–R11, ingresar retroalimentación por documento y notas internas; solo los seleccionados se observan. El sistema exige acuse nuevo tras el reinicio y firma nueva si se observó R01 o R07.
 
-★ A2: formularios de eventos externos en pantalla para G3–G7. ★ A3: indicadores reales y alertas de vigencia, entre otras correcciones visuales.
+La regla de alertas es informativa con más de 10 días y roja con 10 días o menos, incluido el vencido; desaparece al cerrar Gate 6. Fuentes: [`lib/vigencia-oficio.ts`](../../lib/vigencia-oficio.ts), [`lib/data/gates.ts`](../../lib/data/gates.ts), [`components/AlertaVigenciaOficio.tsx`](../../components/AlertaVigenciaOficio.tsx).
 
 ### Proyectos — `/gestor/proyectos`
 
@@ -134,3 +140,7 @@ Permite enrolar MFA TOTP para el administrador. No presenta herramientas de lect
 ## Roles sin una pestaña activa
 
 `gestor_tramites_cfe` permanece en el enum por compatibilidad histórica y redirige a `/gestor`; no tiene pestañas propias en `AppShell`. CFE y UVIE/UIIE no son usuarios con acceso a la aplicación.
+
+## Trabajo futuro marcado en el mapa
+
+★ A4 · Zoho Projects; ★ A5 · kit y capturas; ★ A6 · cuentas y correo de presentación; ★ D1 · chat cliente–Gestor IDC; ★ D2 · almacenamiento, exportación e integridad; ★ D3 · servidor del piloto. La integración con Zoho no está activa en `3554d68` (`lib/adapters/local.ts`).

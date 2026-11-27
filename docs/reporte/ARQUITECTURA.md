@@ -2,7 +2,7 @@
 
 ## Alcance de esta descripción
 
-Este documento describe el árbol de trabajo `desarrollo` disponible en el commit `d29d462` (A1 integrado). No se encontraron en esa rama los cambios de A2 (`645dc98`, rama `paso-a2`) ni un commit A3. Por eso, las pantallas de registro de eventos G3–G7 y las mejoras previstas en A3 no se presentan como disponibles en esta versión. Los cambios de ramas posteriores se identifican con ★ y su paso.
+Este documento describe la aplicación integrada en `desarrollo` en el commit `3554d68` (A2, A3 y A3b). `docs-reporte` se rebasó sobre esa base y los cambios de esta rama son documentales. Las pantallas de eventos externos, el reproceso selectivo, las alertas de vigencia y los indicadores reales descritos abajo se cotejaron con el código de ese commit. La ★ se reserva para trabajo futuro: A4, A5, A6, D1, D2 y D3.
 
 ## 6.1 Tecnologías
 
@@ -35,6 +35,8 @@ Versiones declaradas en [`package.json`](../../package.json). Los rangos con `^`
 
 La fuente editable de la **Figura 1** está en [`diagramas/figura1-arquitectura.mmd`](diagramas/figura1-arquitectura.mmd). Zoho aparece punteado como trabajo futuro, no como una conexión activa.
 
+![Figura 1 · Arquitectura actual](diagramas/figura1-arquitectura.png)
+
 ## 6.3 Inventario de API
 
 Los permisos indicados corresponden a los controles del código de esta rama. “Cliente/IDC con acceso” significa que además se valida la pertenencia o asignación del expediente. Ninguna ruta concede acceso al contenido de un expediente al rol `admin_seguridad`.
@@ -54,7 +56,7 @@ Los permisos indicados corresponden a los controles del código de esta rama. �
 | `GET`, `POST` | `/api/auth/mfa` | Usuario autenticado; MFA local | Consulta, inicia, confirma o desactiva MFA para la propia cuenta. |
 | `GET` | `/api/expedientes` | Cliente o IDC | Lista expedientes visibles para el usuario; IDC recibe opciones de asignación. |
 | `POST` | `/api/expedientes` | Gestor IDC | Crea expediente y asigna cliente/responsable. |
-| `GET` | `/api/expedientes/[id]` | Cliente/IDC con acceso | Lee datos y avance del expediente. |
+| `GET` | `/api/expedientes/[id]` | Cliente/IDC con acceso | Lee datos y avance del expediente y registra la consulta del detalle en auditoría, sin contenido (`app/api/expedientes/[id]/route.ts`). |
 | `PATCH` | `/api/expedientes/[id]` | Cliente/IDC con acceso, según acción | Actualiza captura del cliente, corrige datos como IDC o cambia asignación. |
 | `POST` | `/api/expedientes/[id]/privacy` | Cliente propietario | Registra aceptación del aviso de privacidad. |
 | `GET` | `/api/expedientes/[id]/requirements/[code]` | Cliente/IDC con acceso | Consulta requisito, versión y observaciones permitidas para el rol. |
@@ -71,7 +73,7 @@ Los permisos indicados corresponden a los controles del código de esta rama. �
 | `GET`, `POST` | `/api/templates` | Gestor IDC | Lista y administra versiones de plantillas. |
 | `GET` | `/api/templates/[id]` | Gestor IDC | Lee/descarga una plantilla autorizada. |
 
-La UI actual de Gestor en esta rama implementa revisión de requisitos y firma G2; la pantalla no presenta todavía el flujo completo de eventos de G3–G7. ★ La UI de eventos G3–G7 corresponde a A2; el reproceso selectivo D10 está en la rama `paso-a2`, commit `645dc98`, pendiente de integración en esta copia de `desarrollo`.
+La pantalla del Gestor incluye eventos externos en los Gates 4–8, formularios de firma, y reproceso CFE selectivo D10; el portal presenta los documentos y observaciones que corresponden al cliente. El helper `lib/gate-display.ts` traduce códigos internos G0–G7 a “Gate 1–8” en mensajes visibles, sin cambiar los códigos almacenados (`components/LocalGestorReview.tsx`, `components/RegistrarEventos.tsx`, `app/portal/LocalPortal.tsx`).
 
 ## 6.4 Modelo de datos
 
@@ -107,5 +109,19 @@ Fuente: migraciones [`lib/db/migrations/`](../../lib/db/migrations/), de `001_in
 En modo local, la base y los archivos están bajo `LOCAL_DATA_DIR` (por defecto `%LOCALAPPDATA%\ConectaAgil`), fuera de la carpeta de la aplicación. La base se llama `conecta-agil.sqlite`; los adjuntos se guardan bajo `documents/`. El directorio puede cambiarse por configuración, así que el valor efectivo debe verificarse en el equipo que ejecute el piloto. La aplicación advierte si se apunta a OneDrive.
 
 El acceso se restringe por sesión, rol y pertenencia/asignación del expediente; las descargas se autorizan antes de resolver el archivo. Las versiones registran tamaño, MIME, autor y SHA-256. Las cookies de sesión son `httpOnly`, `sameSite=lax` y usan `secure` cuando la conexión llega por HTTPS. La auditoría impide `UPDATE` y `DELETE` con triggers SQLite. Estas medidas no equivalen a cifrado de la base ni del almacenamiento en reposo: el cifrado en reposo y las políticas de respaldo/retención siguen siendo decisiones de infraestructura.
+
+Las visitas autorizadas al detalle del expediente por el Gestor IDC y la apertura del portal del cliente registran `consulta_detalle_expediente` en `audit_events`; `metadata_json` queda vacío para esos eventos. La auditoría registra quién y qué expediente consultó, no el contenido del expediente (`app/api/expedientes/[id]/route.ts`, `app/portal/datos.ts`, `lib/auth.ts`).
+
+## 6.6 Flujo, fechas e indicadores actuales
+
+- **Reproceso CFE selectivo:** el Gestor selecciona requisitos R01–R11 y proporciona retroalimentación individual; solo esos requisitos se observan y se reinicia su validación. Las notas internas tienen visibilidad `interno_idc`; el portal recibe únicamente notas de cliente. El reproceso reabre el Gate 2 y bloquea los posteriores; el Gate 4 requiere un acuse registrado después del último reinicio. Si R01 o R07 fue observado, se exige una nueva firma presencial y escaneo verificado antes de cerrar el Gate 3 (`lib/data/gates.ts`, `components/RegistrarEventos.tsx`, `components/ReprocesoCfe.tsx`, `tests/e2e/corrida-ui-g0-g7.mjs`).
+- **Vigencia y fechas:** `sumarMesesCalendario` calcula meses de calendario y ajusta al último día cuando el mes destino no tiene el día original. El oficio favorable o condicionado muestra vencimiento y días restantes mientras el Gate 6 no esté cerrado: más de 10 días es informativo; 10 o menos y el vencido usan alerta roja. Las fechas visibles de esos avisos, el panel de reproceso y la revisión de eventos se formatean `dd/mm/aaaa` con `formatoFecha` (`lib/fechas.ts`, `lib/vigencia-oficio.ts`, `lib/data/documents.ts`, `lib/data/gates.ts`, `components/AlertaVigenciaOficio.tsx`, `components/ReprocesoCfe.tsx`).
+- **Indicadores locales:** `/gestor` calcula expedientes por Gate, semáforo, días promedio desde registro hasta acuse y alta, y expedientes con evento `cfe_incompleto`. Los datos se leen de la base local; si no hay expedientes se muestra “Aún no hay datos”. En demo, los indicadores ilustrativos se suministran desde `data/mock.ts` (`app/gestor/page.tsx`, `components/GestorInicio.tsx`).
+- **Metas del anteproyecto:** las tarjetas de metas del portal del cliente se muestran únicamente en demo, bajo “Metas del proyecto” y con el prefijo “Meta:”. En modo local no se presentan como resultados (`app/portal/PortalClient.tsx`, `app/portal/LocalPortal.tsx`).
+- **Carga de la revisión:** el encabezado del detalle distingue “Cargando…” y “No se pudo cargar el avance”, y ofrece “Reintentar” en caso de error (`components/LocalGestorReview.tsx`, `lib/semaforo.ts`).
+
+La secuencia de firma que aplica estos estados está en la **Figura 6**; sus fuentes editables y renderizadas son [`diagramas/figura6-flujo-firma.mmd`](diagramas/figura6-flujo-firma.mmd) y [`diagramas/figura6-flujo-firma.png`](diagramas/figura6-flujo-firma.png). La regla de firma posterior a reprocesar R01/R07 está en `lib/data/gates.ts` y se ejercita en `tests/e2e/corrida-ui-g0-g7.mjs`.
+
+![Figura 6 · Flujo de firma y reproceso de R01/R07](diagramas/figura6-flujo-firma.png)
 
 ★ A4: outbox e integración de Zoho. ★ A5: kit reproducible de datos de ensayo. ★ A6: cuentas/correo de presentación. ★ D1: chat cliente–Gestor IDC. ★ D2: gestión de exportación, integridad y respaldo. ★ D3: decisión del servidor del piloto.

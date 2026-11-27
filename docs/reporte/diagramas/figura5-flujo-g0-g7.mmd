@@ -1,4 +1,4 @@
-flowchart LR
+flowchart TD
   subgraph client["Cliente"]
     start["Inicia solicitud"]
     privacy["Acepta privacidad<br/>captura datos"]
@@ -9,23 +9,24 @@ flowchart LR
 
   subgraph idc["Gestor IDC"]
     create["Registra expediente<br/>y responsable"]
-    gate1["Gate 1<br/>Registro completo y privacidad"]
+    gate1["Gate 1<br/>Registro y captura"]
     review["Revisa R01–R09<br/>genera F-01–F-06"]
-    gate2["Gate 2<br/>Requisitos listos para firma"]
-    mark["Marca F-01/F-02<br/>para firma"]
+    gate2["Gate 2<br/>Listo para firma"]
+    mark["Prepara F-01/F-02<br/>para firma"]
     uploadScan["Carga escaneos R01/R07"]
-    r10r11["Después de instalar:<br/>carga R10 y R11"]
-    receipt["Registra PDF de acuse<br/>medio + número CFE"]
-    gate4["Gate 4<br/>Ingreso a CFE"]
-    resolution["Registra oficio<br/>resultado + vigencia + PDF"]
+    r10r11["Después de instalar:<br/>valida R10 y R11"]
+    receipt["Registra acuse posterior<br/>al último reinicio CFE"]
+    gate4["Gate 4<br/>UVIE e ingreso a CFE"]
+    resolution["Registra oficio<br/>resultado + meses calendario + PDF"]
     gate5["Gate 5<br/>Oficio resolutivo"]
-    contract["Registra contrato PDF"]
-    gate6["Gate 6<br/>Contrato"]
+    alert["Aviso de vigencia<br/>favorable/condicionado<br/>rojo con ≤10 días o vencido"]
+    contract["Registra contrato firmado"]
+    gate6["Gate 6<br/>Firma de contratos"]
     ureq["Revisa U01–U17"]
     uiieVisit["Registra visita UIIE<br/>y certificado"]
-    gate7["Gate 7<br/>Inspección"]
+    gate7["Gate 7<br/>Inspección UIIE"]
     assets["Registra medidor,<br/>interconexión y alta"]
-    gate8["Gate 8<br/>Cierre del expediente"]
+    gate8["Gate 8<br/>Medidor y alta"]
   end
 
   subgraph other["Otro Gestor IDC"]
@@ -49,17 +50,18 @@ flowchart LR
 
   start --> create --> privacy --> gate1 --> reqs --> review --> gate2
   review -->|observado| fixes --> review
-  gate2 --> mark --> physical --> uploadScan --> verify --> gate3["Gate 3<br/>Firma presencial"]
+  gate2 --> mark --> physical --> uploadScan --> verify --> gate3["Gate 3<br/>Cita única de firma"]
   gate3 --> r10r11 --> uvie --> cfeReceive --> receipt --> incomplete
   incomplete -->|No| gate4
-  incomplete -.->|Sí · ★ D10/A2b, aún no integrado aquí| selective["Reproceso selectivo:<br/>solo R marcados observados;<br/>feedback cliente + nota IDC;<br/>reabre Gate 2 y exige acuse nuevo"]
-  selective -.-> fixes
+  incomplete -->|Sí| selective["Reproceso selectivo:<br/>solo R01–R11 elegidos se observan;<br/>retroalimentación por documento;<br/>notas internas privadas;<br/>reabre Gate 2 y bloquea los posteriores"]
+  selective --> fixes --> review
+  selective -.->|si se eligió R01 o R07| resign["Requiere generar formato y registrar<br/>nueva firma + escaneo verificado"]
+  resign -.-> mark
   gate4 --> resolution --> outcome
   outcome --> favorable --> gate5
   outcome --> conditional --> subgate["Gestor carga evidencia<br/>del subgate"] --> gate5
   outcome --> unfavorable
+  gate5 -.-> alert
+  alert -.->|"hasta cerrar Gate 6"| gate6
   gate5 --> contract --> gate6 --> ureq --> inspect --> uiieVisit --> gate7
   gate7 --> assets --> closeFinal --> gate8 --> done["Expediente cerrado"]
-
-  classDef future stroke-dasharray: 5 5,color:#666;
-  class selective future;
