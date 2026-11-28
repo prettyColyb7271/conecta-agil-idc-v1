@@ -1,8 +1,8 @@
 # Paso Docs · actualización del material técnico
 
-**Estado:** 🟡 Implementado; pendiente de revisión del supervisor.  
-**Rama:** `paso-docs`.  
-**Base de código:** `desarrollo` en `45253f9`; merge documental `20c57f7`.  
+**Estado:** 🟡 Implementado; pendiente de revisión del supervisor.
+**Rama:** `paso-docs`.
+**Base de código:** `desarrollo` en `45253f9`; merge documental `20c57f7`.
 **Alcance:** documentación, diagramas y capturas. No se modificó código de la aplicación.
 
 ## Cambios realizados
