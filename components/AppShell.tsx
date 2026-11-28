@@ -30,6 +30,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin/incidentes", label: "Seguridad e incidentes" },
     { href: "/admin/accesos", label: "Auditoría" },
     { href: "/admin/integraciones", label: "Integraciones" },
+    { href: "/admin/almacenamiento", label: "Almacenamiento" },
     { href: "/admin/configuracion", label: "Configuración" },
     { href: "/seguridad", label: "Mi seguridad" },
   ],

@@ -261,7 +261,7 @@ try {
   server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port)], { cwd: root, env, stdio: "ignore" });
   await waitFor(async () => (await fetch(`${base}/api/health`).then((response) => response.ok).catch(() => false)), "No inició el servidor aislado A4.");
   const health = await fetch(`${base}/api/health`).then((response) => response.json());
-  ok("schemaVersion 12 activo en health", health.schemaVersion === 12, String(health.schemaVersion));
+  ok("schemaVersion 13 activo en health", health.schemaVersion === 13, String(health.schemaVersion));
 
   const client = await login("cliente.demo@example.invalid", seeded.password);
   const manager = await login("coordinador.demo@example.invalid", seeded.password);
@@ -433,7 +433,7 @@ try {
   const version = migratedDatabase.prepare("SELECT filename FROM schema_migrations ORDER BY filename DESC LIMIT 1").get()?.filename;
   const outboxMigration = migratedDatabase.prepare("SELECT filename FROM schema_migrations WHERE filename = '009_outbox.sql'").get();
   const outboxExists = migratedDatabase.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'outbox'").get();
-  ok("db:migrate restaura outbox en una base existente y conserva sus datos (schemaVersion 12)", version === "012_a8b_contact_recovery_deactivation.sql" && Boolean(outboxMigration) && Boolean(outboxExists) &&
+  ok("db:migrate restaura outbox en una base existente y conserva sus datos (schemaVersion 13)", version === "013_integration_settings.sql" && Boolean(outboxMigration) && Boolean(outboxExists) &&
     Number(migratedDatabase.prepare("SELECT COUNT(*) AS count FROM users").get().count) === usersBefore &&
     Number(migratedDatabase.prepare("SELECT COUNT(*) AS count FROM expedientes").get().count) === expedientesBefore);
   migratedDatabase.close();
@@ -455,9 +455,11 @@ try {
   const matchingFiles = fs.readdirSync(outboxDirectory).filter((filename) => filename.endsWith(`-${failedRow.id}.json`));
   ok("el reintento envía una vez y conserva un zoho_id estable", retried.status === "enviado" &&
     sentRow?.status === "enviado" && sentRow.attempts === 2 && sentRow.zoho_id === `file:${failedRow.id}` && matchingFiles.length === 1);
-  ok("un envío ya enviado no se duplica al reintentar", (await admin.post("/api/admin/integraciones", { id: failedRow.id })).status === 409 &&
+  const duplicateRetry = await admin.post("/api/admin/integraciones", { id: failedRow.id });
+  ok("un envío ya enviado no se duplica al reintentar", duplicateRetry.status === 409 &&
     getOutboxRow(failedRow.id)?.zoho_id === `file:${failedRow.id}` &&
-    fs.readdirSync(outboxDirectory).filter((filename) => filename.endsWith(`-${failedRow.id}.json`)).length === 1);
+    fs.readdirSync(outboxDirectory).filter((filename) => filename.endsWith(`-${failedRow.id}.json`)).length === 1,
+  `status=${duplicateRetry.status}; error=${duplicateRetry.json?.error ?? "sin detalle"}; row=${getOutboxRow(failedRow.id)?.status}; attempts=${getOutboxRow(failedRow.id)?.attempts}`);
 } catch (error) {
   console.error("Error en supervisor-a4:", error);
   process.exitCode = 1;

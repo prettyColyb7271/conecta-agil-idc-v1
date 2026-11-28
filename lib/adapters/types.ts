@@ -24,6 +24,7 @@ export const TABLE_NAMES = [
   "password_recovery_codes",
   "recovery_rate_limits",
   "outbox",
+  "integration_settings",
 ] as const;
 
 export type TableName = (typeof TABLE_NAMES)[number];

@@ -81,7 +81,7 @@ try {
   const schemaVersion = Number(database.prepare("SELECT MAX(CAST(substr(filename, 1, 3) AS INTEGER)) AS version FROM schema_migrations").get().version);
   const migrationCount = Number(database.prepare("SELECT COUNT(*) AS count FROM schema_migrations WHERE filename = '011_privacy_notice_registration.sql'").get().count);
   const newRequest = database.prepare("SELECT privacy_notice_version FROM account_requests WHERE id = 'request-current'").get();
-  ok("schemaVersion llega a 12 y registra la versión aceptada", schemaVersion === 12 && migrationCount === 1 && newRequest.privacy_notice_version === "0.1-borrador");
+  ok("schemaVersion llega a 13 y registra la versión aceptada", schemaVersion === 13 && migrationCount === 1 && newRequest.privacy_notice_version === "0.1-borrador");
   database.close();
   database = undefined;
 

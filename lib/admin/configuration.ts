@@ -6,6 +6,7 @@ import { ROLE_LABEL, type Role } from "@/data/mock";
 import { getAppMode, getLocalDataDir } from "@/lib/adapters/config";
 import { getDatabase, getDatabasePath, getSchemaVersion } from "@/lib/db/sqlite";
 import { SESSION_HOURS } from "@/lib/auth";
+import { getEmailTransport, getIntegrationValue, getZohoTransport } from "@/lib/integrations/settings";
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
 
@@ -26,6 +27,8 @@ export type AdminConfiguration = {
   sessionHours: number;
   minimumPasswordLength: number;
   mfaRotationAt: string | null;
+  latestBackupAt: string | null;
+  backupCount: number;
 };
 
 function directorySize(directory: string): number {
@@ -70,14 +73,8 @@ function sizeOfDatabaseFiles(databasePath: string): number {
 
 export function getAdminConfiguration(): AdminConfiguration {
   const mode = getAppMode();
-  const configuredEmailTransport = process.env.EMAIL_TRANSPORT?.trim().toLowerCase() || "file";
-  if (configuredEmailTransport !== "file" && configuredEmailTransport !== "resend") {
-    throw new Error("EMAIL_TRANSPORT debe ser file o resend.");
-  }
-  const configuredZohoTransport = process.env.ZOHO_TRANSPORT?.trim().toLowerCase() || "file";
-  if (configuredZohoTransport !== "file" && configuredZohoTransport !== "api") {
-    throw new Error("ZOHO_TRANSPORT debe ser file o api.");
-  }
+  const configuredEmailTransport = getEmailTransport();
+  const configuredZohoTransport = getZohoTransport();
   const dataDirectory = getLocalDataDir();
   const outsideOneDrive = !dataDirectory.toLowerCase().includes("onedrive");
   let schemaVersion: number | null = null;
@@ -86,6 +83,8 @@ export function getAdminConfiguration(): AdminConfiguration {
   let zohoLastSuccessAt: string | null = null;
   let zohoFailed = 0;
   let mfaRotationAt: string | null = null;
+  let latestBackupAt: string | null = null;
+  let backupCount = 0;
 
   if (mode === "local") {
     const database = getDatabase();
@@ -103,6 +102,12 @@ export function getAdminConfiguration(): AdminConfiguration {
       "SELECT MAX(created_at) AS latest FROM audit_events WHERE event_type = 'mfa_clave_rotada'",
     ).get() as { latest: string | null };
     mfaRotationAt = rotation.latest;
+    const backups = database.prepare(`
+      SELECT MAX(created_at) AS latest, COUNT(*) AS count
+      FROM audit_events WHERE event_type = 'almacenamiento_respaldo_creado'
+    `).get() as { latest: string | null; count: number };
+    latestBackupAt = backups.latest;
+    backupCount = Number(backups.count);
   }
 
   return {
@@ -120,7 +125,7 @@ export function getAdminConfiguration(): AdminConfiguration {
     databaseBytes,
     documentsBytes,
     emailTransport: configuredEmailTransport,
-    emailSenderConfigured: Boolean(process.env.EMAIL_FROM?.trim()),
+    emailSenderConfigured: Boolean(getIntegrationValue("email_from")?.trim()),
     zohoTransport: configuredZohoTransport,
     zohoLastSuccessAt,
     zohoFailed,
@@ -128,5 +133,7 @@ export function getAdminConfiguration(): AdminConfiguration {
     sessionHours: SESSION_HOURS,
     minimumPasswordLength: 12,
     mfaRotationAt,
+    latestBackupAt,
+    backupCount,
   };
 }

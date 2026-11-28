@@ -24,6 +24,7 @@ export const TABLE_COLUMNS: Record<TableName, readonly string[]> = {
   password_recovery_codes: ["id", "request_id", "user_id", "code_hash", "expires_at", "attempts", "status", "created_at", "used_at"],
   recovery_rate_limits: ["id", "scope", "key_hash", "window_start", "attempts"],
   outbox: ["id", "event_type", "expediente_id", "payload_json", "status", "attempts", "last_error", "last_attempt_at", "zoho_id", "created_at"],
+  integration_settings: ["key", "value", "updated_by", "updated_at"],
 };
 
 export const TABLE_PRIMARY_KEYS: Record<TableName, string> = {
@@ -50,6 +51,7 @@ export const TABLE_PRIMARY_KEYS: Record<TableName, string> = {
   password_recovery_codes: "id",
   recovery_rate_limits: "id",
   outbox: "id",
+  integration_settings: "key",
 };
 
 export function assertTableName(table: string): asserts table is TableName {

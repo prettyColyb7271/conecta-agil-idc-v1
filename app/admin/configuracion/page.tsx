@@ -74,12 +74,13 @@ export default async function ConfiguracionPage() {
               <Item label="Duración de la sesión" value={`${data.sessionHours} horas`} />
               <Item label="Contraseña mínima" value={`${data.minimumPasswordLength} caracteres`} />
               <Item label="Última rotación MFA" value={formatTimestamp(data.mfaRotationAt)} />
-              <Item label="Respaldos" value="Sin respaldos automáticos — ver D2" />
+              <Item label="Último respaldo" value={formatTimestamp(data.latestBackupAt)} />
+              <Item label="Respaldos creados" value={data.backupCount} />
             </dl>
           </section>
         </div>
       </Panel>
-      <MessageBox>Configuración sensible: los cambios se hacen en el servidor, no desde esta pantalla, y nadie necesita conocer contraseñas ni abrir documentos.</MessageBox>
+      <MessageBox>Las credenciales se administran desde Integraciones. Solo se escriben y se guardan cifradas; nunca vuelven a mostrarse.</MessageBox>
     </div>
   );
 }

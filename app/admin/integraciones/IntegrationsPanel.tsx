@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { formatoFecha } from "@/lib/fechas";
 import type { OutboxEntry, ZohoProjectPreview } from "@/lib/zoho/outbox";
 import { EmptyState, MessageBox, PageHeading, Panel, SmallButton, StatusBadge } from "@/components/ui";
+import IntegrationSettingsPanel from "./IntegrationSettingsPanel";
+import type { PublicIntegrationConfiguration } from "@/lib/integrations/public-types";
 
 const eventLabels: Record<string, string> = {
   alta_expediente: "Alta de expediente",
@@ -48,10 +50,11 @@ function formatTime(value: string | null) {
     : new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(parsed);
 }
 
-export default function IntegrationsPanel({ transport, entries, projects, example }: {
+export default function IntegrationsPanel({ transport, entries, projects, configuration, example }: {
   transport: string;
   entries: OutboxEntry[];
   projects: ZohoProjectPreview[];
+  configuration: PublicIntegrationConfiguration;
   example: boolean;
 }) {
   const router = useRouter();
@@ -84,6 +87,10 @@ export default function IntegrationsPanel({ transport, entries, projects, exampl
     ["enviado", "Enviados"],
     ["fallido", "Fallidos"],
   ];
+  const latestSuccess = entries
+    .filter((entry) => entry.status === "enviado")
+    .sort((left, right) => (right.lastAttemptAt ?? right.createdAt).localeCompare(left.lastAttemptAt ?? left.createdAt))[0];
+  const failedCount = entries.filter((entry) => entry.status === "fallido").length;
 
   return (
     <div className="space-y-4">
@@ -95,6 +102,8 @@ export default function IntegrationsPanel({ transport, entries, projects, exampl
       {error && <MessageBox tone="error">{error}</MessageBox>}
       {example && <MessageBox tone="warning">Datos ficticios para demostración. No se consulta la outbox ni se realizan envíos.</MessageBox>}
       <MessageBox>La sincronización es de un solo sentido: la plataforma decide y Zoho muestra. Solo se envían metadatos de tareas; documentos y observaciones internas permanecen en la aplicación.</MessageBox>
+      <IntegrationSettingsPanel configuration={configuration} readOnly={example} />
+      <p className="text-sm text-slate-700">Último envío correcto: {formatDate(latestSuccess?.lastAttemptAt ?? latestSuccess?.createdAt ?? null)} · Envíos fallidos: {failedCount}</p>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Panel title="Zoho CRM">

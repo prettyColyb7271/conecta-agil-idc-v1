@@ -2,6 +2,7 @@ import "server-only";
 
 import crypto from "node:crypto";
 import { getDatabase } from "@/lib/db/sqlite";
+import { getZohoTransport } from "@/lib/integrations/settings";
 
 export type ZohoSubtask = {
   code: string;
@@ -304,7 +305,6 @@ export function getZohoDashboard() {
       });
     }
   }
-  const transport = process.env.ZOHO_TRANSPORT?.trim().toLowerCase() || "file";
-  if (transport !== "file" && transport !== "api") throw new Error("ZOHO_TRANSPORT debe ser file o api.");
+  const transport = getZohoTransport();
   return { transport, entries: publicEntries, projects: [...projectsByFolio.values()] };
 }

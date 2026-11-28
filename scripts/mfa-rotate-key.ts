@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { loadEnvConfig } from "@next/env";
 import { DatabaseSync } from "node:sqlite";
 import { getDatabasePath } from "@/lib/db/sqlite-runtime";
 import { decryptMfaSecretWithKey, encryptMfaSecretWithKey, parseMfaEncryptionKey } from "@/lib/mfa-crypto";
+import { decryptIntegrationValue, deriveIntegrationEncryptionKey, encryptIntegrationValue, INTEGRATION_SECRET_KEYS } from "@/lib/integrations/crypto";
 
 type MfaRow = {
   user_id: string;
@@ -12,10 +12,11 @@ type MfaRow = {
   secret_auth_tag: string;
 };
 
-function rotateMfaSecrets(): number {
-  loadEnvConfig(process.cwd());
+function rotateMfaSecrets(): { mfa: number; integrations: number } {
   const previousKey = parseMfaEncryptionKey(process.env.MFA_ENCRYPTION_KEY_ANTERIOR, "MFA_ENCRYPTION_KEY_ANTERIOR");
   const nextKey = parseMfaEncryptionKey(process.env.MFA_ENCRYPTION_KEY, "MFA_ENCRYPTION_KEY");
+  const previousIntegrationKey = deriveIntegrationEncryptionKey(previousKey);
+  const nextIntegrationKey = deriveIntegrationEncryptionKey(nextKey);
   const databasePath = getDatabasePath();
   if (!fs.existsSync(databasePath)) throw new Error("No existe la base de datos configurada.");
 
@@ -33,9 +34,13 @@ function rotateMfaSecrets(): number {
       SET secret_ciphertext = ?, secret_iv = ?, secret_auth_tag = ?
       WHERE user_id = ?
     `);
+    const hasIntegrationSettings = Boolean(database.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'integration_settings'",
+    ).get());
 
     database.exec("BEGIN IMMEDIATE");
-    let count = 0;
+    let mfaCount = 0;
+    let integrationCount = 0;
     try {
       const rows = database.prepare(`
         SELECT user_id, secret_ciphertext, secret_iv, secret_auth_tag
@@ -51,21 +56,40 @@ function rotateMfaSecrets(): number {
           row.user_id,
         );
       }
-      count = rows.length;
+      mfaCount = rows.length;
+      if (hasIntegrationSettings) {
+        const settings = database.prepare(`
+          SELECT key, value FROM integration_settings
+          WHERE key IN (${INTEGRATION_SECRET_KEYS.map(() => "?").join(", ")})
+          ORDER BY key
+        `).all(...INTEGRATION_SECRET_KEYS) as Array<{ key: typeof INTEGRATION_SECRET_KEYS[number]; value: string }>;
+        const updateSetting = database.prepare("UPDATE integration_settings SET value = ? WHERE key = ?");
+        for (const setting of settings) {
+          const secret = decryptIntegrationValue(setting.key, setting.value, previousIntegrationKey);
+          updateSetting.run(encryptIntegrationValue(setting.key, secret, nextIntegrationKey), setting.key);
+        }
+        integrationCount = settings.length;
+      }
       database.exec("COMMIT");
     } catch (error) {
       database.exec("ROLLBACK");
       throw error;
     }
 
-    return count;
+    return { mfa: mfaCount, integrations: integrationCount };
   } finally {
     database.close();
+    previousKey.fill(0);
+    nextKey.fill(0);
+    previousIntegrationKey.fill(0);
+    nextIntegrationKey.fill(0);
   }
 }
 
 try {
-  console.log(`${rotateMfaSecrets()} secretos MFA re-cifrados`);
+  const counts = rotateMfaSecrets();
+  const output = `${counts.mfa} secretos MFA re-cifrados`;
+  console.log(counts.integrations ? `${output}; ${counts.integrations} secretos de integraciones re-cifrados` : output);
 } catch (error) {
   const detail = error instanceof Error ? error.message : "error desconocido";
   console.error(`No se pudo completar la rotación MFA: ${detail}`);

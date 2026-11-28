@@ -3,8 +3,26 @@ import { getAppMode } from "@/lib/adapters/config";
 import IntegrationsPanel from "./IntegrationsPanel";
 import type { OutboxEntry, ZohoGateTask, ZohoProjectPreview } from "@/lib/zoho/outbox";
 import { MessageBox } from "@/components/ui";
+import { getPublicIntegrationConfiguration } from "@/lib/integrations/public-view";
+import type { PublicIntegrationConfiguration, PublicSettingStatus } from "@/lib/integrations/public-types";
 
 export const instant = false;
+
+const notConfigured: PublicSettingStatus = { configured: false, source: "none", updatedAt: null, updatedBy: null };
+const demoConfiguration: PublicIntegrationConfiguration = {
+  zoho: {
+    transport: "file",
+    clientId: notConfigured,
+    clientSecret: notConfigured,
+    refreshToken: notConfigured,
+    dataCenter: "com",
+    portal: null,
+    project: null,
+    scopes: [],
+    requiredScopes: [],
+  },
+  resend: { transport: "file", apiKey: notConfigured, from: null, testTo: null },
+};
 
 function getDemoDashboard() {
   const tasks: ZohoGateTask[] = Array.from({ length: 8 }, (_, index) => ({
@@ -28,15 +46,17 @@ function getDemoDashboard() {
 export default async function IntegracionesPage() {
   await requireRole("admin_seguridad");
   if (getAppMode() === "demo") {
-    return <IntegrationsPanel {...getDemoDashboard()} example />;
+    return <IntegrationsPanel {...getDemoDashboard()} configuration={demoConfiguration} example />;
   }
   let dashboard: { transport: string; entries: OutboxEntry[]; projects: ZohoProjectPreview[] } | null = null;
+  let configuration: PublicIntegrationConfiguration;
   try {
     const { getZohoDashboard } = await import("@/lib/zoho/outbox");
     dashboard = getZohoDashboard();
+    configuration = getPublicIntegrationConfiguration();
   } catch (error) {
     console.error("No fue posible consultar las integraciones.", error);
     return <MessageBox tone="error">No fue posible consultar las integraciones.</MessageBox>;
   }
-  return <IntegrationsPanel {...dashboard} example={false} />;
+  return <IntegrationsPanel {...dashboard} configuration={configuration} example={false} />;
 }

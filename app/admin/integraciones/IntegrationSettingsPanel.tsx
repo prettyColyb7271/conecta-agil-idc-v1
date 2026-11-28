@@ -1,0 +1,295 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { MessageBox, Panel, SmallButton, StatusBadge } from "@/components/ui";
+import type { PublicIntegrationConfiguration } from "@/lib/integrations/public-types";
+
+type ZohoOption = { id: string; name: string };
+
+function settingLabel(setting: PublicIntegrationConfiguration["zoho"]["clientId"]): string {
+  if (setting.source === "platform") {
+    const updated = setting.updatedAt
+      ? new Intl.DateTimeFormat("es-MX", {
+        timeZone: "America/Hermosillo",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(setting.updatedAt))
+      : "fecha no disponible";
+    return `Configurada en la plataforma el ${updated}${setting.updatedBy ? ` por ${setting.updatedBy}` : ""}`;
+  }
+  if (setting.source === "server") return "Configurado en el servidor (.env.local)";
+  return "No configurada";
+}
+
+export default function IntegrationSettingsPanel({
+  configuration,
+  readOnly,
+}: {
+  configuration: PublicIntegrationConfiguration;
+  readOnly: boolean;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [dataCenter, setDataCenter] = useState(configuration.zoho.dataCenter);
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [selfClientCode, setSelfClientCode] = useState("");
+  const [portals, setPortals] = useState<ZohoOption[]>([]);
+  const [projects, setProjects] = useState<ZohoOption[]>([]);
+  const [portalId, setPortalId] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [resendKey, setResendKey] = useState("");
+  const [from, setFrom] = useState(configuration.resend.from ?? "");
+  const [testTo, setTestTo] = useState(configuration.resend.testTo ?? "");
+
+  async function post(action: string, values: Record<string, unknown> = {}) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/integraciones", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, ...values, ...(mfaCode ? { oneAuthCode: mfaCode } : {}) }),
+      });
+      const result = await response.json() as Record<string, unknown> & { error?: string; mfaRequired?: boolean };
+      if (response.status === 428) {
+        setMfaRequired(true);
+        setError(result.error ?? "Confirma la operación con OneAuth.");
+        return null;
+      }
+      if (!response.ok) throw new Error(result.error ?? "No fue posible completar la operación.");
+      setMfaRequired(false);
+      setMfaCode("");
+      setNotice("Operación completada.");
+      return result;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No fue posible completar la operación.");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function connectZoho() {
+    const result = await post("zoho_connect", { clientId, clientSecret, code: selfClientCode, dataCenter });
+    if (!result) return;
+    setClientId("");
+    setClientSecret("");
+    setSelfClientCode("");
+    setPortals([]);
+    setProjects([]);
+    router.refresh();
+  }
+
+  async function loadPortals() {
+    const result = await post("zoho_portals");
+    if (result && Array.isArray(result.portals)) {
+      setPortals(result.portals as ZohoOption[]);
+      setProjects([]);
+      setPortalId("");
+      setProjectId("");
+    }
+  }
+
+  async function loadProjects() {
+    if (!portalId) {
+      setError("Selecciona primero un portal.");
+      return;
+    }
+    const result = await post("zoho_projects", { portalId });
+    if (result && Array.isArray(result.projects)) {
+      setProjects(result.projects as ZohoOption[]);
+      setProjectId("");
+    }
+  }
+
+  async function testZoho() {
+    if (!portalId || !projectId) {
+      setError("Selecciona un portal y un proyecto.");
+      return;
+    }
+    const result = await post("zoho_test", { portalId, projectId });
+    if (result) {
+      setNotice(`Conexión correcta con ${String(result.portal)} / ${String(result.project)}.`);
+      router.refresh();
+    }
+  }
+
+  async function saveResend() {
+    const result = await post("resend_save", { apiKey: resendKey, from, testTo });
+    if (result) {
+      setResendKey("");
+      router.refresh();
+    }
+  }
+
+  async function changeTransport(kind: "zoho" | "email", transport: "file" | "api" | "resend") {
+    const active = transport !== "file";
+    const title = kind === "zoho" ? "Zoho Projects real" : "Resend";
+    if (active && !window.confirm(`Se activará el envío mediante ${title}. ¿Deseas continuar?`)) return;
+    const result = await post(kind === "zoho" ? "zoho_transport" : "resend_transport", {
+      transport,
+      confirmed: active,
+    });
+    if (result) router.refresh();
+  }
+
+  async function disconnectZoho() {
+    const reason = window.prompt("Motivo: rotacion, mantenimiento, cuenta_desconectada u otro");
+    if (!reason) return;
+    if (!window.confirm("Se borrarán de la plataforma las credenciales guardadas de Zoho. ¿Continuar?")) return;
+    const result = await post("zoho_disconnect", { reason: reason.trim().toLowerCase(), confirmed: true });
+    if (result) {
+      setPortals([]);
+      setProjects([]);
+      setPortalId("");
+      setProjectId("");
+      router.refresh();
+    }
+  }
+
+  async function sendTestEmail() {
+    if (!window.confirm(`Se enviará un correo de prueba a ${testTo || "el destinatario configurado"}. ¿Continuar?`)) return;
+    const result = await post("resend_test");
+    if (result) setNotice("Correo de prueba enviado.");
+  }
+
+  async function clearResend() {
+    if (!window.confirm("Se quitarán los valores guardados en la plataforma. Los valores del servidor seguirán teniendo prioridad como alternativa. ¿Continuar?")) return;
+    const result = await post("resend_clear", { confirmed: true });
+    if (result) router.refresh();
+  }
+
+  const grantedScopes = configuration.zoho.scopes;
+  const missingScopes = configuration.zoho.requiredScopes.filter((scope) => !grantedScopes.includes(scope));
+
+  return (
+    <Panel title="Conexiones y credenciales">
+      {readOnly ? (
+        <MessageBox tone="warning">Modo demostración: configuración local desactivada. No se consultan ni modifican credenciales.</MessageBox>
+      ) : (
+        <div className="space-y-5">
+          {error && <MessageBox tone="error">{error}</MessageBox>}
+          {notice && <MessageBox tone="success">{notice}</MessageBox>}
+          {mfaRequired && (
+            <label className="block max-w-sm text-sm font-medium">
+              Código OneAuth (válido durante 5 minutos)
+              <input className="mt-1 w-full rounded border border-slate-300 px-3 py-2" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value)} />
+            </label>
+          )}
+
+          <section className="space-y-3 rounded border border-slate-200 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Zoho Projects</h3>
+              <StatusBadge tone={configuration.zoho.transport === "api" ? "positive" : "info"}>
+                {configuration.zoho.transport === "api" ? "API activa" : "Archivo"}
+              </StatusBadge>
+            </div>
+            <p className="text-sm text-slate-700">Los secretos y tokens nunca vuelven a mostrarse. Solo se conserva el token de renovación cifrado.</p>
+            <MessageBox tone="warning">No revoques el token anterior desde Zoho: en un Self Client eso invalida también el nuevo.</MessageBox>
+            <p className="text-sm text-slate-700">
+              En Zoho Self Client genera un código con estos permisos exactos, pégalo aquí y selecciona después portal y proyecto:
+              {" "}{configuration.zoho.requiredScopes.join(", ")}.
+            </p>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="text-sm font-medium">Client ID
+                <input className="mt-1 w-full rounded border border-slate-300 px-3 py-2" value={clientId} onChange={(event) => setClientId(event.target.value)} autoComplete="off" />
+                <span className="mt-1 block text-xs text-slate-600">{settingLabel(configuration.zoho.clientId)}</span>
+              </label>
+              <label className="text-sm font-medium">Client Secret
+                <input type="password" className="mt-1 w-full rounded border border-slate-300 px-3 py-2" value={clientSecret} onChange={(event) => setClientSecret(event.target.value)} autoComplete="new-password" />
+                <span className="mt-1 block text-xs text-slate-600">{settingLabel(configuration.zoho.clientSecret)}</span>
+              </label>
+              <label className="text-sm font-medium">Código de autorización del Self Client
+                <input type="password" className="mt-1 w-full rounded border border-slate-300 px-3 py-2" value={selfClientCode} onChange={(event) => setSelfClientCode(event.target.value)} autoComplete="off" />
+              </label>
+              <label className="text-sm font-medium">Centro de datos
+                <select className="mt-1 w-full rounded border border-slate-300 px-3 py-2" value={dataCenter} onChange={(event) => setDataCenter(event.target.value)}>
+                  {["com", "eu", "in", "au", "jp", "ca", "sa"].map((item) => <option key={item} value={item}>{item.toUpperCase()}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <SmallButton onClick={() => void connectZoho()} disabled={busy}>{busy ? "Conectando…" : "Conectar o reconectar"}</SmallButton>
+              <SmallButton onClick={() => void disconnectZoho()} disabled={busy}>Desconectar Zoho</SmallButton>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="text-sm font-medium">Portal
+                <select className="mt-1 w-full rounded border border-slate-300 px-3 py-2" value={portalId} onChange={(event) => { setPortalId(event.target.value); setProjects([]); setProjectId(""); }}>
+                  <option value="">Selecciona un portal</option>
+                  {portals.map((portal) => <option key={portal.id} value={portal.id}>{portal.name}</option>)}
+                </select>
+              </label>
+              <div className="flex items-end"><SmallButton onClick={() => void loadPortals()} disabled={busy || !configuration.zoho.refreshToken.configured}>Detectar portales</SmallButton></div>
+              <div className="flex items-end"><SmallButton onClick={() => void loadProjects()} disabled={busy || !portalId}>Detectar proyectos</SmallButton></div>
+              <label className="text-sm font-medium md:col-span-2">Proyecto
+                <select className="mt-1 w-full rounded border border-slate-300 px-3 py-2" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+                  <option value="">Selecciona un proyecto</option>
+                  {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                </select>
+              </label>
+              <div className="flex items-end"><SmallButton onClick={() => void testZoho()} disabled={busy || !portalId || !projectId}>Probar conexión y guardar</SmallButton></div>
+            </div>
+            {configuration.zoho.portal && configuration.zoho.project && (
+              <p className="text-sm">Conectado: {configuration.zoho.portal.name} / {configuration.zoho.project.name} ({configuration.zoho.portal.id}, {configuration.zoho.project.id}).</p>
+            )}
+            <div className="rounded bg-slate-50 p-3 text-sm">
+              <p className="font-medium">Permisos de Zoho concedidos</p>
+              {grantedScopes.length ? (
+                <ul className="list-inside list-disc">{grantedScopes.map((scope) => <li key={scope}>{scope}</li>)}</ul>
+              ) : <p className="text-slate-600">Zoho no confirmó los permisos en el intercambio. Reconecta para verificar el acceso.</p>}
+              {missingScopes.length > 0 && <p className="mt-1 text-red-800">Faltan: {missingScopes.join(", ")}</p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <SmallButton onClick={() => void changeTransport("zoho", configuration.zoho.transport === "api" ? "file" : "api")} disabled={busy}>
+                {configuration.zoho.transport === "api" ? "Volver a Archivo" : "Activar API"}
+              </SmallButton>
+              <span className="text-xs text-slate-600">El modo API requiere probar el proyecto y contar con todos los permisos mostrados.</span>
+            </div>
+          </section>
+
+          <section className="space-y-3 rounded border border-slate-200 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Resend</h3>
+              <StatusBadge tone={configuration.resend.transport === "resend" ? "positive" : "info"}>
+                {configuration.resend.transport === "resend" ? "Resend activo" : "Archivo"}
+              </StatusBadge>
+            </div>
+            <p className="text-sm text-slate-700">La clave se guarda cifrada; no se vuelve a mostrar. La prueba envía un correo al destinatario configurado.</p>
+            <MessageBox tone="info">Mientras no haya un dominio verificado en Resend, solo se entrega al correo de la cuenta de Resend.</MessageBox>
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="text-sm font-medium">Nueva clave API
+                <input type="password" className="mt-1 w-full rounded border border-slate-300 px-3 py-2" value={resendKey} onChange={(event) => setResendKey(event.target.value)} autoComplete="new-password" />
+                <span className="mt-1 block text-xs text-slate-600">{settingLabel(configuration.resend.apiKey)}</span>
+              </label>
+              <label className="text-sm font-medium">Remitente
+                <input className="mt-1 w-full rounded border border-slate-300 px-3 py-2" placeholder="Conecta Ágil <avisos@ejemplo.mx>" value={from} onChange={(event) => setFrom(event.target.value)} />
+              </label>
+              <label className="text-sm font-medium">Correo de prueba
+                <input type="email" className="mt-1 w-full rounded border border-slate-300 px-3 py-2" value={testTo} onChange={(event) => setTestTo(event.target.value)} />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <SmallButton onClick={() => void saveResend()} disabled={busy}>Guardar configuración</SmallButton>
+              <SmallButton onClick={() => void sendTestEmail()} disabled={busy || !configuration.resend.apiKey.configured}>Enviar correo de prueba</SmallButton>
+              <SmallButton onClick={() => void clearResend()} disabled={busy}>Limpiar configuración de plataforma</SmallButton>
+              <SmallButton onClick={() => void changeTransport("email", configuration.resend.transport === "resend" ? "file" : "resend")} disabled={busy}>
+                {configuration.resend.transport === "resend" ? "Volver a Archivo" : "Activar Resend"}
+              </SmallButton>
+            </div>
+          </section>
+        </div>
+      )}
+    </Panel>
+  );
+}

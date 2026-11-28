@@ -221,10 +221,11 @@ try {
   const configPageText = await configPage.text;
   ok("Configuración muestra estado real sin rutas ni secretos", configPage.status === 200 &&
     configPageText.includes("Carpeta local fuera de OneDrive") &&
-    configPageText.includes("Sin respaldos automáticos — ver D2") &&
+    configPageText.includes("Último respaldo") &&
+    configPageText.includes("Respaldos creados") &&
     !configPageText.includes(dataDir) && secretSentinels.every((secret) => !configPageText.includes(secret)));
   await page.goto(`${base}/admin/configuracion`, { waitUntil: "domcontentloaded" });
-  await page.getByText("Configuración sensible:", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
+  await page.getByText("Las credenciales se administran desde Integraciones.", { exact: false }).waitFor({ state: "visible", timeout: 5000 });
   await page.screenshot({ path: path.join(captureDir, "a8-configuracion.png") });
 
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));

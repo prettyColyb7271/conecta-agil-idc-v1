@@ -153,12 +153,19 @@ async function captureScreenshot(session, route, filename, options = {}) {
     }
     if (options.selectFolio) {
       const expedienteSelect = page.locator("select").first();
-      const value = await expedienteSelect.locator("option").evaluateAll((items, folio) => {
-        return items.find((item) => item.textContent?.startsWith(`${folio} ·`))?.value ?? null;
-      }, options.selectFolio);
-      if (!value) throw new Error(`Captura ${filename}: no se encontró el expediente ${options.selectFolio}.`);
-      if (await expedienteSelect.inputValue() !== value) await expedienteSelect.selectOption(value);
-      await page.waitForTimeout(500);
+      if (await expedienteSelect.count() > 0) {
+        const value = await expedienteSelect.locator("option").evaluateAll((items, folio) => {
+          return items.find((item) => item.textContent?.startsWith(`${folio} ·`))?.value ?? null;
+        }, options.selectFolio);
+        if (value) {
+          if (await expedienteSelect.inputValue() !== value) await expedienteSelect.selectOption(value);
+          await page.waitForTimeout(500);
+        } else if (!(await page.locator("body").innerText()).includes(options.selectFolio)) {
+          throw new Error(`Captura ${filename}: no se encontró el expediente ${options.selectFolio}.`);
+        }
+      } else if (!(await page.locator("body").innerText()).includes(options.selectFolio)) {
+        throw new Error(`Captura ${filename}: la página no muestra el expediente ${options.selectFolio}.`);
+      }
     }
     if (options.selectGate) {
       const gateNumber = Number(options.selectGate.slice(1)) + 1;
@@ -246,10 +253,11 @@ try {
   }
   await captureScreenshot(cliente, "/portal", "05-portal-privacidad-captura.png");
   const list = must("consultar expedientes", await gestor.get("/api/expedientes"), 200);
-  const sample = list.expedientes[0];
+  const screenshotClient = list.options.clients.find((item) => item.email === "cliente.demo@example.invalid");
+  const sample = list.expedientes.find((item) => item.cliente_id === screenshotClient?.id);
   const owner = list.options.responsables.find((item) => item.email === "coordinador.demo@example.invalid");
-  if (!sample || !owner) throw new Error("La semilla no tiene el cliente o responsable esperado.");
-  const expediente = must("crear expediente ficticio principal", await gestor.post("/api/expedientes", { clienteId: sample.cliente_id, tramite: "interconexion_fv_mt", nivelTension: "MT", habilitado: true, responsableId: owner.id }), 201).expediente;
+  if (!screenshotClient || !sample || !owner) throw new Error("La semilla no tiene el cliente o responsable esperado.");
+  const expediente = must("crear expediente ficticio principal", await gestor.post("/api/expedientes", { clienteId: screenshotClient.id, tramite: "interconexion_fv_mt", nivelTension: "MT", habilitado: true, responsableId: owner.id }), 201).expediente;
   const E = `/api/expedientes/${expediente.id}`;
   must("completar captura ficticia principal", await cliente.patch(E, { data: JSON.parse(sample.data_json) }), 200);
   const close = (session, endpoint, gateCode) => session.post(`${endpoint}/gates`, { action: "close", gateCode });
@@ -272,9 +280,8 @@ try {
         const reason = "Carga una copia legible de la identificación.";
         must("observar R06 en flujo normal", await otro.post(`${endpoint}/requirements/R06`, { action: "observe", reason, visibility: "cliente" }), 200);
         await captureScreenshot(cliente, "/portal/formatos", "06-portal-documentos-observacion.png", {
-          selectFolio: expediente.folio,
-          scrollToText: reason,
-          requiredText: [reason, "Observado"],
+          scrollToText: `Observación: ${reason}`,
+          requiredText: [reason, "Con observación"],
           forbiddenText: "Reproceso CFE",
         });
         must("cliente reenvía R06 después de la observación normal", await uploader.post(`${endpoint}/documents`, form({ requirementCode: "R06" }, "R06 corregido")), 201);

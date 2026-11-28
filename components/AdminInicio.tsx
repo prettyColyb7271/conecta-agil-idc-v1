@@ -7,6 +7,7 @@ const QUICK_LINKS = [
   { href: "/admin/recuperacion", label: "Recuperación de acceso" },
   { href: "/admin/accesos", label: "Auditoría" },
   { href: "/admin/integraciones", label: "Integraciones" },
+  { href: "/admin/almacenamiento", label: "Almacenamiento" },
   { href: "/seguridad", label: "Seguridad" },
 ];
 
@@ -115,11 +116,25 @@ export default function AdminInicio({ data }: { data: AdminDashboardData }) {
         </Panel>
 
         <Panel title="Alertas">
-          {data.alerts.blockedResponsibles.length === 0 && data.alerts.failedOutbox === 0 ? (
+          {data.alerts.blockedResponsibles.length === 0 && data.alerts.failedOutbox === 0 && !data.alerts.backupStale && data.alerts.integrityErrors === 0 ? (
             <EmptyState>Sin alertas activas.</EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               <MetricCard label="Envíos fallidos" value={data.alerts.failedOutbox} />
+              {data.alerts.backupStale && (
+                <section className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+                  <h3 className="text-sm font-bold">Respaldo pendiente</h3>
+                  <p className="mt-1 text-sm">No hay un respaldo verificado de las últimas 24 horas.</p>
+                  <Link className="mt-2 inline-flex font-semibold underline" href="/admin/almacenamiento">Respaldar ahora</Link>
+                </section>
+              )}
+              {data.alerts.integrityErrors > 0 && (
+                <section className="rounded-lg border border-red-300 bg-red-50 p-3">
+                  <h3 className="text-sm font-bold">Integridad de archivos</h3>
+                  <p className="mt-1 text-sm">{data.alerts.integrityErrors} problema(s) en la última revisión.</p>
+                  <Link className="mt-2 inline-flex font-semibold underline" href="/admin/almacenamiento">Revisar almacenamiento</Link>
+                </section>
+              )}
               <section className="rounded-lg border border-slate-200 bg-white p-3">
                 <h3 className="text-sm font-bold">Expedientes con responsable bloqueado</h3>
                 <p className="mt-1 text-2xl font-extrabold">{data.alerts.blockedResponsibles.length}</p>

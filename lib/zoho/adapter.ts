@@ -5,6 +5,7 @@ import path from "node:path";
 import { getDatabase } from "@/lib/db/sqlite";
 import { getLocalDataDir } from "@/lib/adapters/config";
 import type { ZohoSnapshot } from "@/lib/zoho/outbox";
+import { getIntegrationValue, getZohoTransport } from "@/lib/integrations/settings";
 
 type OutboxRow = {
   id: string;
@@ -24,6 +25,7 @@ type CachedToken = { value: string; expiresAt: number };
 
 let cachedToken: CachedToken | null = null;
 let tokenRequest: Promise<string> | null = null;
+let tokenCacheVersion = 0;
 const deliveryQueues = new Map<string, Promise<void>>();
 
 const dataCenters: Record<string, string> = {
@@ -36,8 +38,8 @@ const dataCenters: Record<string, string> = {
   sa: "sa",
 };
 
-function dataCenterDomain(): string {
-  const key = process.env.ZOHO_DC?.trim().toLowerCase() || "com";
+export function zohoDataCenterDomain(dataCenter = getIntegrationValue("zoho_dc") ?? "com"): string {
+  const key = dataCenter.trim().toLowerCase();
   const domain = dataCenters[key];
   if (!domain) throw new Error("ZOHO_DC debe ser com, eu, in, au, jp, ca o sa.");
   return domain;
@@ -90,13 +92,14 @@ async function accessToken(forceRenew = false, rejectedToken?: string): Promise<
   if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
   if (tokenRequest) return tokenRequest;
 
-  const clientId = process.env.ZOHO_CLIENT_ID?.trim();
-  const clientSecret = process.env.ZOHO_CLIENT_SECRET?.trim();
-  const refreshToken = process.env.ZOHO_REFRESH_TOKEN?.trim();
+  const clientId = getIntegrationValue("zoho_client_id")?.trim();
+  const clientSecret = getIntegrationValue("zoho_client_secret")?.trim();
+  const refreshToken = getIntegrationValue("zoho_refresh_token")?.trim();
   if (!clientId || !clientSecret || !refreshToken) throw new Error("ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET y ZOHO_REFRESH_TOKEN son obligatorios para el transporte api.");
-  const accountsRoot = process.env.ZOHO_ACCOUNTS_URL?.trim().replace(/\/+$/, "") || `https://accounts.zoho.${dataCenterDomain()}`;
+  const accountsRoot = getIntegrationValue("zoho_accounts_url")?.trim().replace(/\/+$/, "") || `https://accounts.zoho.${zohoDataCenterDomain()}`;
   const accountsUrl = `${accountsRoot}/oauth/v2/token`;
   const body = new URLSearchParams({ grant_type: "refresh_token", client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken });
+  const cacheVersion = tokenCacheVersion;
   const request = (async () => {
     let response: Response;
     try {
@@ -111,7 +114,9 @@ async function accessToken(forceRenew = false, rejectedToken?: string): Promise<
     const expiresIn = typeof result.expires_in === "number" && Number.isFinite(result.expires_in) && result.expires_in > 0
       ? result.expires_in
       : 50 * 60;
-    cachedToken = { value: result.access_token, expiresAt: Date.now() + Math.max(0, expiresIn - 60) * 1000 };
+    if (tokenCacheVersion === cacheVersion) {
+      cachedToken = { value: result.access_token, expiresAt: Date.now() + Math.max(0, expiresIn - 60) * 1000 };
+    }
     return result.access_token;
   })();
   tokenRequest = request;
@@ -209,11 +214,11 @@ function lastKnownApiIds(expedienteId: string): string | null {
 }
 
 async function sendToApi(row: OutboxRow, snapshot: ZohoSnapshot): Promise<string> {
-  const portal = process.env.ZOHO_PORTAL_ID?.trim();
-  const project = process.env.ZOHO_PROJECT_ID?.trim();
+  const portal = getIntegrationValue("zoho_portal_id")?.trim();
+  const project = getIntegrationValue("zoho_project_id")?.trim();
   if (!portal || !project) throw new Error("ZOHO_PORTAL_ID y ZOHO_PROJECT_ID son obligatorios para el transporte api.");
-  const domain = dataCenterDomain();
-  const projectsApiRoot = process.env.ZOHO_PROJECTS_API_URL?.trim().replace(/\/+$/, "") || `https://projectsapi.zoho.${domain}`;
+  const domain = zohoDataCenterDomain();
+  const projectsApiRoot = getIntegrationValue("zoho_projects_api_url")?.trim().replace(/\/+$/, "") || `https://projectsapi.zoho.${domain}`;
   const root = `${projectsApiRoot}/restapi/portal/${encodeURIComponent(portal)}/projects/${encodeURIComponent(project)}/tasks`;
   const previous = lastSuccessfulApiSnapshot(row.expediente_id);
   const ids = safeIds(lastKnownApiIds(row.expediente_id));
@@ -239,6 +244,16 @@ async function sendToApi(row: OutboxRow, snapshot: ZohoSnapshot): Promise<string
     saveZohoIds(row.id, ids);
   }
   return JSON.stringify(ids);
+}
+
+export function clearZohoAccessTokenCache(): void {
+  tokenCacheVersion += 1;
+  cachedToken = null;
+  tokenRequest = null;
+}
+
+export function getZohoAccessToken(): Promise<string> {
+  return accessToken();
 }
 
 function readRow(id: string): OutboxRow | undefined {
@@ -316,7 +331,7 @@ async function deliver(id: string): Promise<OutboxRow> {
 
   try {
     const snapshot = JSON.parse(row.payload_json) as ZohoSnapshot;
-    const transport = process.env.ZOHO_TRANSPORT?.trim().toLowerCase() || "file";
+    const transport = getZohoTransport();
     let zohoId: string;
     if (transport === "file") zohoId = await sendToFile(row, snapshot);
     else if (transport === "api") zohoId = await sendToApi(row, snapshot);
@@ -336,8 +351,7 @@ async function drainExpedienteQueue(expedienteId: string, allowRetryFailed = fal
     const pending = pendingRows(expedienteId);
     if (pending.length === 0) return;
 
-    const transport = process.env.ZOHO_TRANSPORT?.trim().toLowerCase() || "file";
-    if (transport !== "file" && transport !== "api") throw new Error("ZOHO_TRANSPORT debe ser file o api.");
+    const transport = getZohoTransport();
     if (transport === "file") {
       await deliver(pending[0].id);
       continue;
