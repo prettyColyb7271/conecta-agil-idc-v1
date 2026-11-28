@@ -268,6 +268,17 @@ try {
     for (const item of review.requirements.filter((r) => /^R0[1-9]$/.test(r.requirement_code))) {
       const uploader = /Cliente/.test(item.integra) && !/IDC\//.test(item.integra) ? cliente : gestor;
       must(`subir ${item.requirement_code}`, await uploader.post(`${endpoint}/documents`, form({ requirementCode: item.requirement_code }, item.requirement_code)), 201);
+      if (snapshotName && item.requirement_code === "R06" && process.env.CAPTURAS === "1") {
+        const reason = "Carga una copia legible de la identificación.";
+        must("observar R06 en flujo normal", await otro.post(`${endpoint}/requirements/R06`, { action: "observe", reason, visibility: "cliente" }), 200);
+        await captureScreenshot(cliente, "/portal/formatos", "06-portal-documentos-observacion.png", {
+          selectFolio: expediente.folio,
+          scrollToText: reason,
+          requiredText: [reason, "Observado"],
+          forbiddenText: "Reproceso CFE",
+        });
+        must("cliente reenvía R06 después de la observación normal", await uploader.post(`${endpoint}/documents`, form({ requirementCode: "R06" }, "R06 corregido")), 201);
+      }
       must(`validar ${item.requirement_code}`, await otro.post(`${endpoint}/requirements/${item.requirement_code}`, { action: "validate" }), 200);
     }
     must("cerrar G1", await close(gestor, endpoint, "G1"), 200);
@@ -347,7 +358,6 @@ try {
   ok("reproceso rechaza códigos inválidos y duplicados", (await gestor.post(`${R}/gates`, { ...action, requirementCodes: ["U01"], feedback: { U01: "No válido" } })).status === 400 && (await gestor.post(`${R}/gates`, { ...action, requirementCodes: ["R09", "R09"], feedback: { R09: "Duplicado" } })).status === 400);
   must("registrar CFE incompleto", await gestor.post(`${R}/gates`, { ...action, requirementCodes: ["R09", "R03"], feedback: { R09: "Actualizar recibo", R03: "Corregir unifilar" }, internalNotes: { R03: "Nota interna confidencial" } }), 201);
   const reproceso = must("consultar reproceso", await gestor.get(R), 200).expediente;
-  await captureScreenshot(cliente, "/portal/formatos", "06-portal-documentos-observacion.png");
   await captureScreenshot(gestor, "/gestor", "11-revision-validacion-requisitos.png", { selectFolio: newExp.folio, selectGate: "G1", scrollToText: "Revisión del expediente" });
   await captureScreenshot(gestor, "/gestor", "22-reproceso-cfe-semaforo.png", { selectFolio: newExp.folio, selectGate: "G1", scrollToText: "Reproceso CFE" });
   await captureScreenshot(cliente, "/portal/formatos", "22b-reproceso-cfe-cliente.png", {

@@ -5,7 +5,7 @@ Este resumen describe controles presentes en el código integrado en `desarrollo
 | Control | Implementación y límites |
 |---|---|
 | Sesión y roles | En modo local, las contraseñas y roles se verifican en el servidor. Las páginas y los Route Handlers validan sesión, rol y, para expedientes, pertenencia/asignación. La demo no autentica personas. |
-| Contraseñas | Se almacenan con `scrypt` y salt aleatorio; la comparación se hace en tiempo constante. Alta de contraseña y cambio autenticado exigen al menos 12 caracteres. **Discrepancia encontrada:** el endpoint de registro acepta 10 caracteres; quedó reportada en `PASO_DOCS.md` y no se cambió código en este paso documental. |
+| Contraseñas | Se almacenan con `scrypt` y salt aleatorio; la comparación se hace en tiempo constante. Registro, alta de contraseña y cambio autenticado exigen al menos 12 caracteres. |
 | MFA / OneAuth | TOTP de seis dígitos, compatible con OneAuth y otras aplicaciones Authenticator. `MFA_REQUIRED_ROLES` define los roles obligatorios por entorno. Los códigos de respaldo son de un uso y se almacenan como hash; un paso TOTP ya utilizado no se acepta de nuevo. |
 | Secreto MFA | El secreto TOTP se cifra con AES-256-GCM y una clave de entorno. La clave no debe incluirse en repositorios, reportes, capturas ni conversaciones. La rotación de la clave de la base real sigue pendiente antes de crear cuentas reales. |
 | Recuperación | Los enlaces son de un solo uso y sus tokens se guardan como hash. El código de recuperación se guarda como hash, vence a los 30 minutos y se agota tras cinco intentos fallidos. Los formularios incluyen honeypot y límites por correo/IP. |

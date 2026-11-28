@@ -23,8 +23,8 @@ export async function POST(request: Request) {
     const apellidos = body.apellidos?.trim() || null;
     const telefono = body.telefono?.replace(/\D/g, "") || null;
     const password = body.password ?? "";
-    if (!email || !displayName || password.length < 10 || (telefono !== null && !/^\d{10}$/.test(telefono))) {
-      return NextResponse.json({ error: "Revisa los datos: la contraseña debe tener al menos 10 caracteres." }, { status: 400 });
+    if (!email || !displayName || password.length < 12 || (telefono !== null && !/^\d{10}$/.test(telefono))) {
+      return NextResponse.json({ error: "Revisa los datos: la contraseña debe tener al menos 12 caracteres." }, { status: 400 });
     }
 
     const database = getDatabase();

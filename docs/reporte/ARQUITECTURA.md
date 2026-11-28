@@ -2,7 +2,7 @@
 
 ## Alcance de esta descripción
 
-Este documento describe el código integrado en `desarrollo` en `45253f9` (A2–A6, junto con A4, A5 y A7–A9). `paso-docs` se creó para actualizar material técnico; no cambia el código de la aplicación. La demo y las pruebas usan datos ficticios. Las funciones que no están implementadas se indican como trabajo futuro.
+Este documento describe los pasos A0 a A9. La demo y las pruebas usan datos ficticios. Las funciones que no están implementadas se indican como trabajo futuro.
 
 ## 6.1 Tecnologías
 

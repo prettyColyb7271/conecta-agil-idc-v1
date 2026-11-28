@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -82,6 +83,11 @@ child.once("exit", (code) => {
         if (width !== expected[0] || height !== expected[1]) {
           throw new Error(`La captura ${name} no tiene el tamaño esperado ${expected.join("x")}.`);
         }
+      }
+      const observationHash = crypto.createHash("sha256").update(fs.readFileSync(path.join(outputDir, "06-portal-documentos-observacion.png"))).digest("hex");
+      const reprocessHash = crypto.createHash("sha256").update(fs.readFileSync(path.join(outputDir, "22b-reproceso-cfe-cliente.png"))).digest("hex");
+      if (observationHash === reprocessHash) {
+        throw new Error("La captura 06 debe mostrar una observación normal, distinta del reproceso CFE de la 22b.");
       }
     }
     console.log(`Capturas verificadas: ${names.length}; la maqueta Zoho muestra el panel completo y la vista móvil mide 390×844.`);

@@ -84,7 +84,8 @@ export default function RegistroPage() {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={label}>{t.password}:</label>
-            <input name="password" type="password" minLength={LOCAL_MODE ? 10 : 8} className={inputCls} placeholder={t.password} required />
+            <input name="password" type="password" minLength={LOCAL_MODE ? 12 : 8} className={inputCls} placeholder={t.password} required />
+            {LOCAL_MODE && <p className="mt-1 text-xs text-slate-600">En modo local, usa al menos 12 caracteres.</p>}
           </div>
           <div>
             <label className={label}>{t.confirm}:</label>
