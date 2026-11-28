@@ -2,9 +2,9 @@
 
 ## Regresión aislada del código integrado
 
-Validación nueva sobre una copia aislada de `paso-docs`, basada en `20c57f7`; el código de aplicación corresponde a `desarrollo` en `45253f9`. Se ejecutaron `npm ci`, lint, TypeScript, revisión de plantillas, build local y la regresión completa. La copia no contiene `.env.local`.
+Validación de A10 sobre una copia aislada de `paso-a10`, basada en `desarrollo` (`77dc5af`). Se ejecutaron `npm ci`, lint, TypeScript, revisión de plantillas, build local y la regresión completa. La copia no contiene `.env.local`.
 
-La regresión levanta la aplicación en una instancia y puerto de prueba, crea un `LOCAL_DATA_DIR` temporal y lo elimina al finalizar. Fuerza `EMAIL_TRANSPORT=file` y `ZOHO_TRANSPORT=file`, con credenciales externas vacías. Ninguna suite envía correo real ni llama a Zoho real; la suite de transporte API de Zoho usa un simulador HTTP local.
+La regresión levanta la aplicación en una instancia y puerto de prueba, crea un `LOCAL_DATA_DIR` temporal y lo elimina al finalizar. Fuerza los transportes de archivo y credenciales externas vacías; las pruebas A10 usan simuladores y guardas de egreso. Ninguna suite envía correo real ni llama a Zoho real.
 
 | Comprobación | Resultado |
 |---|---:|
@@ -12,8 +12,8 @@ La regresión levanta la aplicación en una instancia y puerto de prueba, crea u
 | `npx tsc --noEmit` | ✅ |
 | `npm run plantillas:check` | ✅ 5 plantillas DOCX y F-01 PDF |
 | `npm run build` en modo local | ✅ |
-| `npm run test:e2e:isolated` | ✅ 27 suites con conteo: **969 ✅ / 0 ❌** |
-| `npm run capturas` | ✅ 255 ✅ / 0 ❌; 23 capturas verificadas |
+| `npm run test:e2e:isolated` | ✅ 28 suites con conteo: **996 ✅ / 0 ❌** |
+| `npm run capturas` | ✅ 257 ✅ / 0 ❌; 23 capturas verificadas |
 
 ## Desglose de suites con conteo
 
@@ -24,7 +24,7 @@ La regresión levanta la aplicación en una instancia y puerto de prueba, crea u
 | `migration-012-with-data` | 3 | 0 |
 | `supervisor-a0-runner` | 8 | 0 |
 | `supervisor-pasos-1-4` | 94 | 0 |
-| `supervisor-documentos` | 33 | 0 |
+| `supervisor-documentos` | 36 | 0 |
 | `supervisor-paso6` | 13 | 0 |
 | `supervisor-gestores` | 27 | 0 |
 | `supervisor-flujo-g0-g2` | 37 | 0 |
@@ -43,10 +43,11 @@ La regresión levanta la aplicación en una instancia y puerto de prueba, crea u
 | `supervisor-a8-admin` | 26 | 0 |
 | `supervisor-a8b-recuperacion` | 19 | 0 |
 | `supervisor-a6-cuentas` | 26 | 0 |
+| `supervisor-a10-integraciones` | 24 | 0 |
 | `supervisor-a7-admin` | 38 | 0 |
 | `supervisor-a5-demo` | 10 | 0 |
 | `supervisor-a5-zoho` | 5 | 0 |
-| **Total de suites con conteo** | **969** | **0** |
+| **Total de suites con conteo** | **996** | **0** |
 
 `regresiones-pr1`, `migration-004-with-data`, `db-migrate` y `db-seed` también terminaron con exit 0, pero no imprimen contador propio. La regresión incluye la recuperación de Cliente del paso 8d (`supervisor-seguridad-ataque` y `supervisor-origen-8d`), así como las pruebas A8b de recuperación por código.
 
@@ -54,7 +55,7 @@ La regresión levanta la aplicación en una instancia y puerto de prueba, crea u
 
 ## Capturas
 
-`npm run capturas` recorrió escenarios ficticios y verificó 23 imágenes, incluidos los menús actuales “Auditoría” y “Mi seguridad”. La revisión visual confirmó que las capturas actuales no contienen QR, secretos ni enlaces de contraseña. La captura A8b de recuperación fue copiada al reporte con el valor del código oculto, por ser una credencial temporal generada durante la prueba.
+`npm run capturas` recorrió escenarios ficticios y verificó 23 imágenes, incluidos los menús actuales “Auditoría” y “Mi seguridad”; A10 añade las capturas 30–31 de Integraciones y Almacenamiento. La revisión confirmó que las imágenes no contienen QR, secretos ni enlaces de contraseña. La captura A8b de recuperación se copió al reporte con el código oculto, por ser una credencial temporal generada durante la prueba. La imagen 06 se actualizó y es distinta de 22b.
 
 ## Interpretación
 

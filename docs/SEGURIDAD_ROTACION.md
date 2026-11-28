@@ -15,7 +15,7 @@ Esta decisión aplica el principio de minimización de datos personales para el 
 
 ## Clave de cifrado MFA
 
-La rotación re-cifra los secretos TOTP existentes con un IV nuevo por usuario. Mantiene el vínculo de OneAuth, `last_used_step` y los códigos de respaldo. Antes de actualizar la base, el script crea una copia en `LOCAL_DATA_DIR\respaldos\` con el nombre `antes-rotacion-mfa-<fecha>.sqlite`.
+La rotación re-cifra los secretos TOTP existentes con un IV nuevo por usuario y también los secretos de Zoho/Resend guardados en Integraciones. Mantiene el vínculo de OneAuth, `last_used_step` y los códigos de respaldo. Antes de actualizar la base, el script crea una copia en `LOCAL_DATA_DIR\respaldos\` con el nombre `antes-rotacion-mfa-<fecha>.sqlite`.
 
 1. Detén el proceso local de Conecta Ágil en `:3140`.
 2. Desde `09_MAIN_CODE_V1\Conecta-agil-fase1`, ejecuta `npm run mfa:nueva-clave`. Copia la única línea directamente a `.env.local`; no la pegues en el chat ni la guardes en el repositorio.
@@ -27,21 +27,12 @@ La rotación re-cifra los secretos TOTP existentes con un IV nuevo por usuario. 
 
 No ejecutes `db:seed` durante este procedimiento. Nunca ejecutes `mfa:rotar-clave` contra la base real como parte de una prueba automatizada.
 
-## Resend
+## Zoho Projects y Resend desde Integraciones
 
-1. Entra a la cuenta propietaria en el panel oficial de Resend y revoca la clave expuesta o que se desea renovar.
-2. Crea una clave nueva con los permisos mínimos necesarios.
-3. Actualiza `RESEND_API_KEY` directamente en `.env.local`; no compartas ni registres el valor.
-4. Reinicia `:3140` en una ventana acordada y comprueba el envío de prueba autorizado. Si el dominio no está verificado, Resend puede limitar los destinatarios permitidos.
+En modo local, el administrador configura ambos servicios en **Integraciones**. Solo se escriben claves; después de guardarlas, la interfaz muestra estado, fecha y responsable, no el valor. Los secretos de plataforma se cifran con AES-256-GCM y una subclave HKDF derivada de `MFA_ENCRYPTION_KEY` (`conecta-integraciones`). Los cambios requieren OneAuth reciente y se registran en la bitácora por nombre de campo, sin el valor.
 
-## Zoho Projects
+- **Zoho Projects:** crea un Self Client y un código de autorización con los scopes que muestra la pantalla. Pega Client ID, Client Secret y código; luego detecta y prueba portal/proyecto antes de habilitar el transporte API. No revoques el token anterior desde Zoho: en un Self Client eso puede invalidar también el nuevo. La configuración guardada se aplica sin reiniciar; si no hay valor de plataforma, se usa la variable de servidor como alternativa.
+- **Resend:** pega la clave, remitente y correo de prueba. El mensaje de prueba se envía al destinatario guardado. Mientras no haya un dominio verificado en Resend, la cuenta del proveedor puede limitar los destinatarios.
+- **Transporte:** mantén Archivo salvo que la dueña autorice una conexión real. Las pruebas automatizadas usan simuladores locales y bloquean solicitudes a servicios externos. La demo de Vercel no permite editar secretos.
 
-Usa el procedimiento local ya preparado en [zoho-renovar-token.ps1](../../../00_LEEME_PRIMERO/HERRAMIENTAS/zoho-renovar-token.ps1), ejecutándolo desde una terminal de PowerShell propia y nunca desde un chat:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File ".\00_LEEME_PRIMERO\HERRAMIENTAS\zoho-renovar-token.ps1"
-```
-
-En la consola oficial de Zoho, elimina el Self Client anterior y crea uno nuevo; Zoho no permite regenerar su secreto y crear uno nuevo cambia también el Client ID. Genera un grant code para el Self Client nuevo con los alcances que pide la herramienta. El script solicita el client secret y el grant code de forma oculta y actualiza `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` y `ZOHO_REFRESH_TOKEN` en `.env.local`. `zoho-renovar-token.ps1` no revoca el refresh token anterior: revocarlo puede invalidar también el nuevo token del mismo cliente. Al eliminar el Self Client anterior, sus tokens dejan de servir. No revoques tokens manualmente ni copies credenciales o tokens en informes, commits o mensajes.
-
-Mantén `ZOHO_TRANSPORT=file` salvo que la dueña y el supervisor acuerden expresamente una prueba real; después de una renovación, una prueba API requiere reiniciar la aplicación para cargar la configuración.
+No pegues valores en la bitácora, capturas, commits, reportes ni conversaciones. La pantalla no es una consola del servidor y no permite abrir documentos de clientes. Consulta [RESPALDOS.md](RESPALDOS.md) para el procedimiento de copias y restauración.
