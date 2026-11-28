@@ -319,6 +319,24 @@ function addFakeDocuments() {
   return { documentId: databaseQuery("SELECT id FROM documents WHERE requirement_id = ? ORDER BY created_at DESC LIMIT 1", requirements[0].id)[0].id };
 }
 
+function prepareConsistentStorageCapture() {
+  const docRoot = path.join(dataDir, "documents");
+  fs.writeFileSync(path.join(docRoot, "private-a10-altered.pdf"), Buffer.from("original A10 file bytes"));
+  fs.writeFileSync(path.join(docRoot, "private-a10-missing.pdf"), Buffer.from("missing A10 file bytes"));
+  fs.rmSync(path.join(docRoot, "unregistered-a10.pdf"), { force: true });
+  const documentBytes = fs.readdirSync(docRoot, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .reduce((total, entry) => total + fs.statSync(path.join(docRoot, entry.name)).size, 0);
+  const folioBytes = Number(databaseQuery(`
+    SELECT COALESCE(SUM(v.size_bytes), 0) AS bytes
+    FROM document_versions v
+    JOIN documents d ON d.id = v.document_id
+    JOIN expedientes e ON e.id = d.expediente_id
+    WHERE e.folio = 'IDC-DEMO-0001'
+  `)[0].bytes);
+  return { documentBytes, folioBytes };
+}
+
 function hashFile(file) {
   return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
@@ -569,6 +587,16 @@ try {
   const webText = `${allResponses.join("\n")}${integrationPage.text}${integrationJson.text}${rotatedConfig.text}`;
   ok("ninguna respuesta contiene claves, códigos ni tokens en claro",
     !Object.values(sentinel).some((value) => webText.includes(value)));
+
+  const captureStorageCounts = prepareConsistentStorageCapture();
+  const captureStorage = await admin.get("/api/admin/almacenamiento");
+  const folioStorage = captureStorage.json?.byFolio?.find((row) => row.folio === "IDC-DEMO-0001");
+  ok("la captura de Almacenamiento usa cifras físicas y por folio coincidentes",
+    captureStorage.status === 200 &&
+    captureStorage.json?.documentBytes === captureStorageCounts.documentBytes &&
+    captureStorageCounts.documentBytes === captureStorageCounts.folioBytes &&
+    folioStorage?.sizeBytes === captureStorageCounts.folioBytes,
+    `documentos=${captureStorage.json?.documentBytes}, folio=${folioStorage?.sizeBytes}`);
 
   const browserCookies = Object.entries(admin.cookies).map(([name, value]) => ({ name, value, url: base }));
   fs.mkdirSync(path.join(root, "docs", "reportes", "img"), { recursive: true });
