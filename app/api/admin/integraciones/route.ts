@@ -3,8 +3,9 @@ import { assertSameOrigin, auditEvent } from "@/lib/auth";
 import { authorizeLocalIntegrationAdmin } from "@/lib/admin/local-integration-auth";
 import { readJson, RequestInputError } from "@/lib/http";
 import { sendResendTestEmail } from "@/lib/email";
-import { getIntegrationValue, getZohoGrantedScopes, setIntegrationSettings, type IntegrationSettingKey } from "@/lib/integrations/settings";
+import { canEnableZohoApi, getIntegrationValue, getZohoScopeState, setIntegrationSettings, type IntegrationSettingKey } from "@/lib/integrations/settings";
 import { clearZohoConnectionCache, exchangeZohoAuthorizationCode, listZohoPortals, listZohoProjects, requiredZohoScopes, testZohoProject, verifyZohoProject } from "@/lib/integrations/zoho";
+import { ZOHO_SCOPES } from "@/lib/zoho/scopes";
 import { getPublicIntegrationConfiguration } from "@/lib/integrations/public-view";
 import { getZohoDashboard } from "@/lib/zoho/outbox";
 import { retryZohoDelivery } from "@/lib/zoho/adapter";
@@ -68,7 +69,12 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       zoho_client_secret: clientSecret,
       zoho_refresh_token: exchange.refreshToken,
       zoho_dc: dataCenter,
-      zoho_scopes: JSON.stringify(exchange.scopes),
+      zoho_scopes: JSON.stringify({
+        requestedScopes: [...requiredZohoScopes()],
+        grantedScopes: exchange.scopes,
+        testConfirmedScopes: [],
+        scopeReported: exchange.scopeReported,
+      }),
       zoho_portal_id: null,
       zoho_project_id: null,
       zoho_portal_name: null,
@@ -76,7 +82,11 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
     }, user.id);
     clearZohoConnectionCache();
     recordChange(user, ["zoho_client_id", "zoho_client_secret", "zoho_refresh_token", "zoho_dc", "zoho_scopes"], "integracion_actualizada");
-    return NextResponse.json({ connected: true, scopes: exchange.scopes, scopesConfirmed: exchange.scopes.length > 0 });
+    return NextResponse.json({
+      connected: true,
+      scopes: exchange.scopes,
+      scopesConfirmed: exchange.scopeReported && requiredZohoScopes().every((scope) => exchange.scopes.includes(scope)),
+    });
   }
 
   if (action === "zoho_portals") {
@@ -94,15 +104,30 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
     const connection = action === "zoho_test"
       ? await testZohoProject(portalId, projectId)
       : await verifyZohoProject(portalId, projectId);
-    setIntegrationSettings({
+    const updates: Partial<Record<IntegrationSettingKey, string | null>> = {
       zoho_portal_id: connection.portal.id,
       zoho_project_id: connection.project.id,
       zoho_portal_name: connection.portal.name,
       zoho_project_name: connection.project.name,
-    }, user.id);
-    recordChange(user, ["zoho_portal_id", "zoho_project_id", "zoho_portal_name", "zoho_project_name"],
+    };
+    const scopeState = getZohoScopeState();
+    const fields = ["zoho_portal_id", "zoho_project_id", "zoho_portal_name", "zoho_project_name"];
+    if (action === "zoho_test" && !scopeState.scopeReported) {
+      updates.zoho_scopes = JSON.stringify({
+        ...scopeState,
+        testConfirmedScopes: [...new Set([...scopeState.testConfirmedScopes, ZOHO_SCOPES[0], ZOHO_SCOPES[1]])],
+      });
+      fields.push("zoho_scopes");
+    }
+    setIntegrationSettings(updates, user.id);
+    recordChange(user, fields,
       action === "zoho_test" ? "integracion_prueba_conexion" : "integracion_actualizada");
-    return NextResponse.json({ connected: true, portal: connection.portal.name, project: connection.project.name });
+    return NextResponse.json({
+      connected: true,
+      portal: connection.portal.name,
+      project: connection.project.name,
+      scopeConfirmation: action === "zoho_test" && !scopeState.scopeReported ? "tested" : "reported",
+    });
   }
 
   if (action === "zoho_transport") {
@@ -110,8 +135,14 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
     if (transport !== "file" && transport !== "api") throw new RequestInputError("El transporte de Zoho no es válido.");
     if (transport === "api") {
       if (body.confirmed !== true) throw new RequestInputError("Confirma el cambio al transporte API.");
-      const missing = requiredZohoScopes().filter((scope) => !getZohoGrantedScopes().includes(scope));
-      if (missing.length) throw new RequestInputError(`Zoho no concedió los permisos necesarios: ${missing.join(", ")}.`);
+      const scopeState = getZohoScopeState();
+      if (!canEnableZohoApi()) {
+        if (scopeState.scopeReported) {
+          const missing = requiredZohoScopes().filter((scope) => !scopeState.grantedScopes.includes(scope));
+          throw new RequestInputError(`Zoho no concedió los permisos necesarios: ${missing.join(", ")}.`);
+        }
+        throw new RequestInputError("Zoho no informó los permisos; primero prueba la conexión del proyecto.");
+      }
       if (!getIntegrationValue("zoho_portal_id") || !getIntegrationValue("zoho_project_id")) {
         throw new RequestInputError("Prueba y selecciona un portal y proyecto antes de activar la API.");
       }

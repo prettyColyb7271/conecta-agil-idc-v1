@@ -19,7 +19,10 @@ const demoConfiguration: PublicIntegrationConfiguration = {
     portal: null,
     project: null,
     scopes: [],
+    confirmedScopes: [],
     requiredScopes: [],
+    scopeStatus: "not_configured",
+    canEnableApi: false,
   },
   resend: { transport: "file", apiKey: notConfigured, from: null, testTo: null },
 };

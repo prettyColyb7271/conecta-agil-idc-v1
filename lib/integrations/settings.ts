@@ -2,6 +2,7 @@ import "server-only";
 
 import { getAppMode } from "@/lib/adapters/config";
 import { getDatabase } from "@/lib/db/sqlite";
+import { ZOHO_SCOPES } from "@/lib/zoho/scopes";
 import { decryptIntegrationValue, encryptIntegrationValue, integrationEncryptionKeyFromEnvironment, INTEGRATION_SECRET_KEYS } from "./crypto";
 
 export const INTEGRATION_SETTING_KEYS = [
@@ -32,6 +33,12 @@ export type IntegrationSetting = {
   source: IntegrationSettingSource;
   updatedAt: string | null;
   updatedBy: string | null;
+};
+export type ZohoScopeState = {
+  requestedScopes: string[];
+  grantedScopes: string[];
+  testConfirmedScopes: string[];
+  scopeReported: boolean;
 };
 
 type StoredSetting = {
@@ -158,17 +165,58 @@ export function getEmailTransport(): "file" | "resend" {
   return value;
 }
 
-export function getZohoGrantedScopes(): string[] {
+function parseZohoScopeList(value: unknown): string[] {
+  const allowedScopes = new Set<string>(ZOHO_SCOPES);
+  if (!Array.isArray(value) || value.some((scope) => typeof scope !== "string" || !allowedScopes.has(scope))) {
+    throw new Error("Los permisos concedidos de Zoho no se pudieron leer; reconecta la integración.");
+  }
+  return [...new Set(value)];
+}
+
+export function getZohoScopeState(): ZohoScopeState {
   const value = getIntegrationValue("zoho_scopes");
-  if (!value) return [];
+  if (!value) {
+    return { requestedScopes: [...ZOHO_SCOPES], grantedScopes: [], testConfirmedScopes: [], scopeReported: false };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(value);
   } catch {
     throw new Error("Los permisos concedidos de Zoho no se pudieron leer; reconecta la integración.");
   }
-  if (!Array.isArray(parsed) || parsed.some((scope) => typeof scope !== "string")) {
+  if (Array.isArray(parsed)) {
+    const grantedScopes = parseZohoScopeList(parsed);
+    return {
+      requestedScopes: [...ZOHO_SCOPES],
+      grantedScopes,
+      testConfirmedScopes: [],
+      scopeReported: grantedScopes.length > 0,
+    };
+  }
+  if (!parsed || typeof parsed !== "object") {
     throw new Error("Los permisos concedidos de Zoho no se pudieron leer; reconecta la integración.");
   }
-  return parsed;
+  const state = parsed as Record<string, unknown>;
+  if (typeof state.scopeReported !== "boolean") {
+    throw new Error("Los permisos concedidos de Zoho no se pudieron leer; reconecta la integración.");
+  }
+  return {
+    requestedScopes: parseZohoScopeList(state.requestedScopes),
+    grantedScopes: parseZohoScopeList(state.grantedScopes),
+    testConfirmedScopes: parseZohoScopeList(state.testConfirmedScopes),
+    scopeReported: state.scopeReported,
+  };
+}
+
+export function getZohoGrantedScopes(): string[] {
+  return getZohoScopeState().grantedScopes;
+}
+
+export function canEnableZohoApi(): boolean {
+  const state = getZohoScopeState();
+  if (state.scopeReported) {
+    return ZOHO_SCOPES.every((scope) => state.grantedScopes.includes(scope));
+  }
+  const projectReadScopes = [ZOHO_SCOPES[0], ZOHO_SCOPES[1]];
+  return projectReadScopes.every((scope) => state.testConfirmedScopes.includes(scope));
 }

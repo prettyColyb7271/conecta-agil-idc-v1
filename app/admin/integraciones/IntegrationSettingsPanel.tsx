@@ -169,8 +169,8 @@ export default function IntegrationSettingsPanel({
     if (result) router.refresh();
   }
 
-  const grantedScopes = configuration.zoho.scopes;
-  const missingScopes = configuration.zoho.requiredScopes.filter((scope) => !grantedScopes.includes(scope));
+  const confirmedScopes = configuration.zoho.confirmedScopes;
+  const missingScopes = configuration.zoho.requiredScopes.filter((scope) => !confirmedScopes.includes(scope));
 
   return (
     <Panel title="Conexiones y credenciales">
@@ -244,17 +244,27 @@ export default function IntegrationSettingsPanel({
               <p className="text-sm">Conectado: {configuration.zoho.portal.name} / {configuration.zoho.project.name} ({configuration.zoho.portal.id}, {configuration.zoho.project.id}).</p>
             )}
             <div className="rounded bg-slate-50 p-3 text-sm">
-              <p className="font-medium">Permisos de Zoho concedidos</p>
-              {grantedScopes.length ? (
-                <ul className="list-inside list-disc">{grantedScopes.map((scope) => <li key={scope}>{scope}</li>)}</ul>
-              ) : <p className="text-slate-600">Zoho no confirmó los permisos en el intercambio. Reconecta para verificar el acceso.</p>}
-              {missingScopes.length > 0 && <p className="mt-1 text-red-800">Faltan: {missingScopes.join(", ")}</p>}
+              <p className="font-medium">Permisos de Zoho</p>
+              {configuration.zoho.scopeStatus === "not_configured" && <p className="text-slate-600">Conecta Zoho para revisar los permisos.</p>}
+              {configuration.zoho.scopeStatus === "unreported" && <p className="text-slate-600">Zoho no informó los permisos. Prueba la conexión del proyecto para confirmarlos.</p>}
+              {configuration.zoho.scopeStatus === "tested" && <p className="text-slate-600">Zoho no informó los permisos; se confirmaron al probar la conexión.</p>}
+              {configuration.zoho.scopeStatus === "reported" && (
+                <>
+                  {configuration.zoho.scopes.length ? (
+                    <ul className="list-inside list-disc">{configuration.zoho.scopes.map((scope) => <li key={scope}>{scope}</li>)}</ul>
+                  ) : <p className="text-slate-600">Zoho informó que no concedió permisos.</p>}
+                  {missingScopes.length > 0 && <p className="mt-1 text-red-800">Faltan: {missingScopes.join(", ")}</p>}
+                </>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <SmallButton onClick={() => void changeTransport("zoho", configuration.zoho.transport === "api" ? "file" : "api")} disabled={busy}>
+              <SmallButton
+                onClick={() => void changeTransport("zoho", configuration.zoho.transport === "api" ? "file" : "api")}
+                disabled={busy || (configuration.zoho.transport !== "api" && !configuration.zoho.canEnableApi)}
+              >
                 {configuration.zoho.transport === "api" ? "Volver a Archivo" : "Activar API"}
               </SmallButton>
-              <span className="text-xs text-slate-600">El modo API requiere probar el proyecto y contar con todos los permisos mostrados.</span>
+              <span className="text-xs text-slate-600">El modo API requiere probar el proyecto y confirmar los permisos necesarios.</span>
             </div>
           </section>
 

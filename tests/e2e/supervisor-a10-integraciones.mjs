@@ -38,6 +38,7 @@ const scopes = [
   "ZohoProjects.projects.READ",
   "ZohoProjects.tasks.ALL",
 ];
+let oauthScopeMode = "full";
 let simulator;
 let simulatorBase;
 let server;
@@ -128,7 +129,11 @@ async function startSimulator() {
     if (url.pathname === "/accounts/oauth/v2/token" && request.method === "POST") {
       const form = parseForm(body);
       if (form.grant_type === "authorization_code") {
-        response.end(JSON.stringify({ refresh_token: sentinel.refreshTokenPlatform, scope: scopes.join(",") }));
+        const tokenResponse = { refresh_token: sentinel.refreshTokenPlatform };
+        if (oauthScopeMode !== "omitted") {
+          tokenResponse.scope = (oauthScopeMode === "incomplete" ? scopes.slice(0, -1) : scopes).join(",");
+        }
+        response.end(JSON.stringify(tokenResponse));
         return;
       }
       if (form.grant_type === "refresh_token") {
@@ -377,12 +382,13 @@ try {
     httpCalls.some((call) => call.path === "/resend/emails" && call.authorization === `Bearer ${sentinel.resendEnv}`),
     `Zoho=${envZohoOptions.status}, Resend=${envResendTest.status}; rutas locales=${httpCalls.map((call) => `${call.method} ${call.path}`).join(" | ")}`);
 
-  const connect = await adminPost(admin, totpSecret, "zoho_connect", {
+  const zohoCredentials = {
     clientId: sentinel.clientIdPlatform,
     clientSecret: sentinel.clientSecretPlatform,
     code: sentinel.authorizationCode,
     dataCenter: "com",
-  });
+  };
+  const connect = await adminPost(admin, totpSecret, "zoho_connect", zohoCredentials);
   const portals = await adminPost(admin, totpSecret, "zoho_portals");
   const projects = await adminPost(admin, totpSecret, "zoho_projects", { portalId: "1001" });
   const testConnection = await adminPost(admin, totpSecret, "zoho_test", { portalId: "1001", projectId: "2002" });
@@ -396,6 +402,52 @@ try {
     httpCalls.some((call) => call.path === "/accounts/oauth/v2/token" && parseForm(call.body).code === sentinel.authorizationCode) &&
     httpCalls.some((call) => call.path === "/projects/restapi/portal/1001/projects/2002/" && call.method === "GET"),
     `connect=${connect.status}, portals=${portals.status}, projects=${projects.status}, test=${testConnection.status}, transport=${zohoTransport.status}; scopes=${JSON.stringify(connect.json?.scopes ?? [])}; rutas=${httpCalls.map((call) => `${call.method} ${call.path}`).join(" | ")}`);
+
+  await adminPost(admin, totpSecret, "zoho_transport", { transport: "file", confirmed: false });
+  oauthScopeMode = "omitted";
+  const omittedConnect = await adminPost(admin, totpSecret, "zoho_connect", zohoCredentials);
+  const omittedApiBeforeTest = await adminPost(admin, totpSecret, "zoho_transport", { transport: "api", confirmed: true });
+  const omittedPortals = await adminPost(admin, totpSecret, "zoho_portals");
+  const omittedProjects = await adminPost(admin, totpSecret, "zoho_projects", { portalId: "1001" });
+  const omittedTest = await adminPost(admin, totpSecret, "zoho_test", { portalId: "1001", projectId: "2002" });
+  const omittedConfiguration = await admin.get("/api/admin/integraciones");
+  const omittedPage = await admin.get("/admin/integraciones");
+  const omittedApiAfterTest = await adminPost(admin, totpSecret, "zoho_transport", { transport: "api", confirmed: true });
+  ok("OAuth sin scope guarda permisos solicitados y la prueba confirma el acceso API",
+    omittedConnect.status === 200 && omittedConnect.json?.scopesConfirmed === false &&
+    omittedApiBeforeTest.status === 400 &&
+    omittedPortals.status === 200 && omittedProjects.status === 200 && omittedTest.status === 200 &&
+    omittedConfiguration.json?.configuration?.zoho?.scopeStatus === "tested" &&
+    omittedConfiguration.json?.configuration?.zoho?.canEnableApi === true &&
+    omittedPage.text.includes("Zoho no informó los permisos; se confirmaron al probar la conexión") &&
+    omittedApiAfterTest.status === 200,
+    `connect=${omittedConnect.status}, before=${omittedApiBeforeTest.status}, test=${omittedTest.status}, after=${omittedApiAfterTest.status}`);
+
+  await adminPost(admin, totpSecret, "zoho_transport", { transport: "file", confirmed: false });
+  oauthScopeMode = "incomplete";
+  const incompleteConnect = await adminPost(admin, totpSecret, "zoho_connect", zohoCredentials);
+  const incompletePortals = await adminPost(admin, totpSecret, "zoho_portals");
+  const incompleteProjects = await adminPost(admin, totpSecret, "zoho_projects", { portalId: "1001" });
+  const incompleteTest = await adminPost(admin, totpSecret, "zoho_test", { portalId: "1001", projectId: "2002" });
+  const incompleteConfiguration = await admin.get("/api/admin/integraciones");
+  const incompleteApi = await adminPost(admin, totpSecret, "zoho_transport", { transport: "api", confirmed: true });
+  ok("OAuth con permisos explícitos incompletos mantiene bloqueada la API",
+    incompleteConnect.status === 200 && incompletePortals.status === 200 &&
+    incompleteProjects.status === 200 && incompleteTest.status === 200 &&
+    incompleteConfiguration.json?.configuration?.zoho?.scopeStatus === "reported" &&
+    incompleteConfiguration.json?.configuration?.zoho?.canEnableApi === false &&
+    incompleteApi.status === 400 && incompleteApi.json?.error?.includes("ZohoProjects.tasks.ALL"),
+    `connect=${incompleteConnect.status}, test=${incompleteTest.status}, API=${incompleteApi.status}`);
+
+  oauthScopeMode = "full";
+  const reconnect = await adminPost(admin, totpSecret, "zoho_connect", zohoCredentials);
+  const reconnectPortals = await adminPost(admin, totpSecret, "zoho_portals");
+  const reconnectProjects = await adminPost(admin, totpSecret, "zoho_projects", { portalId: "1001" });
+  const reconnectTest = await adminPost(admin, totpSecret, "zoho_test", { portalId: "1001", projectId: "2002" });
+  const reconnectTransport = await adminPost(admin, totpSecret, "zoho_transport", { transport: "api", confirmed: true });
+  ok("reconectar con todos los permisos restablece el modo API",
+    reconnect.status === 200 && reconnectPortals.status === 200 && reconnectProjects.status === 200 &&
+    reconnectTest.status === 200 && reconnectTransport.status === 200);
 
   const resendSave = await adminPost(admin, totpSecret, "resend_save", {
     apiKey: sentinel.resendPlatform,

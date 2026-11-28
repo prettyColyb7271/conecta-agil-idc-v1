@@ -50,7 +50,7 @@ export async function exchangeZohoAuthorizationCode(input: {
   clientSecret: string;
   code: string;
   dataCenter: string;
-}): Promise<{ refreshToken: string; scopes: string[] }> {
+}): Promise<{ refreshToken: string; scopes: string[]; scopeReported: boolean }> {
   zohoDataCenterDomain(input.dataCenter);
   const body = new URLSearchParams({
     grant_type: "authorization_code",
@@ -76,7 +76,7 @@ export async function exchangeZohoAuthorizationCode(input: {
   const scopes = typeof result.scope === "string"
     ? result.scope.split(/[,\s]+/).map((scope) => scope.trim()).filter((scope) => (ZOHO_SCOPES as readonly string[]).includes(scope))
     : [];
-  return { refreshToken: result.refresh_token, scopes };
+  return { refreshToken: result.refresh_token, scopes, scopeReported: Object.hasOwn(result, "scope") };
 }
 
 export async function listZohoPortals(): Promise<ZohoOption[]> {

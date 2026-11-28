@@ -15,7 +15,10 @@ export type PublicIntegrationConfiguration = {
     portal: { name: string | null; id: string | null } | null;
     project: { name: string | null; id: string | null } | null;
     scopes: string[];
+    confirmedScopes: string[];
     requiredScopes: string[];
+    scopeStatus: "not_configured" | "reported" | "unreported" | "tested";
+    canEnableApi: boolean;
   };
   resend: {
     transport: "file" | "resend";

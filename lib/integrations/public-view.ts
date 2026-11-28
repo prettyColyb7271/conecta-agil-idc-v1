@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { PublicIntegrationConfiguration, PublicSettingStatus } from "./public-types";
-import { getIntegrationSetting, getIntegrationValue, getEmailTransport, getZohoGrantedScopes, getZohoTransport } from "./settings";
+import { canEnableZohoApi, getIntegrationSetting, getIntegrationValue, getEmailTransport, getZohoScopeState, getZohoTransport } from "./settings";
 import { requiredZohoScopes } from "./zoho";
 
 function status(key: Parameters<typeof getIntegrationSetting>[0]): PublicSettingStatus {
@@ -19,6 +19,14 @@ export function getPublicIntegrationConfiguration(): PublicIntegrationConfigurat
   const projectId = getIntegrationValue("zoho_project_id");
   const portalName = getIntegrationValue("zoho_portal_name");
   const projectName = getIntegrationValue("zoho_project_name");
+  const zohoScopes = getZohoScopeState();
+  const scopeStatus = !status("zoho_refresh_token").configured
+    ? "not_configured"
+    : zohoScopes.scopeReported
+      ? "reported"
+      : zohoScopes.testConfirmedScopes.length > 0
+        ? "tested"
+        : "unreported";
   return {
     zoho: {
       transport: getZohoTransport(),
@@ -28,8 +36,11 @@ export function getPublicIntegrationConfiguration(): PublicIntegrationConfigurat
       dataCenter: getIntegrationValue("zoho_dc") ?? "com",
       portal: portalName ? { name: portalName, id: portalId ? `••••${portalId.slice(-4)}` : null } : null,
       project: projectName ? { name: projectName, id: projectId ? `••••${projectId.slice(-4)}` : null } : null,
-      scopes: getZohoGrantedScopes(),
+      scopes: zohoScopes.scopeReported ? zohoScopes.grantedScopes : zohoScopes.requestedScopes,
+      confirmedScopes: zohoScopes.scopeReported ? zohoScopes.grantedScopes : zohoScopes.testConfirmedScopes,
       requiredScopes: [...requiredZohoScopes()],
+      scopeStatus,
+      canEnableApi: canEnableZohoApi(),
     },
     resend: {
       transport: getEmailTransport(),
