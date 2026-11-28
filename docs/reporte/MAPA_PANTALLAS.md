@@ -64,7 +64,7 @@ Menú final: **Inicio · Cuentas · Recuperación de acceso · Seguridad e incid
 | `/admin/incidentes` | Revisar alertas derivadas de la bitácora y aplicar acciones de seguridad disponibles. El ciclo completo con responsable, notas y estados de incidente no está implementado. |
 | `/admin/accesos` | Consultar, filtrar y exportar metadatos de auditoría; el menú lo nombra **Auditoría**. |
 | `/admin/integraciones` | Configurar Zoho Projects y Resend, probar conexión y cambiar transporte en modo local. Los secretos se escriben una sola vez, requieren MFA reciente y no se vuelven a mostrar; las pruebas automatizadas usan simuladores locales. |
-| `/admin/almacenamiento` | Consultar espacio y metadatos por folio, revisar integridad y crear/verificar respaldos manuales. No muestra rutas ni contenido y no ofrece restauración web; migrar a nube aparece desactivado como **Próximamente**. |
+| `/admin/almacenamiento` | Consultar espacio y metadatos por folio, revisar integridad y crear/verificar respaldos manuales. No muestra rutas de documentos ni contenido; el admin puede editar el destino de respaldos. No ofrece restauración web; migrar a nube aparece desactivado como **Próximamente**. |
 | `/admin/configuracion` | Consultar estado del servidor y metadatos de configuración; es de solo lectura. |
 | `/seguridad` | **Mi seguridad** del administrador, incluido MFA obligatorio cuando así lo indique la configuración. |
 

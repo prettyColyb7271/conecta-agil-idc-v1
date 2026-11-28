@@ -2,7 +2,7 @@
 
 ## Alcance
 
-La pantalla **Almacenamiento** del administrador opera solo en modo local. Muestra espacio y cantidades por folio, nunca rutas internas, nombres de archivo, contenido ni enlaces para abrir o descargar documentos. No cifra la base SQLite ni los documentos en reposo y no programa respaldos automáticos.
+La pantalla **Almacenamiento** del administrador opera solo en modo local. Muestra espacio y cantidades por folio, nunca rutas de documentos, nombres de archivo, contenido ni enlaces para abrir o descargar documentos. El administrador sí ve y edita la ruta de destino de los respaldos. No cifra la base SQLite ni los documentos en reposo y no programa respaldos automáticos.
 
 ## Crear y verificar
 
