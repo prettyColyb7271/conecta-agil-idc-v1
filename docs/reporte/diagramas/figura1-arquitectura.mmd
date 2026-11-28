@@ -1,51 +1,54 @@
 flowchart LR
   client["Cliente"]
-  idc["Gestor IDC"]
+  gestor["Gestor IDC"]
   admin["Administrador de seguridad"]
 
   subgraph app["Aplicación Next.js"]
-    pages["Páginas renderizadas<br/>Gestor y portal"]
-    clientUi["Componentes cliente<br/>interacción"]
+    ui["Interfaz web"]
     api["Route Handlers"]
-    auth["Sesiones, roles, MFA y origen"]
-    rules["lib/data: expedientes, requisitos y Gates"]
-    formats["Generador F-01–F-06<br/>pdf-lib + docxtemplater"]
-    adapters["Adaptadores demo/local"]
-    mail["Correo: file o Resend"]
-    audit["audit_events<br/>metadatos, sin contenido"]
+    auth["Sesiones, roles y MFA"]
+    rules["Expedientes, requisitos y Gates"]
+    docs["Formatos y documentos"]
+    audit["Auditoría<br/>metadatos sin contenido"]
+    email["Correo<br/>EMAIL_TRANSPORT=file|resend"]
+    zohoQueue["Outbox Zoho<br/>snapshots por expediente"]
   end
 
-  subgraph local["Modo local · LOCAL_DATA_DIR"]
-    sqlite["SQLite · node:sqlite"]
-    files["documents/<br/>versiones + SHA-256"]
-    outbox["outbox de correo<br/>si EMAIL_TRANSPORT=file"]
+  subgraph local["Instancia local · LOCAL_DATA_DIR"]
+    sqlite["SQLite<br/>node:sqlite"]
+    files["documents/<br/>versiones y SHA-256"]
+    emailFiles["outbox-email<br/>cuando EMAIL_TRANSPORT=file"]
+    zohoFiles["zoho-outbox<br/>cuando ZOHO_TRANSPORT=file"]
   end
 
-  mock["Modo demo<br/>mock en memoria + datos ilustrativos"]
-  resend["API Resend<br/>si está configurado"]
-  zoho["★ A4 · Zoho Projects<br/>pendiente; sin sincronización activa"]
+  demo["Modo demo<br/>perfiles ilustrativos y mock"]
+  vercel["Vercel<br/>demo sin registro persistente"]
+  resend["API Resend<br/>opcional"]
+  zoho["Zoho Projects<br/>tareas y metadatos<br/>sin documentos"]
 
-  client --> pages
-  idc --> pages
-  admin --> pages
-  pages --> clientUi
-  clientUi --> api
-  pages --> auth
-  pages --> rules
-  pages --> audit
+  client --> ui
+  gestor --> ui
+  admin --> ui
+  ui --> api
   api --> auth
   api --> rules
+  api --> docs
   api --> audit
-  rules --> formats
-  rules --> adapters
-  adapters --> sqlite
-  adapters --> files
-  adapters --> mock
+  rules --> sqlite
+  docs --> files
   audit --> sqlite
-  api --> mail
-  mail --> outbox
-  mail --> resend
-  zoho -. "★ integración futura" .-> rules
+  rules --> zohoQueue
+  zohoQueue -->|file| zohoFiles
+  zohoQueue -->|api| zoho
+  api --> email
+  email -->|file| emailFiles
+  email -->|resend| resend
+  ui --> demo
+  demo --> vercel
 
-  classDef future stroke-dasharray: 5 5,color:#666;
-  class zoho future;
+  classDef local fill:#DBEAFE,stroke:#2563EB,color:#172554
+  classDef external fill:#DCFCE7,stroke:#16A34A,color:#14532D
+  classDef demo fill:#F8FAFC,stroke:#64748B,color:#334155,stroke-dasharray:5 5
+  class sqlite,files,emailFiles,zohoFiles local
+  class resend,zoho external
+  class demo,vercel demo

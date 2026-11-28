@@ -1,34 +1,36 @@
 # 9. Seguridad y control
 
-Este resumen se limita a controles observables en el código de `desarrollo` (`3554d68`, A2 + A3/A3b). No es una certificación ni sustituye una revisión de despliegue, configuración, sistema operativo o almacenamiento.
+Este resumen describe controles presentes en el código integrado en `desarrollo` en `45253f9`. No es una certificación ni sustituye la revisión del despliegue, del sistema operativo o de la infraestructura.
 
-| Control | Implementación y límites | Fuente |
-|---|---|---|
-| Autenticación y roles | En modo local, contraseña verificada en servidor, sesión expirable y revocable; `requireRole` limita páginas y los Route Handlers vuelven a comprobar usuario/rol. En demo se elige un perfil ilustrativo, sin validación de contraseña. | [`lib/auth.ts`](../../lib/auth.ts), [`app/page.tsx`](../../app/page.tsx), `app/api/auth/` |
-| Contraseñas | Hash `scrypt` con salt aleatorio; verificación con comparación en tiempo constante. Cambiar contraseña exige al menos 12 caracteres y revoca otras sesiones. | `lib/auth.ts`, `app/api/auth/change-password/route.ts` |
-| MFA / OneAuth | TOTP de seis dígitos, periodo de 30 segundos, URI `otpauth://` y QR generado localmente. Compatible con OneAuth u otra aplicación Authenticator; no integra una API de Zoho OneAuth. MFA es obligatorio para `admin_seguridad`; `MFA_REQUIRED_ROLES` permite exigirlo a otros roles. | `lib/auth.ts`, [`components/MfaSetup.tsx`](../../components/MfaSetup.tsx), `app/api/auth/mfa/route.ts` |
-| Secreto MFA | Se cifra con AES-256-GCM usando una clave de entorno `MFA_ENCRYPTION_KEY`; la base conserva ciphertext, IV y tag. La clave no debe incluirse en código, capturas, commits ni este reporte. | `lib/auth.ts`, migración `008_mfa_seguridad.sql` |
-| Anti-reutilización TOTP | Solo se acepta un paso TOTP mayor que `last_used_step`; un mismo código/paso ya aceptado no se vuelve a aceptar. Los códigos de respaldo se almacenan como hash y se marcan usados. | `lib/auth.ts` (`verifyTotpCode`, `verifyUserMfa`) |
-| Desafío MFA | Se guarda hash del token del desafío, con expiración de cinco minutos y máximo de cinco intentos antes de invalidarlo. | `lib/auth.ts`, `app/api/auth/mfa/verify/route.ts` |
-| Enlace para definir contraseña | Token aleatorio, almacenamiento en hash, expiración de 24 horas, uso único y revocación de sesiones tras cambiar la clave. La ruta limita la operación a cuentas activas de Cliente o Gestor IDC. | `lib/auth.ts`, `app/api/auth/setup-password/route.ts` |
-| Validación de origen | Las escrituras sensibles requieren encabezado `Origin`; se acepta solo origen de la solicitud/host o valores configurados (`PUBLIC_BASE_URL`, `ALLOWED_ORIGINS`). Origen faltante o no permitido devuelve 403. | `lib/auth.ts` (`assertSameOrigin`) y Route Handlers |
-| Control de acceso a expediente | Los datos y archivos se obtienen mediante funciones de acceso al expediente y se filtran por usuario/rol; las rutas administrativas no incluyen el rol admin en los endpoints de contenido. | `lib/data/expedientes.ts`, `lib/data/documents.ts`, `app/api/expedientes/`, `app/api/documents/` |
-| Cuatro ojos | Un Gestor IDC no puede validar un documento que subió; tampoco puede verificar su propio escaneo firmado. El cierre de G7 exige un Gestor IDC distinto de la persona responsable del expediente. | `lib/data/documents.ts`, `lib/data/gates.ts`, `components/LocalGestorReview.tsx` |
-| Auditoría | Las acciones se añaden a `audit_events`; migración `001_inicial.sql` crea triggers que rechazan `UPDATE` y `DELETE` sobre la bitácora. Las consultas autorizadas al detalle y la apertura del portal del cliente también registran `consulta_detalle_expediente` con `metadata_json` vacío; no guardan el contenido consultado. | `lib/auth.ts` (`auditEvent`), `app/api/expedientes/[id]/route.ts`, `app/portal/datos.ts`, migración `001_inicial.sql`; base `3554d68` |
-| Integridad de archivos | Al cargar un archivo se registra su SHA-256, tamaño, MIME y autor; el adaptador local comprueba que la clave de almacenamiento permanezca dentro de la raíz configurada. La huella detecta diferencias, no cifra el documento. | `lib/data/documents.ts`, `lib/adapters/local.ts` |
-| Cookies | Cookies de sesión `httpOnly`, `sameSite=lax`, con expiración y atributo `secure` cuando la petición usa HTTPS. | `lib/auth.ts` (`sessionCookieOptions`) |
-| Privacidad frente a admin | `admin_seguridad` consulta cuentas y metadatos de acceso, pero la API le niega lista/detalle de expedientes, documentos, requisitos y archivos. No se debe confundir la administración de seguridad con acceso al contenido. | `app/api/expedientes/route.ts`, `app/api/expedientes/[id]/route.ts`, `app/api/admin/` |
+| Control | Implementación y límites |
+|---|---|
+| Sesión y roles | En modo local, las contraseñas y roles se verifican en el servidor. Las páginas y los Route Handlers validan sesión, rol y, para expedientes, pertenencia/asignación. La demo no autentica personas. |
+| Contraseñas | Se almacenan con `scrypt` y salt aleatorio; la comparación se hace en tiempo constante. Alta de contraseña y cambio autenticado exigen al menos 12 caracteres. **Discrepancia encontrada:** el endpoint de registro acepta 10 caracteres; quedó reportada en `PASO_DOCS.md` y no se cambió código en este paso documental. |
+| MFA / OneAuth | TOTP de seis dígitos, compatible con OneAuth y otras aplicaciones Authenticator. `MFA_REQUIRED_ROLES` define los roles obligatorios por entorno. Los códigos de respaldo son de un uso y se almacenan como hash; un paso TOTP ya utilizado no se acepta de nuevo. |
+| Secreto MFA | El secreto TOTP se cifra con AES-256-GCM y una clave de entorno. La clave no debe incluirse en repositorios, reportes, capturas ni conversaciones. La rotación de la clave de la base real sigue pendiente antes de crear cuentas reales. |
+| Recuperación | Los enlaces son de un solo uso y sus tokens se guardan como hash. El código de recuperación se guarda como hash, vence a los 30 minutos y se agota tras cinco intentos fallidos. Los formularios incluyen honeypot y límites por correo/IP. |
+| Límites de recuperación | El límite por correo es de tres solicitudes y por IP de diez por hora. Si la petición no aporta IP, se usa una clave compartida `local`; por ello, el límite puede compartirse en una red local. `x-forwarded-for` solo es confiable detrás de un proxy propio. |
+| Auditoría minimizada | Los intentos de cuentas inexistentes conservan correo enmascarado; las IP se truncan y no se almacena `user-agent`. La migración 010 minimizó metadata histórica. La bitácora permite identificar patrones, no bloquear una IP exacta. |
+| Contacto protegido | El administrador ve datos enmascarados y puede revelar un campo a la vez con verificación MFA reciente. Se audita qué campo se reveló, no su valor. |
+| Bajas | Se conserva el historial y no se borra físicamente la cuenta. No se permite la baja de la propia cuenta ni del último administrador; un Gestor con expedientes activos requiere reasignación previa. |
+| Cuatro ojos | Un Gestor no valida su propio documento/escaneo y el cierre final exige otro Gestor IDC distinto de la persona responsable. |
+| Privacidad del expediente | El administrador de seguridad consulta metadatos de cuentas y actividad; los endpoints le niegan el contenido de expedientes, requisitos y archivos. Las notas internas IDC tampoco se entregan al portal del Cliente. |
+| Integridad documental | Se registran SHA-256, tamaño, MIME y autor; se valida que la ruta de almacenamiento quede dentro de la raíz permitida. La huella detecta cambios, pero no cifra el documento. |
+| Ensayos | Los scripts de A5/A6 exigen rutas aisladas para datos demo. Los enlaces personales de prueba se guardan en un archivo privado de la carpeta de demo, no en la salida de consola ni en el repositorio. |
+| Cookies y origen | Cookies de sesión `httpOnly`, `sameSite=lax` y `secure` cuando corresponde. Las escrituras sensibles validan el origen permitido. |
+| Integración Zoho | La outbox envía metadatos de tareas a Zoho Projects. No envía documentos, RFC, identificaciones ni comentarios internos. Las regresiones utilizan modo archivo y un simulador local, no Zoho real. |
 
-## Figura 8 · Acceso y autorización
+## Figura 8 · Acceso, MFA y recuperación
 
-Fuente Mermaid: [`diagramas/figura8-acceso.mmd`](diagramas/figura8-acceso.mmd). El diagrama representa la configuración local; el modo demo es un flujo ilustrativo separado.
+Fuente Mermaid: [`diagramas/figura8-acceso.mmd`](diagramas/figura8-acceso.mmd). Se recomienda página horizontal para conservar la legibilidad.
 
-![Figura 8 · Acceso y autorización](diagramas/figura8-acceso.png)
+![Figura 8 · Acceso, MFA y recuperación](diagramas/figura8-acceso.png)
 
-## Límites importantes
+## Limitaciones conocidas
 
-- SQLite/archivos locales no reciben cifrado en reposo de esta aplicación. La seguridad de Windows, permisos de carpeta, disco, copias de respaldo y custodia de `MFA_ENCRYPTION_KEY` forman parte de la operación.
-- Los enlaces y cookies requieren HTTPS en una exposición de red; `secure` depende del protocolo detectado.
-- La UI demo no autentica personas ni protege información real; solo usarla con datos ficticios.
-- La bitácora es append-only frente a la aplicación SQLite, pero no equivale por sí sola a almacenamiento externo inmutable o monitoreo centralizado.
-- Zoho, nube IDC, retención y respaldo siguen pendientes de decisión/configuración.
+- La base y los documentos locales no tienen cifrado en reposo implementado por la aplicación.
+- No se integró CAPTCHA externo. El ciclo completo de incidentes con responsable, notas y estados tampoco está implementado.
+- No hay respaldos automáticos. La gestión operativa de respaldos y almacenamiento sigue pendiente.
+- El aviso de privacidad está en versión `0.1-borrador`; IDC debe completar los campos pendientes y obtener revisión legal antes de usarlo con clientes reales.
+- El modo demo de Vercel es ilustrativo; no se debe usar para cuentas persistentes ni datos reales.
+- El límite por IP puede ser compartido en una red local cuando no se recibe una IP confiable.

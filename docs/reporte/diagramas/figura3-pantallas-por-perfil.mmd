@@ -1,38 +1,22 @@
-flowchart LR
-  access["Acceso común<br/>Inicio · Registro · Contraseña<br/>Preferencias locales"]
+flowchart TB
+  common["Acceso común<br/>/ · /registro · /recuperar · /recuperar/codigo<br/>/definir-contrasena · /cambiar-contrasena · /privacidad"]
 
-  subgraph client["Cliente"]
-    portal["/portal<br/>Expediente, avance y aviso de vigencia<br/>sin metas ilustrativas en local"]
-    docs["/portal/formatos<br/>Formatos, cargas y reproceso CFE<br/>feedback visible; notas internas ocultas"]
-    fullDocs["Panel desplegable<br/>R01–R11 en orden<br/>semáforo y “Le toca a”"]
+  subgraph profiles["Pantallas por perfil"]
+    direction LR
+    client["CLIENTE<br/>Inicio · /portal<br/>Formatos CFE · /portal/formatos<br/>Mi cuenta · /cuenta<br/>Mi seguridad · /seguridad"]
+    manager["GESTOR IDC<br/>Inicio · /gestor<br/>Proyectos · /gestor/proyectos<br/>Usuarios · /gestor/usuarios<br/>Mi cuenta · /cuenta<br/>Mi seguridad · /seguridad"]
+    admin["ADMINISTRADOR DE SEGURIDAD<br/>Inicio · /admin<br/>Cuentas · /admin/usuarios<br/>Recuperación de acceso · /admin/recuperacion<br/>Seguridad e incidentes · /admin/incidentes<br/>Auditoría · /admin/accesos<br/>Integraciones · /admin/integraciones<br/>Configuración · /admin/configuracion<br/>Mi seguridad · /seguridad"]
   end
 
-  subgraph manager["Gestor IDC"]
-    home["/gestor<br/>Proyectos, pendientes y datos reales en local<br/>alerta de vigencia por expediente"]
-    projects["/gestor/proyectos<br/>Alta de expediente"]
-    users["/gestor/usuarios<br/>Solicitudes de cuenta"]
-    review["Detalle del expediente<br/>Gate 1–8, firma y reproceso selectivo"]
-    events["Registrar eventos<br/>Gates 4–8 · oficio con vigencia calendario"]
-    status["Encabezado de carga/error<br/>“Cargando…” · Reintentar"]
-  end
+  common --> client
+  common --> manager
+  common --> admin
 
-  subgraph security["Administrador de seguridad"]
-    adminHome["/admin<br/>Marcador de fase"]
-    accounts["/admin/usuarios<br/>Metadatos y acciones de cuenta"]
-    accessLog["/admin/accesos<br/>Bitácora de metadatos"]
-    mfa["/seguridad<br/>Vinculación MFA TOTP"]
-  end
-
-  access --> portal
-  access --> home
-  access --> adminHome
-  portal --> docs
-  docs --> fullDocs
-  home --> projects
-  home --> users
-  home --> review
-  review --> events
-  review --> status
-  adminHome --> accounts
-  adminHome --> accessLog
-  adminHome --> mfa
+  classDef customer fill:#F3E8FF,stroke:#7E22CE,color:#3B0764
+  classDef managerStyle fill:#DBEAFE,stroke:#2563EB,color:#172554
+  classDef adminStyle fill:#FFEDD5,stroke:#EA580C,color:#431407
+  classDef commonStyle fill:#F8FAFC,stroke:#64748B,color:#334155
+  class client customer
+  class manager managerStyle
+  class admin adminStyle
+  class common commonStyle

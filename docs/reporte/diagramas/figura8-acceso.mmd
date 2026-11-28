@@ -1,47 +1,44 @@
-flowchart TD
-  begin["Inicio"]
-  newAccount["Solicita cuenta<br/>/registro"]
-  approval["Gestor IDC revisa<br/>y aprueba o rechaza"]
-  active["Cuenta aprobada<br/>y activa"]
-  recovery["Cliente solicita recuperación"]
-  verifyIdentity["IDC/admin verifica identidad<br/>por medio verificado"]
-  setupLink["Emite enlace de un solo uso<br/>válido 24 h"]
-  setPassword["Define contraseña<br/>sesiones anteriores revocadas"]
-  mode{"Modo"}
-  demo["Demo<br/>perfil ilustrativo<br/>sin validar contraseña"]
-  local["Local<br/>email + contraseña"]
-  password{"¿Cuenta activa y contraseña válida?"}
-  mfaRequired{"¿MFA requerido?"}
-  challenge["Desafío TOTP<br/>6 dígitos, 5 min, máximo 5 intentos"]
-  second{"¿TOTP o respaldo válido?"}
-  session["Sesión local<br/>cookie httpOnly + expiración"]
-  role{"Rol"}
-  client["Cliente<br/>solo expedientes propios"]
-  idc["Gestor IDC<br/>expedientes asignados"]
-  admin["Admin seguridad<br/>cuentas + metadatos de acceso"]
-  content["Acceso a expediente y archivos<br/>autorización por usuario/rol"]
-  deny["Denegado / mensaje de acceso"]
+flowchart LR
+  begin([Inicio]) --> mode{"Modo"}
+  mode -->|Demo| demo["Perfil ilustrativo<br/>sin autenticación ni cuentas persistentes"]
+  mode -->|Local| login["Correo y contraseña<br/>/api/auth/login"]
+  login --> active{"¿Cuenta activa y contraseña válida?"}
+  active -->|No| denied["Acceso denegado"]
+  active -->|Sí| mfaConfigured{"¿El rol requiere MFA y ya está vinculado?"}
+  mfaConfigured -->|No requiere| session["Sesión local<br/>cookie httpOnly"]
+  mfaConfigured -->|Requiere, falta vincular| setup["Vincular OneAuth en<br/>Mi seguridad · /seguridad"]
+  setup --> login
+  mfaConfigured -->|Sí| challenge["Desafío TOTP<br/>o código de respaldo"]
+  challenge --> valid{"¿Código válido y no reutilizado?"}
+  valid -->|No| denied
+  valid -->|Sí| session
+  session --> role{"Rol"}
+  role --> client["Cliente<br/>expedientes propios"]
+  role --> gestor["Gestor IDC<br/>expedientes asignados"]
+  role --> admin["Administrador<br/>cuentas y metadatos"]
+  admin -.->|"sin acceso al contenido"| denied
 
-  begin --> mode
-  newAccount --> approval --> active --> local
-  begin -.-> newAccount
-  recovery --> verifyIdentity --> setupLink --> setPassword --> local
-  begin -.-> recovery
-  mode -->|demo| demo
-  mode -->|local| local --> password
-  password -->|No| deny
-  password -->|Sí| mfaRequired
-  mfaRequired -->|No| session
-  mfaRequired -->|Sí| challenge --> second
-  second -->|No| deny
-  second -->|Sí| session
-  session --> role
-  role --> client
-  role --> idc
-  role --> admin
-  client --> content
-  idc --> content
-  admin -.->|"sin acceso al contenido"| deny
+  begin -.-> register["/registro<br/>solicitud local con aviso aceptado"]
+  register --> regMode{"¿Instancia local?"}
+  regMode -->|Sí| approval["Gestor IDC revisa<br/>y decide la solicitud"]
+  regMode -->|No · demo| registrationUnavailable["El API responde 404<br/>no crea cuenta persistente"]
+  approval --> login
 
-  classDef limited stroke-dasharray: 5 5,color:#666;
-  class demo limited;
+  begin -.-> recovery["/recuperar<br/>solicitud genérica"]
+  recovery --> method{"Recuperación"}
+  method -->|Enlace de un solo uso| link["/definir-contrasena<br/>token validado como hash"]
+  method -->|Código de un solo uso| code["/recuperar/codigo<br/>válido 30 min"]
+  link --> newPassword["Establecer contraseña<br/>y revocar sesiones previas"]
+  code --> newPassword
+  newPassword --> login
+
+  classDef customer fill:#F3E8FF,stroke:#7E22CE,color:#3B0764
+  classDef managerStyle fill:#DBEAFE,stroke:#2563EB,color:#172554
+  classDef adminStyle fill:#FFEDD5,stroke:#EA580C,color:#431407
+  classDef gate fill:#FFFFFF,stroke:#334155,color:#0F172A,stroke-width:1.5px
+  classDef limited fill:#F8FAFC,stroke:#64748B,color:#334155,stroke-dasharray:5 5
+  class client customer
+  class gestor managerStyle
+  class admin adminStyle
+  class active,mfaConfigured,valid,method gate
+  class demo limited
