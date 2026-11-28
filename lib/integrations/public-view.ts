@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { PublicIntegrationConfiguration, PublicSettingStatus } from "./public-types";
-import { canEnableZohoApi, getIntegrationSetting, getIntegrationValue, getEmailTransport, getZohoScopeState, getZohoTransport } from "./settings";
+import { canEnableZohoApi, getIntegrationSetting, getIntegrationValue, getEmailTransport, getZohoScopeState, getZohoTransport, invalidateIntegrationSettingsCache } from "./settings";
 import { requiredZohoScopes } from "./zoho";
 
 function status(key: Parameters<typeof getIntegrationSetting>[0]): PublicSettingStatus {
@@ -15,12 +15,28 @@ function status(key: Parameters<typeof getIntegrationSetting>[0]): PublicSetting
 }
 
 export function getPublicIntegrationConfiguration(): PublicIntegrationConfiguration {
+  invalidateIntegrationSettingsCache();
   const portalId = getIntegrationValue("zoho_portal_id");
   const projectId = getIntegrationValue("zoho_project_id");
   const portalName = getIntegrationValue("zoho_portal_name");
   const projectName = getIntegrationValue("zoho_project_name");
   const zohoScopes = getZohoScopeState();
-  const scopeStatus = !status("zoho_refresh_token").configured
+  const zohoClientId = status("zoho_client_id");
+  const zohoClientSecret = status("zoho_client_secret");
+  const zohoRefreshToken = status("zoho_refresh_token");
+  const zohoCredentialStatuses = [zohoClientId, zohoClientSecret, zohoRefreshToken];
+  const zohoServerCredentialsPresent = zohoCredentialStatuses.some((setting) => setting.source === "server");
+  const zohoServerOnly = zohoServerCredentialsPresent &&
+    !zohoCredentialStatuses.some((setting) => setting.source === "platform");
+  const resendApiKey = status("resend_api_key");
+  const resendServerFallbackPresent = [
+    resendApiKey,
+    status("email_from"),
+    status("email_test_to"),
+  ].some((setting) => setting.source === "server");
+  const scopeStatus = zohoServerOnly
+    ? "server_only"
+    : !zohoRefreshToken.configured
     ? "not_configured"
     : zohoScopes.scopeReported
       ? "reported"
@@ -30,9 +46,9 @@ export function getPublicIntegrationConfiguration(): PublicIntegrationConfigurat
   return {
     zoho: {
       transport: getZohoTransport(),
-      clientId: status("zoho_client_id"),
-      clientSecret: status("zoho_client_secret"),
-      refreshToken: status("zoho_refresh_token"),
+      clientId: zohoClientId,
+      clientSecret: zohoClientSecret,
+      refreshToken: zohoRefreshToken,
       dataCenter: getIntegrationValue("zoho_dc") ?? "com",
       portal: portalName ? { name: portalName, id: portalId ? `••••${portalId.slice(-4)}` : null } : null,
       project: projectName ? { name: projectName, id: projectId ? `••••${projectId.slice(-4)}` : null } : null,
@@ -41,12 +57,15 @@ export function getPublicIntegrationConfiguration(): PublicIntegrationConfigurat
       requiredScopes: [...requiredZohoScopes()],
       scopeStatus,
       canEnableApi: canEnableZohoApi(),
+      serverOnly: zohoServerOnly,
+      serverFallbackWarning: getIntegrationValue("zoho_server_fallback_notice") === "true" && zohoServerCredentialsPresent,
     },
     resend: {
       transport: getEmailTransport(),
-      apiKey: status("resend_api_key"),
+      apiKey: resendApiKey,
       from: getIntegrationValue("email_from"),
       testTo: getIntegrationValue("email_test_to"),
+      serverFallbackWarning: getIntegrationValue("resend_server_fallback_notice") === "true" && resendServerFallbackPresent,
     },
   };
 }

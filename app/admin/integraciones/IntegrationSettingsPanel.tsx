@@ -195,6 +195,9 @@ export default function IntegrationSettingsPanel({
               </StatusBadge>
             </div>
             <p className="text-sm text-slate-700">Los secretos y tokens nunca vuelven a mostrarse. Solo se conserva el token de renovación cifrado.</p>
+            {configuration.zoho.serverFallbackWarning && (
+              <MessageBox tone="warning">Se borró lo guardado en la plataforma. El servidor todavía tiene credenciales en .env.local; para quitarlas, edítalo en el servidor.</MessageBox>
+            )}
             <MessageBox tone="warning">No revoques el token anterior desde Zoho: en un Self Client eso invalida también el nuevo.</MessageBox>
             <p className="text-sm text-slate-700">
               En Zoho Self Client genera un código con estos permisos exactos, pégalo aquí y selecciona después portal y proyecto:
@@ -245,6 +248,9 @@ export default function IntegrationSettingsPanel({
             )}
             <div className="rounded bg-slate-50 p-3 text-sm">
               <p className="font-medium">Permisos de Zoho</p>
+              {configuration.zoho.scopeStatus === "server_only" && (
+                <p className="text-slate-600">Configurado en el servidor (.env.local). Para administrarlo desde aquí, reconecta Zoho.</p>
+              )}
               {configuration.zoho.scopeStatus === "not_configured" && <p className="text-slate-600">Conecta Zoho para revisar los permisos.</p>}
               {configuration.zoho.scopeStatus === "unreported" && <p className="text-slate-600">Zoho no informó los permisos. Prueba la conexión del proyecto para confirmarlos.</p>}
               {configuration.zoho.scopeStatus === "tested" && <p className="text-slate-600">Zoho no informó los permisos; se confirmaron al probar la conexión.</p>}
@@ -276,6 +282,9 @@ export default function IntegrationSettingsPanel({
               </StatusBadge>
             </div>
             <p className="text-sm text-slate-700">La clave se guarda cifrada; no se vuelve a mostrar. La prueba envía un correo al destinatario configurado.</p>
+            {configuration.resend.serverFallbackWarning && (
+              <MessageBox tone="warning">Se borró lo guardado en la plataforma. El servidor todavía tiene credenciales en .env.local; para quitarlas, edítalo en el servidor.</MessageBox>
+            )}
             <MessageBox tone="info">Mientras no haya un dominio verificado en Resend, solo se entrega al correo de la cuenta de Resend.</MessageBox>
             <div className="grid gap-3 md:grid-cols-3">
               <label className="text-sm font-medium">Nueva clave API

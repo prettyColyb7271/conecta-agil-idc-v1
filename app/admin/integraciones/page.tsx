@@ -23,8 +23,10 @@ const demoConfiguration: PublicIntegrationConfiguration = {
     requiredScopes: [],
     scopeStatus: "not_configured",
     canEnableApi: false,
+    serverOnly: false,
+    serverFallbackWarning: false,
   },
-  resend: { transport: "file", apiKey: notConfigured, from: null, testTo: null },
+  resend: { transport: "file", apiKey: notConfigured, from: null, testTo: null, serverFallbackWarning: false },
 };
 
 function getDemoDashboard() {

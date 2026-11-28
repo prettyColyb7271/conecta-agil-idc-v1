@@ -3,7 +3,7 @@ import { assertSameOrigin, auditEvent } from "@/lib/auth";
 import { authorizeLocalIntegrationAdmin } from "@/lib/admin/local-integration-auth";
 import { readJson, RequestInputError } from "@/lib/http";
 import { sendResendTestEmail } from "@/lib/email";
-import { canEnableZohoApi, getIntegrationValue, getZohoScopeState, setIntegrationSettings, type IntegrationSettingKey } from "@/lib/integrations/settings";
+import { canEnableZohoApi, getIntegrationValue, getZohoScopeState, hasServerIntegrationFallback, invalidateIntegrationSettingsCache, setIntegrationSettings, type IntegrationSettingKey } from "@/lib/integrations/settings";
 import { clearZohoConnectionCache, exchangeZohoAuthorizationCode, listZohoPortals, listZohoProjects, requiredZohoScopes, testZohoProject, verifyZohoProject } from "@/lib/integrations/zoho";
 import { ZOHO_SCOPES } from "@/lib/zoho/scopes";
 import { getPublicIntegrationConfiguration } from "@/lib/integrations/public-view";
@@ -79,9 +79,10 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       zoho_project_id: null,
       zoho_portal_name: null,
       zoho_project_name: null,
+      zoho_server_fallback_notice: null,
     }, user.id);
     clearZohoConnectionCache();
-    recordChange(user, ["zoho_client_id", "zoho_client_secret", "zoho_refresh_token", "zoho_dc", "zoho_scopes"], "integracion_actualizada");
+    recordChange(user, ["zoho_client_id", "zoho_client_secret", "zoho_refresh_token", "zoho_dc", "zoho_scopes", "zoho_server_fallback_notice"], "integracion_actualizada");
     return NextResponse.json({
       connected: true,
       scopes: exchange.scopes,
@@ -162,13 +163,18 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       "zoho_client_id", "zoho_client_secret", "zoho_refresh_token", "zoho_dc",
       "zoho_portal_id", "zoho_project_id", "zoho_portal_name", "zoho_project_name", "zoho_scopes",
     ];
+    const serverFallbackPresent = hasServerIntegrationFallback(["zoho_client_id", "zoho_client_secret", "zoho_refresh_token"]);
     setIntegrationSettings({
       ...Object.fromEntries(fields.map((field) => [field, null])),
+      zoho_server_fallback_notice: serverFallbackPresent ? "true" : null,
       zoho_transport: "file",
     } as Partial<Record<IntegrationSettingKey, string | null>>, user.id);
     clearZohoConnectionCache();
-    recordChange(user, [...fields, "zoho_transport"], "integracion_desconectada", reason);
-    return NextResponse.json({ disconnected: true });
+    recordChange(user, [...fields, "zoho_transport", "zoho_server_fallback_notice"], "integracion_desconectada", reason);
+    return NextResponse.json({
+      disconnected: true,
+      serverFallbackPresent,
+    });
   }
 
   if (action === "resend_save") {
@@ -192,6 +198,8 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       fields.push("email_test_to");
     }
     if (!fields.length) throw new RequestInputError("Escribe al menos un dato para guardar.");
+    updates.resend_server_fallback_notice = null;
+    fields.push("resend_server_fallback_notice");
     setIntegrationSettings(updates, user.id);
     recordChange(user, fields);
     return NextResponse.json({ saved: true, fields });
@@ -222,9 +230,16 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
   if (action === "resend_clear") {
     if (body.confirmed !== true) throw new RequestInputError("Confirma la limpieza de la configuración de plataforma.");
     const fields: IntegrationSettingKey[] = ["resend_api_key", "email_from", "email_test_to"];
-    setIntegrationSettings(Object.fromEntries(fields.map((field) => [field, null])) as Partial<Record<IntegrationSettingKey, null>>, user.id);
-    recordChange(user, fields, "integracion_desconectada", "limpieza_plataforma");
-    return NextResponse.json({ cleared: true });
+    const serverFallbackPresent = hasServerIntegrationFallback(["resend_api_key", "email_from", "email_test_to"]);
+    setIntegrationSettings({
+      ...Object.fromEntries(fields.map((field) => [field, null])),
+      resend_server_fallback_notice: serverFallbackPresent ? "true" : null,
+    } as Partial<Record<IntegrationSettingKey, string | null>>, user.id);
+    recordChange(user, [...fields, "resend_server_fallback_notice"], "integracion_desconectada", "limpieza_plataforma");
+    return NextResponse.json({
+      cleared: true,
+      serverFallbackPresent,
+    });
   }
 
   return NextResponse.json({ error: "La acción de integración no es válida." }, { status: 400 });
@@ -234,6 +249,7 @@ export async function GET() {
   try {
     const authorization = await authorizeLocalIntegrationAdmin({ requireRecentMfa: false });
     if (authorization.response) return authorization.response;
+    invalidateIntegrationSettingsCache();
     return NextResponse.json({ ...getZohoDashboard(), configuration: getPublicIntegrationConfiguration() });
   } catch (error) {
     console.error("No fue posible consultar las integraciones.");
@@ -253,6 +269,7 @@ export async function POST(request: Request) {
       code: body.oneAuthCode ?? body.mfaCode,
     });
     if (authorization.response) return authorization.response;
+    invalidateIntegrationSettingsCache();
     return await handleAction(authorization.user!, body);
   } catch (error) {
     if (error instanceof Response) return error;

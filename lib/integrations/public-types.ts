@@ -17,13 +17,16 @@ export type PublicIntegrationConfiguration = {
     scopes: string[];
     confirmedScopes: string[];
     requiredScopes: string[];
-    scopeStatus: "not_configured" | "reported" | "unreported" | "tested";
+    scopeStatus: "not_configured" | "server_only" | "reported" | "unreported" | "tested";
     canEnableApi: boolean;
+    serverOnly: boolean;
+    serverFallbackWarning: boolean;
   };
   resend: {
     transport: "file" | "resend";
     apiKey: PublicSettingStatus;
     from: string | null;
     testTo: string | null;
+    serverFallbackWarning: boolean;
   };
 };

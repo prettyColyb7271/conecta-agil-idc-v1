@@ -18,11 +18,13 @@ export const INTEGRATION_SETTING_KEYS = [
   "zoho_transport",
   "zoho_accounts_url",
   "zoho_projects_api_url",
+  "zoho_server_fallback_notice",
   "email_transport",
   "email_from",
   "email_test_to",
   "resend_api_url",
   "resend_api_key",
+  "resend_server_fallback_notice",
   "storage_backup_directory",
 ] as const;
 
@@ -106,6 +108,13 @@ export function getIntegrationSetting(key: IntegrationSettingKey): IntegrationSe
 
 export function getIntegrationValue(key: IntegrationSettingKey): string | null {
   return getIntegrationSetting(key).value;
+}
+
+export function hasServerIntegrationFallback(keys: IntegrationSettingKey[]): boolean {
+  return keys.some((key) => {
+    const envKey = ENVIRONMENT_KEYS[key];
+    return Boolean(envKey && process.env[envKey]?.trim());
+  });
 }
 
 export function invalidateIntegrationSettingsCache(): void {

@@ -361,6 +361,11 @@ try {
     initialConfig.json?.configuration?.zoho?.clientId?.source === "server" &&
     initialConfig.json?.configuration?.resend?.apiKey?.source === "server" &&
     !Object.values(sentinel).some((value) => initialConfig.text.includes(value)));
+  const serverOnlyPage = await admin.get("/admin/integraciones");
+  ok("la tarjeta Zoho explica las credenciales solo del servidor sin mostrar permisos faltantes",
+    serverOnlyPage.status === 200 &&
+    serverOnlyPage.text.includes("Configurado en el servidor (.env.local). Para administrarlo desde aquí, reconecta Zoho.") &&
+    !serverOnlyPage.text.includes("Faltan:"));
 
   const manager = (await login("coordinador.demo@example.invalid")).session;
   const client = (await login("cliente.demo@example.invalid")).session;
@@ -411,17 +416,25 @@ try {
   const omittedProjects = await adminPost(admin, totpSecret, "zoho_projects", { portalId: "1001" });
   const omittedTest = await adminPost(admin, totpSecret, "zoho_test", { portalId: "1001", projectId: "2002" });
   const omittedConfiguration = await admin.get("/api/admin/integraciones");
-  const omittedPage = await admin.get("/admin/integraciones");
   const omittedApiAfterTest = await adminPost(admin, totpSecret, "zoho_transport", { transport: "api", confirmed: true });
+  browser = await chromium.launch({ headless: true });
+  const scopeContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 });
+  await scopeContext.addCookies(Object.entries(admin.cookies).map(([name, value]) => ({ name, value, url: base })));
+  const scopePage = await scopeContext.newPage();
+  await scopePage.goto(`${base}/admin/integraciones`, { waitUntil: "networkidle" });
+  const omittedPageText = await scopePage.locator("body").innerText();
+  await scopeContext.close();
+  await browser.close();
+  browser = undefined;
   ok("OAuth sin scope guarda permisos solicitados y la prueba confirma el acceso API",
     omittedConnect.status === 200 && omittedConnect.json?.scopesConfirmed === false &&
     omittedApiBeforeTest.status === 400 &&
     omittedPortals.status === 200 && omittedProjects.status === 200 && omittedTest.status === 200 &&
     omittedConfiguration.json?.configuration?.zoho?.scopeStatus === "tested" &&
     omittedConfiguration.json?.configuration?.zoho?.canEnableApi === true &&
-    omittedPage.text.includes("Zoho no informó los permisos; se confirmaron al probar la conexión") &&
+    omittedPageText.includes("Zoho no informó los permisos; se confirmaron al probar la conexión") &&
     omittedApiAfterTest.status === 200,
-    `connect=${omittedConnect.status}, before=${omittedApiBeforeTest.status}, test=${omittedTest.status}, after=${omittedApiAfterTest.status}`);
+    `connect=${omittedConnect.status}, before=${omittedApiBeforeTest.status}, test=${omittedTest.status}, after=${omittedApiAfterTest.status}; status=${omittedConfiguration.json?.configuration?.zoho?.scopeStatus}, enabled=${omittedConfiguration.json?.configuration?.zoho?.canEnableApi}, notice=${omittedPageText.includes("Zoho no informó los permisos; se confirmaron al probar la conexión")}`);
 
   await adminPost(admin, totpSecret, "zoho_transport", { transport: "file", confirmed: false });
   oauthScopeMode = "incomplete";
@@ -578,6 +591,37 @@ try {
   await page.screenshot({ path: path.join(root, "docs", "reportes", "img", "a10-almacenamiento.png") });
   await page.goto(`${base}/admin/integraciones`, { waitUntil: "networkidle" });
   await page.screenshot({ path: path.join(root, "docs", "reportes", "img", "a10-integraciones.png") });
+
+  page.on("dialog", async (dialog) => {
+    if (dialog.type() === "prompt") await dialog.accept("mantenimiento");
+    else await dialog.accept();
+  });
+  await page.getByRole("button", { name: "Desconectar Zoho" }).click();
+  const fallbackWarning = "Se borró lo guardado en la plataforma. El servidor todavía tiene credenciales en .env.local; para quitarlas, edítalo en el servidor.";
+  await page.getByText(fallbackWarning, { exact: true }).waitFor();
+  const disconnectedPage = await page.locator("body").innerText();
+  const disconnectedConfiguration = await admin.get("/api/admin/integraciones");
+  const serverOnlyNotice = "Configurado en el servidor (.env.local). Para administrarlo desde aquí, reconecta Zoho.";
+  ok("desconectar Zoho advierte que las credenciales del servidor siguen activas",
+    disconnectedPage.includes(fallbackWarning) &&
+    disconnectedPage.includes(serverOnlyNotice) &&
+    disconnectedConfiguration.json?.configuration?.zoho?.serverOnly === true,
+    `fallback=${disconnectedPage.includes(fallbackWarning)}, server-only=${disconnectedPage.includes(serverOnlyNotice)}, config=${JSON.stringify({
+      serverOnly: disconnectedConfiguration.json?.configuration?.zoho?.serverOnly,
+      clientId: disconnectedConfiguration.json?.configuration?.zoho?.clientId?.source,
+      clientSecret: disconnectedConfiguration.json?.configuration?.zoho?.clientSecret?.source,
+      refreshToken: disconnectedConfiguration.json?.configuration?.zoho?.refreshToken?.source,
+    })}`);
+
+  await page.getByRole("button", { name: "Limpiar configuración de plataforma" }).click();
+  await page.getByText(fallbackWarning, { exact: true }).last().waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  const clearedPage = await page.locator("body").innerText();
+  const clearedConfiguration = await admin.get("/api/admin/integraciones");
+  const fallbackWarningCount = clearedPage.split(fallbackWarning).length - 1;
+  ok("limpiar Resend advierte que las credenciales del servidor siguen activas",
+    fallbackWarningCount === 2 && clearedConfiguration.json?.configuration?.resend?.serverFallbackWarning === true,
+    `warning-count=${fallbackWarningCount}, resend-warning=${clearedConfiguration.json?.configuration?.resend?.serverFallbackWarning}`);
   await browser.close();
   browser = undefined;
 
