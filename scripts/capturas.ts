@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -90,7 +90,24 @@ child.once("exit", (code) => {
         throw new Error("La captura 06 debe mostrar una observación normal, distinta del reproceso CFE de la 22b.");
       }
     }
-    console.log(`Capturas verificadas: ${names.length}; la maqueta Zoho muestra el panel completo y la vista móvil mide 390×844.`);
+    const accounts = spawnSync(process.execPath, ["tests/e2e/supervisor-a10b-cuentas.mjs", root], {
+      cwd: root,
+      env,
+      stdio: "inherit",
+    });
+    if (accounts.error || accounts.status !== 0) {
+      throw new Error("No se pudieron generar las capturas ficticias A10b en la copia aislada.");
+    }
+    for (const name of ["a10b-cuentas-filtros.png", "a10b-accesos-cuenta.png"]) {
+      const file = path.join(outputDir, name);
+      if (!fs.existsSync(file)) throw new Error(`Falta la captura ${name}.`);
+      const image = fs.readFileSync(file);
+      if (image.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+        image.readUInt32BE(16) !== 1366 || image.readUInt32BE(20) !== 768) {
+        throw new Error(`La captura ${name} no mide 1366×768.`);
+      }
+    }
+    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b; 25 PNG en total.`);
   } catch (error) {
     console.error("La verificación de capturas falló.", error);
     process.exitCode = 1;

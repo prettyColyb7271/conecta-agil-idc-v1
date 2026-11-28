@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe A10 en la rama `paso-a10`, basada en `desarrollo` (`77dc5af`) y pendiente de revisión; no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta A10b2 en la rama local `paso-a10b`, basada en `desarrollo` (`691867c`) y pendiente de revisión; no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 ## Figura 3 · Pantallas por perfil
 
@@ -59,7 +59,7 @@ Menú final: **Inicio · Cuentas · Recuperación de acceso · Seguridad e incid
 | Ruta | Qué permite |
 |---|---|
 | `/admin` | Ver resumen de seguridad basado en metadatos. |
-| `/admin/usuarios` | Administrar cuentas, estados, sesiones y acciones autorizadas; no muestra contenido de expedientes. |
+| `/admin/usuarios` | Crear Clientes y administradores de respaldo con enlaces de un solo uso, filtrar cuentas, exportar CSV enmascarado, revisar sesiones y eventos por cuenta, y editar datos con OneAuth reciente; no muestra contenido de expedientes. |
 | `/admin/recuperacion` | Atender solicitudes y ejecutar las acciones de recuperación permitidas por rol. |
 | `/admin/incidentes` | Revisar alertas derivadas de la bitácora y aplicar acciones de seguridad disponibles. El ciclo completo con responsable, notas y estados de incidente no está implementado. |
 | `/admin/accesos` | Consultar, filtrar y exportar metadatos de auditoría; el menú lo nombra **Auditoría**. |
@@ -68,7 +68,7 @@ Menú final: **Inicio · Cuentas · Recuperación de acceso · Seguridad e incid
 | `/admin/configuracion` | Consultar estado del servidor y metadatos de configuración; es de solo lectura. |
 | `/seguridad` | **Mi seguridad** del administrador, incluido MFA obligatorio cuando así lo indique la configuración. |
 
-La matriz de roles y los permisos están implementados en el servidor. No hay botón para cambiar roles desde la matriz ni acceso administrativo al contenido documental.
+La matriz de roles y los permisos están implementados en el servidor. No hay botón para cambiar roles: se da de baja la cuenta y se crea otra con el rol correcto, conservando el historial. Crear o reactivar un administrador y editar datos requiere OneAuth reciente; se permiten hasta tres administradores activos. No hay acceso administrativo al contenido documental.
 
 ## Rol histórico
 

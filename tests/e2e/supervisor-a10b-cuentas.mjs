@@ -15,6 +15,7 @@ const base = `http://localhost:${port}`;
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "conecta-a10b-cuentas-"));
 const dataDir = path.join(tempRoot, "data");
 const databasePath = path.join(dataDir, "conecta-agil.sqlite");
+const captureDir = path.resolve(process.env.CAPTURAS_DIR?.trim() || path.join(root, "docs", "reporte", "capturas"));
 const adminEmail = "seguridad.demo@example.invalid";
 const seededPassword = "ConectaLocal-2026!";
 const clientEmail = "cliente.a10b@example.invalid";
@@ -143,6 +144,13 @@ async function login(email, password = seededPassword) {
 function getDatabase(read) {
   const db = new DatabaseSync(databasePath);
   try { return read(db); } finally { db.close(); }
+}
+
+function isPng1366x768(file) {
+  if (!fs.existsSync(file)) return false;
+  const image = fs.readFileSync(file);
+  return image.length > 100 && image.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" &&
+    image.readUInt32BE(16) === 1366 && image.readUInt32BE(20) === 768;
 }
 
 function sessionId(session) {
@@ -377,6 +385,44 @@ try {
   const renderedCopy = await page.locator("body").innerText();
   ok("Cuentas muestra la explicación de baja y nueva alta al cambiar de rol",
     renderedCopy.includes("Para cambiar el rol de una persona, da de baja la cuenta (con reasignación si aplica) y crea una nueva con el rol correcto. El historial de ambas se conserva."));
+  await page.addStyleTag({ content: "#a10b-role-permissions, #a10b-create-manager, #a10b-create-account { display: none !important; }" });
+  await page.getByRole("heading", { name: "Cuentas locales", exact: true }).waitFor();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const headerParagraphs = page.locator("header p");
+  if (await headerParagraphs.count() > 1) await headerParagraphs.nth(1).evaluate((element) => element.remove());
+  fs.mkdirSync(captureDir, { recursive: true });
+  const filtersCapture = path.join(captureDir, "a10b-cuentas-filtros.png");
+  await page.screenshot({ path: filtersCapture });
+  const filterViewText = await page.locator("body").innerText();
+  const filtersCaptureValid = isPng1366x768(filtersCapture);
+  const countersVisible = await page.locator("#a10b-account-counters").isVisible();
+  const filtersVisible = await page.locator("#a10b-account-list select").count() >= 2 &&
+    await page.locator("#a10b-account-list select").nth(1).isVisible();
+  const normalizedFilterText = filterViewText.toLocaleLowerCase("es-MX");
+  const statusCountersVisible = normalizedFilterText.includes("cuentas activas") && normalizedFilterText.includes("de baja");
+  const knownSecrets = [
+    clientCreation.token, clientCreation.created.json.setupUrl, clientPassword, backupPassword, seededPassword,
+    firstTotp.code, profileCode, adminCreateCode, thirdAdminCode, reactivateCode, backupMfaCode.code,
+  ].filter((value) => typeof value === "string" && value.length > 0);
+  const filterHtml = await page.content();
+  const noLinkOrCode = !knownSecrets.some((value) => filterViewText.includes(value) || filterHtml.includes(value)) &&
+    await page.locator('svg[title*="QR"], svg[aria-label*="QR"], img[src^="data:image"], canvas').count() === 0;
+  ok("Imagen 32 muestra contadores y filtros A10b a 1366×768 sin enlace de alta",
+    filtersCaptureValid && countersVisible && filtersVisible && statusCountersVisible && noLinkOrCode,
+  `png=${filtersCaptureValid}, counters=${countersVisible}, filters=${filtersVisible}, statuses=${statusCountersVisible}, safe=${noLinkOrCode}`);
+
+  const clientRow = page.locator("#a10b-account-list li").filter({ hasText: "Cliente A10b editado" });
+  await clientRow.getByRole("button", { name: "Accesos", exact: true }).click();
+  await page.getByRole("heading", { name: "Sesiones activas (1)", exact: true }).waitFor();
+  const accessViewText = await page.locator("body").innerText();
+  const accessHtml = await page.content();
+  const accessCapture = path.join(captureDir, "a10b-accesos-cuenta.png");
+  await page.screenshot({ path: accessCapture });
+  ok("Imagen 33 muestra sesiones y eventos de Accesos a 1366×768 sin enlace de alta",
+    isPng1366x768(accessCapture) &&
+    accessViewText.includes("Últimos 20 eventos de acceso") &&
+    !knownSecrets.some((value) => accessViewText.includes(value) || accessHtml.includes(value)) &&
+    await page.locator('svg[title*="QR"], svg[aria-label*="QR"], img[src^="data:image"], canvas').count() === 0);
   await context.close();
   await browser.close();
   browser = null;

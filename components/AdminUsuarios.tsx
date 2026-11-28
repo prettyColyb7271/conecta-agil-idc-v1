@@ -381,71 +381,78 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
         {error && <MessageBox tone="error">{error}</MessageBox>}
         {success && <MessageBox tone="success">{success}</MessageBox>}
         {setupUrl && <MessageBox tone="warning">Enlace de un solo uso (vence en 24 horas): <span className="break-all font-semibold">{setupUrl}</span></MessageBox>}
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div id="a10b-account-counters" className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <MetricCard label="Cuentas activas" value={summary?.active ?? "—"} />
           <MetricCard label="Cuentas bloqueadas" value={summary?.blocked ?? "—"} />
           <MetricCard label="Pendientes de revisión" value={summary?.pending ?? "—"} />
           <MetricCard label="De baja" value={summary?.deactivated ?? "—"} />
           <MetricCard label="MFA pendiente (roles obligatorios)" value={summary?.mfaPending ?? "—"} />
         </div>
-        <Panel title="Roles y permisos">
-          <p className="mb-3 text-sm">Los permisos están definidos en el código y se aplican en el servidor. Esta matriz es de solo lectura; no hay interruptores ni cambio de rol.</p>
-          <div className="grid gap-3 md:grid-cols-2">
-            {ROLE_PERMISSIONS.map((item) => (
-              <article key={item.role} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
-                <h3 className="font-bold">{ROLE_LABEL[item.role]}</h3>
-                <p className="mt-2"><strong>Puede:</strong> {item.can}</p>
-                <p className="mt-1"><strong>No puede:</strong> {item.cannot}</p>
-              </article>
-            ))}
-          </div>
-        </Panel>
-        <Panel title="Alta de Gestor IDC">
-          <form onSubmit={createManager} className="grid gap-3 rounded-lg bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="text-sm font-semibold">Nombre(s)
-              <input required value={newManager.displayName} onChange={(event) => setNewManager({ ...newManager, displayName: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
-            </label>
-            <label className="text-sm font-semibold">Apellidos
-              <input value={newManager.apellidos} onChange={(event) => setNewManager({ ...newManager, apellidos: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
-            </label>
-            <label className="text-sm font-semibold">Correo
-              <input required type="email" value={newManager.email} onChange={(event) => setNewManager({ ...newManager, email: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
-            </label>
-            <div className="self-end"><SmallButton type="submit">Crear Gestor IDC</SmallButton></div>
-            {managerMessage && <div className="sm:col-span-2 lg:col-span-3"><MessageBox tone={managerMessage.tone}>{managerMessage.text}</MessageBox></div>}
-          </form>
-        </Panel>
-        <Panel title="Alta de Cliente o administrador de respaldo">
-          <p className="mb-3 text-sm text-slate-700">
-            El enlace permite definir una contraseña una sola vez y vence en 24 horas. Los administradores de respaldo deben configurar su propio OneAuth antes de administrar cuentas; máximo 3 administradores activos ({activeAdminCount}/3).
-          </p>
-          <form onSubmit={createAccount} className="grid gap-3 rounded-lg bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="text-sm font-semibold">Rol
-              <select value={newAccount.role} onChange={(event) => setNewAccount({ ...newAccount, role: event.target.value as "cliente" | "admin_seguridad" })} className="mt-1 w-full rounded border p-2 font-normal">
-                <option value="cliente">Cliente</option>
-                <option value="admin_seguridad">Administrador de respaldo</option>
-              </select>
-            </label>
-            <label className="text-sm font-semibold">Nombre(s)
-              <input required maxLength={100} value={newAccount.displayName} onChange={(event) => setNewAccount({ ...newAccount, displayName: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
-            </label>
-            <label className="text-sm font-semibold">Apellidos
-              <input maxLength={120} value={newAccount.apellidos} onChange={(event) => setNewAccount({ ...newAccount, apellidos: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
-            </label>
-            <label className="text-sm font-semibold">Correo
-              <input required type="email" value={newAccount.email} onChange={(event) => setNewAccount({ ...newAccount, email: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
-            </label>
-            <label className="text-sm font-semibold">Teléfono (opcional)
-              <input type="tel" maxLength={40} value={newAccount.telefonoContacto} onChange={(event) => setNewAccount({ ...newAccount, telefonoContacto: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
-            </label>
-            <div className="self-end">
-              <SmallButton type="submit" disabled={newAccount.role === "admin_seguridad" && activeAdminCount >= 3}>
-                Crear {newAccount.role === "cliente" ? "Cliente" : "administrador de respaldo"}
-              </SmallButton>
+        <div id="a10b-role-permissions">
+          <Panel title="Roles y permisos">
+            <p className="mb-3 text-sm">Los permisos están definidos en el código y se aplican en el servidor. Esta matriz es de solo lectura; no hay interruptores ni cambio de rol.</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {ROLE_PERMISSIONS.map((item) => (
+                <article key={item.role} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
+                  <h3 className="font-bold">{ROLE_LABEL[item.role]}</h3>
+                  <p className="mt-2"><strong>Puede:</strong> {item.can}</p>
+                  <p className="mt-1"><strong>No puede:</strong> {item.cannot}</p>
+                </article>
+              ))}
             </div>
-            {accountMessage && <div className="sm:col-span-2 lg:col-span-3"><MessageBox tone={accountMessage.tone}>{accountMessage.text}</MessageBox></div>}
-          </form>
-        </Panel>
+          </Panel>
+        </div>
+        <div id="a10b-create-manager">
+          <Panel title="Alta de Gestor IDC">
+            <form onSubmit={createManager} className="grid gap-3 rounded-lg bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="text-sm font-semibold">Nombre(s)
+                <input required value={newManager.displayName} onChange={(event) => setNewManager({ ...newManager, displayName: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+              </label>
+              <label className="text-sm font-semibold">Apellidos
+                <input value={newManager.apellidos} onChange={(event) => setNewManager({ ...newManager, apellidos: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+              </label>
+              <label className="text-sm font-semibold">Correo
+                <input required type="email" value={newManager.email} onChange={(event) => setNewManager({ ...newManager, email: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+              </label>
+              <div className="self-end"><SmallButton type="submit">Crear Gestor IDC</SmallButton></div>
+              {managerMessage && <div className="sm:col-span-2 lg:col-span-3"><MessageBox tone={managerMessage.tone}>{managerMessage.text}</MessageBox></div>}
+            </form>
+          </Panel>
+        </div>
+        <div id="a10b-create-account">
+          <Panel title="Alta de Cliente o administrador de respaldo">
+            <p className="mb-3 text-sm text-slate-700">
+              El enlace permite definir una contraseña una sola vez y vence en 24 horas. Los administradores de respaldo deben configurar su propio OneAuth antes de administrar cuentas; máximo 3 administradores activos ({activeAdminCount}/3).
+            </p>
+            <form onSubmit={createAccount} className="grid gap-3 rounded-lg bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="text-sm font-semibold">Rol
+                <select value={newAccount.role} onChange={(event) => setNewAccount({ ...newAccount, role: event.target.value as "cliente" | "admin_seguridad" })} className="mt-1 w-full rounded border p-2 font-normal">
+                  <option value="cliente">Cliente</option>
+                  <option value="admin_seguridad">Administrador de respaldo</option>
+                </select>
+              </label>
+              <label className="text-sm font-semibold">Nombre(s)
+                <input required maxLength={100} value={newAccount.displayName} onChange={(event) => setNewAccount({ ...newAccount, displayName: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+              </label>
+              <label className="text-sm font-semibold">Apellidos
+                <input maxLength={120} value={newAccount.apellidos} onChange={(event) => setNewAccount({ ...newAccount, apellidos: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+              </label>
+              <label className="text-sm font-semibold">Correo
+                <input required type="email" value={newAccount.email} onChange={(event) => setNewAccount({ ...newAccount, email: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+              </label>
+              <label className="text-sm font-semibold">Teléfono (opcional)
+                <input type="tel" maxLength={40} value={newAccount.telefonoContacto} onChange={(event) => setNewAccount({ ...newAccount, telefonoContacto: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+              </label>
+              <div className="self-end">
+                <SmallButton type="submit" disabled={newAccount.role === "admin_seguridad" && activeAdminCount >= 3}>
+                  Crear {newAccount.role === "cliente" ? "Cliente" : "administrador de respaldo"}
+                </SmallButton>
+              </div>
+              {accountMessage && <div className="sm:col-span-2 lg:col-span-3"><MessageBox tone={accountMessage.tone}>{accountMessage.text}</MessageBox></div>}
+            </form>
+          </Panel>
+        </div>
+        <div id="a10b-account-list">
         <Panel title="Cuentas locales">
           <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <label className="text-sm font-semibold">Buscar por nombre o correo
@@ -523,6 +530,7 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
             </ul>
           ) : <EmptyState>{search ? "No hay cuentas que coincidan con la búsqueda." : "No hay cuentas que mostrar."}</EmptyState>}
         </Panel>
+        </div>
         {accessTarget && (
           <aside role="dialog" aria-modal="true" aria-labelledby="account-access-title" className="fixed inset-y-0 right-0 z-40 w-full max-w-xl overflow-y-auto border-l border-slate-300 bg-white p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">

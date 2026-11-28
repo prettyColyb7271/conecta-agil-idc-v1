@@ -1,6 +1,6 @@
 # 9. Seguridad y control
 
-Este resumen incluye A10 en `paso-a10`, rama basada en `desarrollo` (`77dc5af`) y pendiente de revisión. No implica integración ni despliegue. No es una certificación ni sustituye la revisión del despliegue, del sistema operativo o de la infraestructura.
+Este resumen incluye A10b2 en la rama local `paso-a10b`, basada en `desarrollo` (`691867c`) y pendiente de revisión. No implica integración ni despliegue. No es una certificación ni sustituye la revisión del despliegue, del sistema operativo o de la infraestructura.
 
 | Control | Implementación y límites |
 |---|---|
@@ -14,6 +14,7 @@ Este resumen incluye A10 en `paso-a10`, rama basada en `desarrollo` (`77dc5af`) 
 | Auditoría minimizada | Los intentos de cuentas inexistentes conservan correo enmascarado; las IP se truncan y no se almacena `user-agent`. La migración 010 minimizó metadata histórica. La bitácora permite identificar patrones, no bloquear una IP exacta. |
 | Contacto protegido | El administrador ve datos enmascarados y puede revelar un campo a la vez con verificación MFA reciente. Se audita qué campo se reveló, no su valor. |
 | Bajas | Se conserva el historial y no se borra físicamente la cuenta. No se permite la baja de la propia cuenta ni del último administrador; un Gestor con expedientes activos requiere reasignación previa. |
+| Administración de cuentas | No se cambia el rol de una cuenta existente: se da de baja y se crea otra, conservando ambos historiales. Crear o reactivar un administrador de seguridad requiere OneAuth reciente y el máximo de tres administradores activos se comprueba dentro de la transacción. Editar datos de cuenta también requiere OneAuth reciente. |
 | Cuatro ojos | Un Gestor no valida su propio documento/escaneo y el cierre final exige otro Gestor IDC distinto de la persona responsable. |
 | Privacidad del expediente | El administrador de seguridad consulta metadatos de cuentas y actividad; los endpoints le niegan el contenido de expedientes, requisitos y archivos. Las notas internas IDC tampoco se entregan al portal del Cliente. |
 | Integridad documental | Se registran SHA-256, tamaño, MIME y autor; se valida que la ruta de almacenamiento quede dentro de la raíz permitida. La huella detecta cambios, pero no cifra el documento. |
