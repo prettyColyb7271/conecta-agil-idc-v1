@@ -2,7 +2,7 @@
 
 ## Regresión aislada del código integrado
 
-Validación de A10 sobre una copia aislada de `paso-a10`, basada en `desarrollo` (`77dc5af`). Se ejecutaron `npm ci`, lint, TypeScript, revisión de plantillas, build local y la regresión completa. La copia no contiene `.env.local`.
+Validación de A10 y sus ajustes sobre una copia aislada de `paso-a10`, basada en `desarrollo` (`77dc5af`). Se ejecutaron `npm ci`, lint, TypeScript, revisión de plantillas, build local y la regresión completa. La copia no contiene `.env.local`.
 
 La regresión levanta la aplicación en una instancia y puerto de prueba, crea un `LOCAL_DATA_DIR` temporal y lo elimina al finalizar. Fuerza los transportes de archivo y credenciales externas vacías; las pruebas A10 usan simuladores y guardas de egreso. Ninguna suite envía correo real ni llama a Zoho real.
 
@@ -12,7 +12,7 @@ La regresión levanta la aplicación en una instancia y puerto de prueba, crea u
 | `npx tsc --noEmit` | ✅ |
 | `npm run plantillas:check` | ✅ 5 plantillas DOCX y F-01 PDF |
 | `npm run build` en modo local | ✅ |
-| `npm run test:e2e:isolated` | ✅ 28 suites con conteo: **996 ✅ / 0 ❌** |
+| `npm run test:e2e:isolated` | ✅ 28 suites con conteo: **1003 ✅ / 0 ❌** |
 | `npm run capturas` | ✅ 257 ✅ / 0 ❌; 23 capturas verificadas |
 
 ## Desglose de suites con conteo
@@ -43,15 +43,17 @@ La regresión levanta la aplicación en una instancia y puerto de prueba, crea u
 | `supervisor-a8-admin` | 26 | 0 |
 | `supervisor-a8b-recuperacion` | 19 | 0 |
 | `supervisor-a6-cuentas` | 26 | 0 |
-| `supervisor-a10-integraciones` | 24 | 0 |
+| `supervisor-a10-integraciones` | 31 | 0 |
 | `supervisor-a7-admin` | 38 | 0 |
 | `supervisor-a5-demo` | 10 | 0 |
 | `supervisor-a5-zoho` | 5 | 0 |
-| **Total de suites con conteo** | **996** | **0** |
+| **Total de suites con conteo** | **1003** | **0** |
 
 `regresiones-pr1`, `migration-004-with-data`, `db-migrate` y `db-seed` también terminaron con exit 0, pero no imprimen contador propio. La regresión incluye la recuperación de Cliente del paso 8d (`supervisor-seguridad-ataque` y `supervisor-origen-8d`), así como las pruebas A8b de recuperación por código.
 
 `regresiones-pr1` cubre fechas de calendario, niveles de alerta y traducción de Gates. También verifica los estados “Cargando…” y “No se pudo cargar el avance”; “Reintentar” forma parte de la interfaz de revisión.
+
+La suite A10 verifica la rotación con `.env.local` ficticio, los scopes OAuth ausentes e incompletos, las advertencias tras desconectar/limpiar credenciales del servidor y que la captura de Almacenamiento muestre totales coincidentes.
 
 ## Capturas
 
