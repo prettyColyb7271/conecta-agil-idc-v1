@@ -1,0 +1,38 @@
+flowchart TD
+  legendCliente["Cliente"]:::cliente
+  legendIdc["Gestor IDC"]:::gestorIdc
+  legendOtro["Otro Gestor IDC"]:::otroGestor
+  legendCfe["CFE"]:::cfe
+  legendUvi["UVIE/UIIE"]:::uvi
+
+  start([Inicio]) --> g1["Gate 1 · Registro y captura<br/>IDC registra e integra R02–R05 (catálogo integra)"]:::gestorIdc
+  g1 --> g1cliente["Cliente aporta R06, R08 y R09"]:::cliente
+  g1cliente --> g2["Gate 2 · IDC revisa requisitos<br/>y genera F-01–F-06"]:::gestorIdc
+  g2 -->|observado| correccion["Cliente corrige el documento observado"]:::cliente
+  correccion --> g2
+  g2 --> g3["Gate 3 · Cita única<br/>IDC prepara F-01/F-02"]:::gestorIdc
+  g3 --> firma["Cliente firma F-01/F-02 (R01/R07)"]:::cliente
+  firma --> verificaEscaneo["Otro Gestor IDC verifica el escaneo"]:::otroGestor
+  verificaEscaneo --> g4["Gate 4 · UVIE/UIIE emite<br/>dictamen o certificado"]:::uvi
+  g4 --> acuse["CFE recibe el expediente<br/>y registra acuse"]:::cfe
+  acuse --> incompleto{"¿CFE reporta incompleto?"}:::cfe
+  incompleto -->|Sí · ver Figura 5b| figura5b["Figura 5b · Reproceso selectivo"]:::gate
+  incompleto -->|No| g5["Gate 5 · IDC registra el oficio<br/>y vigencia en meses calendario<br/>Aviso hasta cerrar Gate 6"]:::gestorIdc
+  g5 --> resultado{"¿Resultado del oficio?"}:::cfe
+  resultado -->|Favorable| g6
+  resultado -->|Condicionado| subgate["IDC completa el subgate"]:::gestorIdc
+  subgate --> g6
+  resultado -->|No favorable| noFavorable["No permite cerrar Gate 5"]:::cfe
+  g6["Gate 6 · IDC registra<br/>el contrato firmado"]:::gestorIdc
+  g6 --> integraR10R11["IDC integra R10/R11 tras instalar<br/>(catálogo integra)"]:::gestorIdc
+  integraR10R11 --> g7["Gate 7 · UVIE/UIIE realiza<br/>la inspección"]:::uvi
+  g7 --> g8["Gate 8 · IDC registra medidor,<br/>interconexión y alta"]:::gestorIdc
+  g8 --> cierra["Otro Gestor IDC cierra el expediente"]:::otroGestor
+  cierra --> cerrado([Expediente cerrado]):::gate
+
+  classDef gate fill:#FFFFFF,stroke:#334155,color:#0F172A,stroke-width:1.5px
+  classDef cliente fill:#F3E8FF,stroke:#7E22CE,color:#3B0764
+  classDef gestorIdc fill:#DBEAFE,stroke:#2563EB,color:#172554
+  classDef otroGestor fill:#FFEDD5,stroke:#EA580C,color:#431407
+  classDef cfe fill:#CFFAFE,stroke:#0891B2,color:#164E63
+  classDef uvi fill:#DCFCE7,stroke:#16A34A,color:#14532D

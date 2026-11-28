@@ -24,9 +24,11 @@ Base de la aplicación: `desarrollo` en `3554d68` (A2, A3 y A3b). Se distinguen 
 
 ## Figuras actualizadas
 
-**Figura 5 · Flujo G0–G7:** refleja el reproceso selectivo, la retroalimentación por documento, el acuse posterior al reinicio, la nueva firma condicional de R01/R07 y el aviso de vigencia. Fuentes: [`diagramas/figura5-flujo-g0-g7.mmd`](diagramas/figura5-flujo-g0-g7.mmd), [`lib/data/gates.ts`](../../lib/data/gates.ts), [`components/RegistrarEventos.tsx`](../../components/RegistrarEventos.tsx).
+**Figura 5a · Flujo de Gates:** muestra en una columna Gate 1–8, las acciones por responsable, la corrección de requisitos observados, las decisiones del oficio y el enlace al reproceso. **Figura 5b · Reproceso CFE:** detalla el reproceso D10 selectivo, retroalimentación visible, notas internas privadas, semáforo, firma condicional y acuse nuevo. Fuentes: [`diagramas/figura5a-flujo-gates.mmd`](diagramas/figura5a-flujo-gates.mmd), [`diagramas/figura5b-reproceso-cfe.mmd`](diagramas/figura5b-reproceso-cfe.mmd), [`lib/data/gates.ts`](../../lib/data/gates.ts), [`components/RegistrarEventos.tsx`](../../components/RegistrarEventos.tsx), [`components/ReprocesoCfe.tsx`](../../components/ReprocesoCfe.tsx).
 
-![Figura 5 · Flujo G0–G7 y reproceso selectivo](diagramas/figura5-flujo-g0-g7.png)
+![Figura 5a · Flujo de Gates 1–8](diagramas/figura5a-flujo-gates.png)
+
+![Figura 5b · Reproceso selectivo CFE](diagramas/figura5b-reproceso-cfe.png)
 
 **Figura 7 · Estados documentales:** separa los estados activos de requisitos del estado de ingreso con acuse, que es workflow/status de evidencia. Fuentes: [`diagramas/figura7-estados-documento.mmd`](diagramas/figura7-estados-documento.mmd), [`lib/db/migrations/001_inicial.sql`](../../lib/db/migrations/001_inicial.sql), [`lib/data/documents.ts`](../../lib/data/documents.ts), [`lib/data/gates.ts`](../../lib/data/gates.ts).
 

@@ -1,0 +1,21 @@
+flowchart TD
+  incompleto["CFE reporta expediente incompleto<br/>Colores de responsables: ver Figura 5a"]:::cfe
+  incompleto --> seleccion["Gestor selecciona los documentos observados<br/>y escribe retroalimentación visible al cliente<br/>y notas internas solo para IDC"]:::gestorIdc
+  seleccion --> reinicio["Solo los documentos seleccionados pasan a observado<br/>Se reabre Gate 2 y se bloquean los Gates posteriores"]:::gestorIdc
+  reinicio --> rojo["🔴 Observado<br/>Le toca a: Cliente o IDC según el catálogo"]:::gate
+  rojo --> correccion["El responsable corrige o completa el documento"]:::gate
+  correccion --> amarillo["🟡 En corrección y revisión"]:::gate
+  amarillo --> verde["🟢 Validado"]:::gestorIdc
+  verde --> firmaNecesaria{"¿Se eligió R01 o R07?"}:::gate
+  firmaNecesaria -->|Sí| nuevaFirma["Nueva firma presencial<br/>y escaneo firmado"]:::cliente
+  nuevaFirma --> verificacion["Otro Gestor IDC verifica el nuevo escaneo"]:::otroGestor
+  verificacion --> nuevoAcuse["IDC registra acuse NUEVO<br/>posterior al reinicio"]:::gestorIdc
+  firmaNecesaria -->|No| nuevoAcuse
+  nuevoAcuse --> gate4["Continuar en Gate 4"]:::gate
+
+  classDef gate fill:#FFFFFF,stroke:#334155,color:#0F172A,stroke-width:1.5px
+  classDef cliente fill:#F3E8FF,stroke:#7E22CE,color:#3B0764
+  classDef gestorIdc fill:#DBEAFE,stroke:#2563EB,color:#172554
+  classDef otroGestor fill:#FFEDD5,stroke:#EA580C,color:#431407
+  classDef cfe fill:#CFFAFE,stroke:#0891B2,color:#164E63
+  classDef uvi fill:#DCFCE7,stroke:#16A34A,color:#14532D
