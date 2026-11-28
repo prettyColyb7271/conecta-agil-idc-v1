@@ -13,6 +13,7 @@ const base = `http://localhost:${port}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "conecta-a10-integraciones-"));
 const backupDir = path.join(os.tmpdir(), `conecta-a10-respaldos-${crypto.randomUUID()}`);
 const restoreDir = path.join(os.tmpdir(), `conecta-a10-restaurar-${crypto.randomUUID()}`);
+const rotationConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), "conecta-a10-rotacion-config-"));
 const databasePath = path.join(dataDir, "conecta-agil.sqlite");
 const oldKey = "a1".repeat(32);
 const newKey = "b2".repeat(32);
@@ -317,6 +318,15 @@ function hashFile(file) {
   return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
 
+function writeRotationConfig(previousKey, currentKey) {
+  const contents = [
+    `LOCAL_DATA_DIR=${dataDir.replaceAll("\\", "/")}`,
+    `MFA_ENCRYPTION_KEY_ANTERIOR=${previousKey}`,
+    `MFA_ENCRYPTION_KEY=${currentKey}`,
+  ].join("\n");
+  fs.writeFileSync(path.join(rotationConfigDir, ".env.local"), contents);
+}
+
 try {
   await startSimulator();
   baseEnv.RESEND_API_URL = `${simulatorBase}/resend/emails`;
@@ -458,16 +468,26 @@ try {
     afterTamper.status === 200 && afterTamper.json?.backups?.find((item) => item.id === backups[0].id)?.verified === false);
 
   await stopApp();
-  const rotationResult = spawnSync(process.execPath, [tsx, "scripts/mfa-rotate-key.ts"], {
-    cwd: root,
-    env: { ...baseEnv, MFA_ENCRYPTION_KEY_ANTERIOR: oldKey, MFA_ENCRYPTION_KEY: newKey },
+  writeRotationConfig(oldKey, newKey);
+  const rotationEnv = { ...baseEnv };
+  delete rotationEnv.LOCAL_DATA_DIR;
+  delete rotationEnv.MFA_ENCRYPTION_KEY;
+  delete rotationEnv.MFA_ENCRYPTION_KEY_ANTERIOR;
+  const rotationResult = spawnSync(process.execPath, [
+    tsx,
+    "--tsconfig",
+    path.join(root, "tsconfig.json"),
+    path.join(root, "scripts", "mfa-rotate-key.ts"),
+  ], {
+    cwd: rotationConfigDir,
+    env: rotationEnv,
     encoding: "utf8",
     timeout: 30_000,
   });
   const rotationOutput = `${rotationResult.stdout ?? ""}${rotationResult.stderr ?? ""}`;
-  ok("rotación MFA vuelve a cifrar cuatro secretos de integración sin imprimirlos",
+  ok("rotación carga .env.local ficticio y re-cifra MFA e integraciones sin imprimir claves",
     rotationResult.status === 0 && rotationOutput.includes("1 secretos MFA re-cifrados; 4 secretos de integraciones re-cifrados") &&
-    !Object.values(sentinel).some((value) => rotationOutput.includes(value)),
+    ![oldKey, newKey, ...Object.values(sentinel)].some((value) => rotationOutput.includes(value)),
     `exit=${rotationResult.status}, resumen esperado=${rotationOutput.includes("1 secretos MFA re-cifrados; 4 secretos de integraciones re-cifrados")}`);
 
   await startApp(newKey);
@@ -549,7 +569,7 @@ try {
   if (browser) await browser.close();
   await stopApp();
   if (simulator) await new Promise((resolve) => simulator.close(resolve));
-  for (const target of [dataDir, backupDir, restoreDir, restorePreviousDir].filter(Boolean)) {
+  for (const target of [dataDir, backupDir, restoreDir, restorePreviousDir, rotationConfigDir].filter(Boolean)) {
     try { fs.rmSync(target, { recursive: true, force: true }); } catch {}
   }
   console.log(`RESULTADO: ${pass} ✅ / ${fail} ❌`);

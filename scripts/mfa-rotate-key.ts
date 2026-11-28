@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { loadEnvConfig } from "@next/env";
 import { DatabaseSync } from "node:sqlite";
 import { getDatabasePath } from "@/lib/db/sqlite-runtime";
 import { decryptMfaSecretWithKey, encryptMfaSecretWithKey, parseMfaEncryptionKey } from "@/lib/mfa-crypto";
@@ -13,6 +14,7 @@ type MfaRow = {
 };
 
 function rotateMfaSecrets(): { mfa: number; integrations: number } {
+  loadEnvConfig(process.cwd());
   const previousKey = parseMfaEncryptionKey(process.env.MFA_ENCRYPTION_KEY_ANTERIOR, "MFA_ENCRYPTION_KEY_ANTERIOR");
   const nextKey = parseMfaEncryptionKey(process.env.MFA_ENCRYPTION_KEY, "MFA_ENCRYPTION_KEY");
   const previousIntegrationKey = deriveIntegrationEncryptionKey(previousKey);
