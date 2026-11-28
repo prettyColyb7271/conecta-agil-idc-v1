@@ -4,6 +4,7 @@ import { assertSameOrigin, auditEvent, createPasswordSetupToken, disableUserMfa,
 import { getDatabase } from "@/lib/db/sqlite";
 import { maskContactEmail, maskContactPhone, maskSurname } from "@/lib/audit-privacy";
 import { verifyRecentMfa } from "@/lib/admin/recent-mfa";
+import { formatoFechaHora } from "@/lib/fechas";
 import { ROLE_LABEL, type Role } from "@/data/mock";
 import { readJson, RequestInputError } from "@/lib/http";
 import { enqueueZohoOutbox } from "@/lib/zoho/outbox";
@@ -84,7 +85,7 @@ export async function GET(request: Request) {
         ROLE_LABEL[row.role],
         row.status,
         row.mfa,
-        row.last_login_at ?? "",
+        row.last_login_at ? formatoFechaHora(row.last_login_at) : "",
       ].map(csvCell).join(",")),
     ];
     return new Response(lines.join("\r\n"), {

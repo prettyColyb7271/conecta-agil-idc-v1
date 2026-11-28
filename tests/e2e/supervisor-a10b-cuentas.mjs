@@ -335,11 +335,13 @@ try {
     afterBackupMfa.status === 200 && Boolean(backupId),
   `login=${backupLogin.response.status}, before=${beforeBackupMfa.status}, begin=${backupMfaBegin.status}, confirm=${backupMfaConfirm.status}, after=${afterBackupMfa.status}`);
 
+  getDatabase((db) => db.prepare("UPDATE users SET last_login_at = ? WHERE id = ?")
+    .run("2026-11-29T08:30:00.000Z", clientId));
   const accountCsv = await admin.get("/api/admin/users?format=csv");
-  ok("CSV de cuentas contiene datos permitidos, nunca correo ni teléfono completos", accountCsv.status === 200 &&
+  ok("CSV enmascara contactos y formatea último acceso en hora de Hermosillo", accountCsv.status === 200 &&
     accountCsv.text.includes('"nombre","rol","estado","mfa","ultimo_acceso"') &&
     !accountCsv.text.includes(clientEmail) && !accountCsv.text.includes(clientPhone) &&
-    !accountCsv.text.includes("telefono_contacto"),
+    !accountCsv.text.includes("telefono_contacto") && accountCsv.text.includes('"29/11/2026 01:30"'),
   `status=${accountCsv.status}, headers=${accountCsv.text.split("\r\n")[0]}`);
   const clientCsvFilter = await admin.get("/api/admin/users?format=csv&role=cliente&status=activo");
   const pendingMfaCsvFilter = await admin.get("/api/admin/users?format=csv&mfaPending=1");
