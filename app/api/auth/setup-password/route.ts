@@ -42,7 +42,9 @@ export async function POST(request: Request) {
       if (!row || row.used_at || !Number.isFinite(expiresAt) || expiresAt <= now.getTime()) throw new Error("INVALID_SETUP_TOKEN");
       const user = database.prepare("SELECT id, role FROM users WHERE id = ? AND status = 'activo'").get(row.user_id) as { id: string; role: "cliente" | "coordinador_idc" | "admin_seguridad" | "gestor_tramites_cfe" } | undefined;
       const roleAllowed = user && (user.role === "cliente" || user.role === "coordinador_idc" ||
-        (user.role === "admin_seguridad" && row.created_by === user.id));
+        (user.role === "admin_seguridad" && Boolean(row.created_by && database.prepare(
+          "SELECT 1 FROM users WHERE id = ? AND role = 'admin_seguridad' AND status = 'activo'",
+        ).get(row.created_by))));
       if (!user || !roleAllowed) throw new Error("INVALID_SETUP_TOKEN");
       const updated = database.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ? AND role = ? AND status = 'activo'")
         .run(hashPassword(newPassword), nowIso, row.user_id, user.role);

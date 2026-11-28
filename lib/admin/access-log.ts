@@ -3,6 +3,8 @@ import { maskEmail, truncateIp } from "@/lib/audit-privacy";
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
   aceptacion_aviso_privacidad: "Aviso de privacidad aceptado",
   alta_expediente: "Alta de expediente",
+  alta_admin_respaldo: "Administrador de respaldo creado",
+  alta_cliente_admin: "Cliente creado por administración",
   alta_gestor_idc: "Gestor IDC creado",
   aprobacion: "Solicitud aprobada",
   asignacion_responsable_idc: "Responsable IDC asignado",
@@ -18,6 +20,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   documento_cargado: "Documento recibido",
   dato_contacto_revelado: "Dato de contacto revelado",
   dato_contacto_actualizado: "Teléfono de cuenta actualizado",
+  dato_cuenta_actualizado: "Datos de cuenta actualizados",
   desbloqueo: "Cuenta desbloqueada",
   evidencia_externa_actualizada: "Evidencia externa actualizada",
   evidencia_externa_registrada: "Evidencia externa registrada",
@@ -69,6 +72,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   reset_contrasena: "Enlace para cambiar contraseña emitido",
   responsable_bloqueado: "Responsable bloqueado",
   revocacion_sesiones: "Sesiones revocadas",
+  sesion_cuenta_revocada: "Sesión de cuenta cerrada",
   consulta_detalle_expediente: "Consulta de expediente",
   carga_documento: "Documento recibido",
   verificacion_escaneo: "Escaneo verificado",
@@ -85,6 +89,7 @@ const SAFE_METADATA_FIELDS = {
   requested: "Solicitud",
   revoked: "Sesión revocada",
   field: "Dato de contacto",
+  fields: "Campos actualizados",
   limit: "Límite aplicado",
 } as const;
 
@@ -116,8 +121,13 @@ export function sanitizeAuditMetadata(value: unknown): SafeMetadataItem[] {
       if (truncated) result.push({ label, value: truncated });
     } else if (typeof item === "boolean") {
       result.push({ label, value: item ? "Sí" : "No" });
-    } else if (key === "field" && typeof item === "string" && ["apellidos", "email", "telefono_contacto"].includes(item)) {
-      result.push({ label, value: item === "apellidos" ? "Apellidos" : item === "email" ? "Correo" : "Teléfono" });
+    } else if (key === "field" && typeof item === "string" && ["apellidos", "display_name", "email", "telefono_contacto"].includes(item)) {
+      result.push({ label, value: item === "apellidos" ? "Apellidos" : item === "display_name" ? "Nombre(s)" : item === "email" ? "Correo" : "Teléfono" });
+    } else if (key === "fields" && Array.isArray(item)) {
+      const allowed = new Set(["apellidos", "display_name", "telefono_contacto"]);
+      const labels: Record<string, string> = { apellidos: "Apellidos", display_name: "Nombre(s)", telefono_contacto: "Teléfono" };
+      const fields = item.filter((field): field is string => typeof field === "string" && allowed.has(field));
+      if (fields.length) result.push({ label, value: fields.map((field) => labels[field]).join(", ") });
     } else if (key === "limit" && (item === "email" || item === "ip")) {
       result.push({ label, value: item === "email" ? "Por correo" : "Por IP truncada" });
     } else if (key === "expedientes_sin_responsable_activo" && typeof item === "number" && Number.isSafeInteger(item) && item >= 0) {

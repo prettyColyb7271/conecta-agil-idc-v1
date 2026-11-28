@@ -111,6 +111,7 @@ try {
     ["supervisor-a8-admin", ["tests/e2e/supervisor-a8-admin.mjs", root], false],
     ["supervisor-a8b-recuperacion", ["tests/e2e/supervisor-a8b-recuperacion.mjs", root], false],
     ["supervisor-a6-cuentas", ["tests/e2e/supervisor-a6-cuentas.mjs", root], false],
+    ["supervisor-a10b-cuentas", ["tests/e2e/supervisor-a10b-cuentas.mjs", root], false],
     ["supervisor-a10-integraciones", ["tests/e2e/supervisor-a10-integraciones.mjs", root], false],
     ["supervisor-a7-admin", ["tests/e2e/supervisor-a7-admin.mjs", root], false],
     ["supervisor-a5-demo", ["tests/e2e/supervisor-a5-demo.mjs", root], false],

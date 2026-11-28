@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { Dot, EmptyState, MessageBox, MetricCard, PageHeading, Panel, SmallButton, StatusBadge } from "@/components/ui";
 import { EstadoUsuario, ROLE_LABEL, Role, usuariosIniciales } from "@/data/mock";
 import { formatoFechaHora } from "@/lib/fechas";
@@ -26,10 +27,15 @@ type AdminUser = {
   responsible_count: number;
   must_change_password: number;
   mfa_enabled: number;
+  mfa_required: boolean;
   is_self: boolean;
 };
 type RegistrationRequest = { id: string; email: string; display_name: string; requested_role: Role; created_at: string };
-type UserSummary = { active: number; blocked: number; mfaPending: number };
+type UserSummary = { active: number; blocked: number; pending: number; deactivated: number; mfaPending: number };
+type AccountAccess = {
+  sessions: Array<{ id: string; created_at: string; last_seen_at: string; expires_at: string }>;
+  events: Array<{ id: string; event: string; createdAt: string; ip: string | null }>;
+};
 
 const ROLE_PERMISSIONS: Array<{ role: Role; can: string; cannot: string }> = [
   { role: "cliente", can: "Consultar sus expedientes, capturar datos y aportar documentos.", cannot: "Ver otros expedientes, comentarios internos ni validar requisitos." },
@@ -45,14 +51,36 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
   const [search, setSearch] = useState("");
   const [requests, setRequests] = useState<RegistrationRequest[]>([]);
   const [newManager, setNewManager] = useState({ displayName: "", apellidos: "", email: "" });
+  const [newAccount, setNewAccount] = useState({
+    role: "cliente" as "cliente" | "admin_seguridad",
+    displayName: "",
+    apellidos: "",
+    email: "",
+    telefonoContacto: "",
+  });
   const [managerMessage, setManagerMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [accountMessage, setAccountMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [setupUrl, setSetupUrl] = useState("");
   const [loading, setLoading] = useState(mode === "local" && Boolean(role));
   const [error, setError] = useState(mode === "local" && !role ? "No se pudo identificar la sesión administrativa." : "");
   const [success, setSuccess] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [mfaPendingOnly, setMfaPendingOnly] = useState(false);
   const [deactivationTarget, setDeactivationTarget] = useState<AdminUser | null>(null);
   const [deactivationReason, setDeactivationReason] = useState("");
   const [reassignToId, setReassignToId] = useState("");
+  const [accessTarget, setAccessTarget] = useState<AdminUser | null>(null);
+  const [accessData, setAccessData] = useState<AccountAccess | null>(null);
+  const [accessLoading, setAccessLoading] = useState(false);
+  const [accessError, setAccessError] = useState("");
+  const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editSurname, setEditSurname] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editSurnameEnabled, setEditSurnameEnabled] = useState(false);
+  const [editPhoneEnabled, setEditPhoneEnabled] = useState(false);
+  const [editMessage, setEditMessage] = useState("");
   const isLocal = mode === "local";
 
   useEffect(() => {
@@ -87,6 +115,26 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
     if (data.summary) setSummary(data.summary);
   }
 
+  async function postAdminAction(payload: Record<string, unknown>) {
+    const send = async (body: Record<string, unknown>) => {
+      const response = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json() as { error?: string; setupUrl?: string; expiresAt?: string; mfaRequired?: boolean };
+      return { response, data };
+    };
+    let result = await send(payload);
+    if (result.response.status === 428 && result.data.mfaRequired) {
+      const code = window.prompt("Ingresa tu código OneAuth para continuar.")?.trim();
+      if (!code) throw new Error("Se requiere validar OneAuth para continuar.");
+      result = await send({ ...payload, code });
+    }
+    if (!result.response.ok) throw new Error(result.data.error ?? "No fue posible completar la acción.");
+    return result.data;
+  }
+
   async function decide(requestId: string, action: "approve" | "reject") {
     const reason = action === "reject" ? window.prompt("Motivo obligatorio del rechazo:")?.trim() : undefined;
     if (action === "reject" && !reason) return;
@@ -114,12 +162,22 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
     setError("");
     setSuccess("");
     try {
-      const response = await fetch("/api/admin/users", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ userId, action, reason: reasonToSend, reassignToId: reassignOverride }),
-      });
-      const data = await response.json() as { error?: string; setupUrl?: string; unassignedCount?: number };
+      const send = async (code?: string) => {
+        const response = await fetch("/api/admin/users", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ userId, action, reason: reasonToSend, reassignToId: reassignOverride, code }),
+        });
+        const data = await response.json() as { error?: string; setupUrl?: string; unassignedCount?: number; mfaRequired?: boolean };
+        return { response, data };
+      };
+      let result = await send();
+      if (result.response.status === 428 && result.data.mfaRequired) {
+        const code = window.prompt("Ingresa tu código OneAuth para continuar.")?.trim();
+        if (!code) throw new Error("Se requiere validar OneAuth para continuar.");
+        result = await send(code);
+      }
+      const { response, data } = result;
       if (!response.ok) throw new Error(data.error ?? "No fue posible actualizar la cuenta.");
       if ((action === "reset_password" || action === "reset_client_password") && data.setupUrl) {
         setSetupUrl(data.setupUrl);
@@ -163,6 +221,120 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
     }
   }
 
+  async function createAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAccountMessage(null);
+    setSetupUrl("");
+    try {
+      const data = await postAdminAction({
+        action: "create_account",
+        role: newAccount.role,
+        displayName: newAccount.displayName,
+        apellidos: newAccount.apellidos,
+        email: newAccount.email,
+        telefonoContacto: newAccount.telefonoContacto,
+      });
+      setNewAccount({ role: newAccount.role, displayName: "", apellidos: "", email: "", telefonoContacto: "" });
+      setSetupUrl(data.setupUrl ?? "");
+      setAccountMessage({
+        tone: "success",
+        text: newAccount.role === "cliente"
+          ? "Cliente creado. Entrega el enlace de un solo uso; vence en 24 horas."
+          : "Administrador de respaldo creado. Debe configurar OneAuth antes de administrar cuentas.",
+      });
+      await refreshUsers();
+    } catch (cause) {
+      setAccountMessage({ tone: "error", text: cause instanceof Error ? cause.message : "No fue posible crear la cuenta." });
+    }
+  }
+
+  async function exportAccountsCsv() {
+    const params = new URLSearchParams({ format: "csv" });
+    if (roleFilter) params.set("role", roleFilter);
+    if (statusFilter) params.set("status", statusFilter);
+    if (mfaPendingOnly) params.set("mfaPending", "1");
+    try {
+      const response = await fetch(`/api/admin/users?${params}`);
+      if (!response.ok) {
+        const data = await response.json() as { error?: string };
+        throw new Error(data.error ?? "No se pudo exportar las cuentas.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "cuentas.csv";
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo exportar las cuentas.");
+    }
+  }
+
+  async function openAccess(user: AdminUser) {
+    setAccessTarget(user);
+    setAccessData(null);
+    setAccessError("");
+    setAccessLoading(true);
+    try {
+      const response = await fetch(`/api/admin/users/access?userId=${encodeURIComponent(user.id)}`);
+      const data = await response.json() as AccountAccess & { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "No se pudieron cargar los accesos.");
+      setAccessData(data);
+    } catch (cause) {
+      setAccessError(cause instanceof Error ? cause.message : "No se pudieron cargar los accesos.");
+    } finally {
+      setAccessLoading(false);
+    }
+  }
+
+  async function closeSession(sessionId: string) {
+    if (!accessTarget) return;
+    setAccessError("");
+    try {
+      const response = await fetch("/api/admin/users/access", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ userId: accessTarget.id, sessionId }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "No se pudo cerrar la sesión.");
+      await openAccess(accessTarget);
+    } catch (cause) {
+      setAccessError(cause instanceof Error ? cause.message : "No se pudo cerrar la sesión.");
+    }
+  }
+
+  function beginEdit(user: AdminUser) {
+    setEditTarget(user);
+    setEditName(user.display_name);
+    setEditSurname("");
+    setEditPhone("");
+    setEditSurnameEnabled(false);
+    setEditPhoneEnabled(false);
+    setEditMessage("");
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editTarget) return;
+    const payload: Record<string, unknown> = {
+      action: "update_profile",
+      userId: editTarget.id,
+    };
+    if (editName.trim() !== editTarget.display_name) payload.displayName = editName;
+    if (editSurnameEnabled) payload.apellidos = editSurname;
+    if (editPhoneEnabled) payload.telefonoContacto = editPhone;
+    setEditMessage("");
+    try {
+      await postAdminAction(payload);
+      setEditTarget(null);
+      setSuccess("Datos de cuenta actualizados; la bitácora registra solo los campos, no sus valores.");
+      await refreshUsers();
+    } catch (cause) {
+      setEditMessage(cause instanceof Error ? cause.message : "No fue posible actualizar los datos.");
+    }
+  }
+
   if (isLocal && role === "coordinador_idc") {
     return (
       <div className="space-y-4">
@@ -191,8 +363,13 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
 
   if (isLocal && role === "admin_seguridad") {
     const normalizedSearch = search.trim().toLocaleLowerCase("es-MX");
+    const activeAdminCount = localUsers.filter((user) => user.role === "admin_seguridad" && user.status === "activo").length;
     const filteredUsers = localUsers.filter((user) =>
       `${user.display_name} ${user.apellidos ?? ""} ${user.email}`.toLocaleLowerCase("es-MX").includes(normalizedSearch),
+    ).filter((user) =>
+      (!roleFilter || user.role === roleFilter) &&
+      (!statusFilter || user.status === statusFilter) &&
+      (!mfaPendingOnly || (user.mfa_required && !user.mfa_enabled)),
     );
     return (
       <div className="space-y-4">
@@ -201,13 +378,15 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
         {error && <MessageBox tone="error">{error}</MessageBox>}
         {success && <MessageBox tone="success">{success}</MessageBox>}
         {setupUrl && <MessageBox tone="warning">Enlace de un solo uso (vence en 24 horas): <span className="break-all font-semibold">{setupUrl}</span></MessageBox>}
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <MetricCard label="Cuentas activas" value={summary?.active ?? "—"} />
           <MetricCard label="Cuentas bloqueadas" value={summary?.blocked ?? "—"} />
+          <MetricCard label="Pendientes de revisión" value={summary?.pending ?? "—"} />
+          <MetricCard label="De baja" value={summary?.deactivated ?? "—"} />
           <MetricCard label="MFA pendiente (roles obligatorios)" value={summary?.mfaPending ?? "—"} />
         </div>
         <Panel title="Roles y permisos">
-          <p className="mb-3 text-sm">Los permisos están definidos en el código y se aplican en el servidor. Esta matriz es de solo lectura; no hay interruptores.</p>
+          <p className="mb-3 text-sm">Los permisos están definidos en el código y se aplican en el servidor. Esta matriz es de solo lectura; no hay interruptores ni cambio de rol. Para cambiar el rol de una persona, da de baja la cuenta (con reasignación si aplica) y crea una nueva con el rol correcto. El historial de ambas se conserva.</p>
           <div className="grid gap-3 md:grid-cols-2">
             {ROLE_PERMISSIONS.map((item) => (
               <article key={item.role} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
@@ -233,10 +412,65 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
             {managerMessage && <div className="sm:col-span-2 lg:col-span-3"><MessageBox tone={managerMessage.tone}>{managerMessage.text}</MessageBox></div>}
           </form>
         </Panel>
+        <Panel title="Alta de Cliente o administrador de respaldo">
+          <p className="mb-3 text-sm text-slate-700">
+            El enlace permite definir una contraseña una sola vez y vence en 24 horas. Los administradores de respaldo deben configurar su propio OneAuth antes de administrar cuentas; máximo 3 administradores activos ({activeAdminCount}/3).
+          </p>
+          <form onSubmit={createAccount} className="grid gap-3 rounded-lg bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="text-sm font-semibold">Rol
+              <select value={newAccount.role} onChange={(event) => setNewAccount({ ...newAccount, role: event.target.value as "cliente" | "admin_seguridad" })} className="mt-1 w-full rounded border p-2 font-normal">
+                <option value="cliente">Cliente</option>
+                <option value="admin_seguridad">Administrador de respaldo</option>
+              </select>
+            </label>
+            <label className="text-sm font-semibold">Nombre(s)
+              <input required maxLength={100} value={newAccount.displayName} onChange={(event) => setNewAccount({ ...newAccount, displayName: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+            </label>
+            <label className="text-sm font-semibold">Apellidos
+              <input maxLength={120} value={newAccount.apellidos} onChange={(event) => setNewAccount({ ...newAccount, apellidos: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+            </label>
+            <label className="text-sm font-semibold">Correo
+              <input required type="email" value={newAccount.email} onChange={(event) => setNewAccount({ ...newAccount, email: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+            </label>
+            <label className="text-sm font-semibold">Teléfono (opcional)
+              <input type="tel" maxLength={40} value={newAccount.telefonoContacto} onChange={(event) => setNewAccount({ ...newAccount, telefonoContacto: event.target.value })} className="mt-1 w-full rounded border p-2 font-normal" />
+            </label>
+            <div className="self-end">
+              <SmallButton type="submit" disabled={newAccount.role === "admin_seguridad" && activeAdminCount >= 3}>
+                Crear {newAccount.role === "cliente" ? "Cliente" : "administrador de respaldo"}
+              </SmallButton>
+            </div>
+            {accountMessage && <div className="sm:col-span-2 lg:col-span-3"><MessageBox tone={accountMessage.tone}>{accountMessage.text}</MessageBox></div>}
+          </form>
+        </Panel>
         <Panel title="Cuentas locales">
-          <label className="mb-3 block max-w-lg text-sm font-semibold">Buscar por nombre o correo
-            <input value={search} onChange={(event) => setSearch(event.target.value)} className="mt-1 w-full rounded border bg-white p-2 font-normal" />
-          </label>
+          <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <label className="text-sm font-semibold">Buscar por nombre o correo
+              <input value={search} onChange={(event) => setSearch(event.target.value)} className="mt-1 w-full rounded border bg-white p-2 font-normal" />
+            </label>
+            <label className="text-sm font-semibold">Rol
+              <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className="mt-1 w-full rounded border bg-white p-2 font-normal">
+                <option value="">Todos</option>
+                {Object.entries(ROLE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-semibold">Estado
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="mt-1 w-full rounded border bg-white p-2 font-normal">
+                <option value="">Todos</option>
+                <option value="pendiente">Pendiente de revisión</option>
+                <option value="activo">Activo</option>
+                <option value="bloqueado">Bloqueado</option>
+                <option value="baja">De baja</option>
+              </select>
+            </label>
+            <label className="flex items-end gap-2 text-sm font-semibold">
+              <input type="checkbox" checked={mfaPendingOnly} onChange={(event) => setMfaPendingOnly(event.target.checked)} />
+              MFA pendiente
+            </label>
+            <div className="flex items-end">
+              <SmallButton onClick={() => void exportAccountsCsv()}>Exportar CSV enmascarado</SmallButton>
+            </div>
+          </div>
           {loading ? <EmptyState>Cargando cuentas…</EmptyState> : filteredUsers.length ? (
             <ul className="space-y-2">
               {filteredUsers.map((user) => (
@@ -257,6 +491,8 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
                     <StatusBadge tone={user.status === "activo" ? "positive" : user.status === "bloqueado" ? "negative" : user.status === "baja" ? "neutral" : "warning"}>{LABEL[user.status]}</StatusBadge>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <SmallButton onClick={() => beginEdit(user)}>Editar datos</SmallButton>
+                    <SmallButton onClick={() => void openAccess(user)}>Accesos</SmallButton>
                     {user.status === "baja"
                       ? <SmallButton onClick={() => void change(user.id, "reactivate")}>Reactivar</SmallButton>
                       : !user.is_self && <SmallButton onClick={() => {
@@ -277,12 +513,86 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
                     )}
                     {user.must_change_password === 1 && <StatusBadge tone="warning">Debe definir contraseña</StatusBadge>}
                     <StatusBadge tone={user.mfa_enabled ? "positive" : "neutral"}>MFA: {user.mfa_enabled ? "Activo" : "No vinculado"}</StatusBadge>
+                    {user.mfa_required && !user.mfa_enabled && <StatusBadge tone="negative">MFA pendiente</StatusBadge>}
                   </div>
                 </li>
               ))}
             </ul>
           ) : <EmptyState>{search ? "No hay cuentas que coincidan con la búsqueda." : "No hay cuentas que mostrar."}</EmptyState>}
         </Panel>
+        {accessTarget && (
+          <aside role="dialog" aria-modal="true" aria-labelledby="account-access-title" className="fixed inset-y-0 right-0 z-40 w-full max-w-xl overflow-y-auto border-l border-slate-300 bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="account-access-title" className="text-lg font-bold">Accesos · {accessTarget.display_name}</h2>
+                <p className="text-sm text-slate-600">Sesiones y actividad de autenticación; no se muestran user-agent ni contenido.</p>
+              </div>
+              <SmallButton onClick={() => setAccessTarget(null)}>Cerrar</SmallButton>
+            </div>
+            {accessError && <MessageBox tone="error">{accessError}</MessageBox>}
+            {accessLoading ? <MessageBox>Cargando accesos…</MessageBox> : accessData && (
+              <div className="mt-4 space-y-5">
+                <section>
+                  <h3 className="font-bold">Sesiones activas ({accessData.sessions.length})</h3>
+                  {accessData.sessions.length ? (
+                    <ul className="mt-2 space-y-2">
+                      {accessData.sessions.map((session) => (
+                        <li key={session.id} className="rounded border p-3 text-sm">
+                          <p>Inicio: {formatoFechaHora(session.created_at)}</p>
+                          <p>Último uso: {formatoFechaHora(session.last_seen_at)}</p>
+                          <p>Vence: {formatoFechaHora(session.expires_at)}</p>
+                          <SmallButton onClick={() => void closeSession(session.id)}>Cerrar esta sesión</SmallButton>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <EmptyState>No hay sesiones activas.</EmptyState>}
+                </section>
+                <section>
+                  <h3 className="font-bold">Últimos 20 eventos de acceso</h3>
+                  {accessData.events.length ? (
+                    <ul className="mt-2 space-y-2">
+                      {accessData.events.map((event) => (
+                        <li key={event.id} className="rounded border p-3 text-sm">
+                          <p className="font-semibold">{event.event}</p>
+                          <p>{formatoFechaHora(event.createdAt)}{event.ip ? ` · IP ${event.ip}` : ""}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <EmptyState>No hay eventos de acceso registrados.</EmptyState>}
+                </section>
+                <Link className="font-semibold text-blue-800 underline" href={`/admin/accesos?userId=${encodeURIComponent(accessTarget.id)}`}>
+                  Abrir Auditoría filtrada por esta cuenta
+                </Link>
+              </div>
+            )}
+          </aside>
+        )}
+        {editTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="edit-account-title">
+            <form onSubmit={saveProfile} className="w-full max-w-lg space-y-3 rounded-lg bg-white p-5 text-[#0d1f33] shadow-xl">
+              <h2 id="edit-account-title" className="text-lg font-bold">Editar datos · {editTarget.display_name}</h2>
+              <p className="text-sm">El correo de inicio de sesión no se puede editar. La bitácora guarda los campos modificados, nunca sus valores. Se requiere OneAuth reciente.</p>
+              <label className="block text-sm font-semibold">Nombre(s)
+                <input required maxLength={100} value={editName} onChange={(event) => setEditName(event.target.value)} className="mt-1 w-full rounded border p-2 font-normal" />
+              </label>
+              <label className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={editSurnameEnabled} onChange={(event) => setEditSurnameEnabled(event.target.checked)} />
+                Actualizar o borrar apellidos
+              </label>
+              {editSurnameEnabled && <input aria-label="Nuevos apellidos; vacío para borrar" maxLength={120} value={editSurname} onChange={(event) => setEditSurname(event.target.value)} placeholder="Nuevos apellidos; vacío para borrar" className="w-full rounded border p-2" />}
+              <label className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={editPhoneEnabled} onChange={(event) => setEditPhoneEnabled(event.target.checked)} />
+                Actualizar o borrar teléfono
+              </label>
+              {editPhoneEnabled && <input aria-label="Nuevo teléfono; vacío para borrar" type="tel" maxLength={40} value={editPhone} onChange={(event) => setEditPhone(event.target.value)} placeholder="Nuevo teléfono; vacío para borrar" className="w-full rounded border p-2" />}
+              {editMessage && <MessageBox tone="error">{editMessage}</MessageBox>}
+              <div className="flex justify-end gap-2">
+                <SmallButton onClick={() => setEditTarget(null)}>Cancelar</SmallButton>
+                <SmallButton type="submit">Guardar datos</SmallButton>
+              </div>
+            </form>
+          </div>
+        )}
         {deactivationTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="deactivation-title">
             <section className="w-full max-w-lg space-y-3 rounded-lg bg-white p-5 text-[#0d1f33] shadow-xl">

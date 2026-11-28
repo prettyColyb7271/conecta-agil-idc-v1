@@ -3,11 +3,22 @@ import { NextResponse } from "next/server";
 import { assertSameOrigin, auditEvent, createPasswordSetupToken, disableUserMfa, getCurrentUser, hashPassword, mfaRequiredResponse, passwordChangeRequired, withTransaction } from "@/lib/auth";
 import { getDatabase } from "@/lib/db/sqlite";
 import { maskContactEmail, maskContactPhone, maskSurname } from "@/lib/audit-privacy";
+import { verifyRecentMfa } from "@/lib/admin/recent-mfa";
+import { ROLE_LABEL, type Role } from "@/data/mock";
 import { readJson, RequestInputError } from "@/lib/http";
 import { enqueueZohoOutbox } from "@/lib/zoho/outbox";
 import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
 
-export async function GET() {
+const VALID_ROLES = ["cliente", "gestor_tramites_cfe", "coordinador_idc", "admin_seguridad"];
+const VALID_STATUSES = ["pendiente", "activo", "bloqueado", "baja"];
+
+function csvCell(value: unknown): string {
+  let text = String(value ?? "");
+  if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+export async function GET(request: Request) {
   const user = await getCurrentUser();
   const passwordResponse = passwordChangeRequired(user);
   if (passwordResponse) return passwordResponse;
@@ -36,15 +47,67 @@ export async function GET() {
     .map((role) => role.trim())
     .filter((role) => ["cliente", "coordinador_idc", "gestor_tramites_cfe"].includes(role))];
   const placeholders = requiredRoles.map(() => "?").join(", ");
+  const params = new URL(request.url).searchParams;
+  if (params.get("format") === "csv") {
+    const role = params.get("role")?.trim() ?? "";
+    const status = params.get("status")?.trim() ?? "";
+    const pendingMfa = params.get("mfaPending") ?? "";
+    if ((role && !VALID_ROLES.includes(role)) || (status && !VALID_STATUSES.includes(status)) ||
+      (pendingMfa && pendingMfa !== "1" && pendingMfa !== "0")) {
+      return NextResponse.json({ error: "Los filtros de exportación no son válidos." }, { status: 400 });
+    }
+    const conditions = ["1 = 1"];
+    const values: string[] = [];
+    if (role) { conditions.push("role = ?"); values.push(role); }
+    if (status) { conditions.push("status = ?"); values.push(status); }
+    const mfaPendingCondition = `role IN (${placeholders}) AND NOT EXISTS (
+      SELECT 1 FROM user_mfa m WHERE m.user_id = users.id AND m.enabled_at IS NOT NULL
+    )`;
+    if (pendingMfa === "1") conditions.push(mfaPendingCondition);
+    if (pendingMfa === "0") conditions.push(`NOT (${mfaPendingCondition})`);
+    const filterValues = [...values, ...(pendingMfa ? requiredRoles : [])];
+    const rows = getDatabase().prepare(`
+      SELECT display_name, role, status, last_login_at,
+        CASE WHEN EXISTS (
+          SELECT 1 FROM user_mfa m WHERE m.user_id = users.id AND m.enabled_at IS NOT NULL
+        ) THEN 'Sí' ELSE 'No' END AS mfa
+      FROM users
+      WHERE ${conditions.join(" AND ")}
+      ORDER BY created_at, id
+    `).all(...filterValues) as Array<{
+      display_name: string; role: Role; status: string; last_login_at: string | null; mfa: string;
+    }>;
+    const lines = [
+      ["nombre", "rol", "estado", "mfa", "ultimo_acceso"].map(csvCell).join(","),
+      ...rows.map((row) => [
+        row.display_name,
+        ROLE_LABEL[row.role],
+        row.status,
+        row.mfa,
+        row.last_login_at ?? "",
+      ].map(csvCell).join(",")),
+    ];
+    return new Response(lines.join("\r\n"), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": 'attachment; filename="cuentas.csv"',
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }
   const summary = getDatabase().prepare(`
     SELECT
       SUM(CASE WHEN status = 'activo' THEN 1 ELSE 0 END) AS active,
       SUM(CASE WHEN status = 'bloqueado' THEN 1 ELSE 0 END) AS blocked,
+      SUM(CASE WHEN status = 'pendiente' THEN 1 ELSE 0 END) AS pending,
+      SUM(CASE WHEN status = 'baja' THEN 1 ELSE 0 END) AS deactivated,
       SUM(CASE WHEN role IN (${placeholders}) AND NOT EXISTS (
         SELECT 1 FROM user_mfa m WHERE m.user_id = users.id AND m.enabled_at IS NOT NULL
       ) THEN 1 ELSE 0 END) AS mfa_pending
     FROM users
-  `).get(...requiredRoles) as { active: number | null; blocked: number | null; mfa_pending: number | null };
+  `).get(...requiredRoles) as {
+    active: number | null; blocked: number | null; pending: number | null; deactivated: number | null; mfa_pending: number | null;
+  };
   return NextResponse.json({
     users: users.map((account) => ({
       ...account,
@@ -52,10 +115,13 @@ export async function GET() {
       apellidos: maskSurname(account.apellidos),
       telefono_contacto: maskContactPhone(account.telefono_contacto),
       is_self: account.is_self === 1,
+      mfa_required: requiredRoles.includes(account.role),
     })),
     summary: {
       active: Number(summary.active ?? 0),
       blocked: Number(summary.blocked ?? 0),
+      pending: Number(summary.pending ?? 0),
+      deactivated: Number(summary.deactivated ?? 0),
       mfaPending: Number(summary.mfa_pending ?? 0),
     },
   });
@@ -70,8 +136,84 @@ export async function POST(request: Request) {
     if (!actor || actor.role !== "admin_seguridad") return NextResponse.json({ error: "No autorizado." }, { status: 403 });
     const mfaResponse = mfaRequiredResponse(actor);
     if (mfaResponse) return mfaResponse;
-    const body = await readJson<{ userId?: string; action?: "block" | "unblock" | "revoke" | "create_gestor" | "reset_password" | "reset_client_password" | "disable_mfa" | "deactivate" | "reactivate"; email?: string; displayName?: string; apellidos?: string; reason?: string; reassignToId?: string }>(request);
+    const body = await readJson<{
+      userId?: string;
+      action?: "block" | "unblock" | "revoke" | "create_gestor" | "create_account" | "update_profile" | "reset_password" | "reset_client_password" | "disable_mfa" | "deactivate" | "reactivate";
+      role?: string;
+      email?: string;
+      displayName?: string;
+      apellidos?: string | null;
+      telefonoContacto?: string | null;
+      code?: string;
+      reason?: string;
+      reassignToId?: string;
+    }>(request);
     const database = getDatabase();
+    if ((body.role !== undefined && body.action !== "create_account") ||
+      (body.email !== undefined && body.action !== "create_account" && body.action !== "create_gestor")) {
+      return NextResponse.json({ error: "El rol y el correo no se pueden cambiar desde esta acción." }, { status: 400 });
+    }
+    if (body.action === "create_account") {
+      const role = body.role;
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
+      const apellidos = typeof body.apellidos === "string" ? body.apellidos.trim() || null : null;
+      const telefonoContacto = typeof body.telefonoContacto === "string" ? body.telefonoContacto.trim() || null : null;
+      if ((role !== "cliente" && role !== "admin_seguridad") || !email || !displayName ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || displayName.length > 100 ||
+        (body.apellidos !== undefined && body.apellidos !== null && typeof body.apellidos !== "string") ||
+        (body.telefonoContacto !== undefined && body.telefonoContacto !== null && typeof body.telefonoContacto !== "string") ||
+        (apellidos && apellidos.length > 120) || (telefonoContacto && (telefonoContacto.length > 40 || !/^[+()\d .-]+$/.test(telefonoContacto)))) {
+        return NextResponse.json({ error: "Rol, nombre y correo válido son requeridos; revisa también los límites de los datos opcionales." }, { status: 400 });
+      }
+      if (role === "admin_seguridad") {
+        const mfa = verifyRecentMfa(actor.id, actor.sessionId, body.code);
+        if (mfa === "required") return NextResponse.json({ error: "Ingresa un código OneAuth reciente para crear un administrador.", mfaRequired: true }, { status: 428 });
+        if (mfa === "invalid") return NextResponse.json({ error: "El código OneAuth no es válido." }, { status: 401 });
+      }
+      if (database.prepare("SELECT id FROM users WHERE email = ?").get(email)) {
+        return NextResponse.json({ error: "No fue posible crear la cuenta con ese correo." }, { status: 409 });
+      }
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      let setup: { token: string; expiresAt: string } | undefined;
+      try {
+        withTransaction(() => {
+          if (role === "admin_seguridad") {
+            const activeAdmins = Number((database.prepare(
+              "SELECT COUNT(*) AS count FROM users WHERE role = 'admin_seguridad' AND status = 'activo'",
+            ).get() as { count: number }).count);
+            if (activeAdmins >= 3) throw new Error("ACTIVE_ADMIN_LIMIT");
+          }
+          database.prepare(`INSERT INTO users
+            (id, email, display_name, apellidos, telefono_contacto, role, status, password_hash, must_change_password, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'activo', ?, 1, ?, ?)`)
+            .run(id, email, displayName, apellidos, telefonoContacto, role, hashPassword(crypto.randomBytes(32).toString("base64url")), now, now);
+          auditEvent({
+            actorId: actor.id,
+            actorRole: actor.role,
+            eventType: role === "cliente" ? "alta_cliente_admin" : "alta_admin_respaldo",
+            entityType: "user",
+            entityId: id,
+          });
+          setup = createPasswordSetupToken(id, actor.id);
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === "ACTIVE_ADMIN_LIMIT") {
+          return NextResponse.json({ error: "No se pueden crear más de 3 administradores activos." }, { status: 409 });
+        }
+        if (error instanceof Error && error.message.includes("UNIQUE constraint failed: users.email")) {
+          return NextResponse.json({ error: "No fue posible crear la cuenta con ese correo." }, { status: 409 });
+        }
+        throw error;
+      }
+      if (!setup) throw new Error("No se pudo generar el enlace de definición de contraseña.");
+      return NextResponse.json({
+        user: { id, email: maskContactEmail(email), display_name: displayName, role, status: "activo" },
+        setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(),
+        expiresAt: setup.expiresAt,
+      }, { status: 201 });
+    }
     if (body.action === "create_gestor") {
       const email = body.email?.trim().toLowerCase();
       const displayName = body.displayName?.trim();
@@ -90,14 +232,57 @@ export async function POST(request: Request) {
       return NextResponse.json({ user: { id, email: maskContactEmail(email), display_name: displayName, role: "coordinador_idc", status: "activo" }, setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(), expiresAt: setup.expiresAt }, { status: 201 });
     }
     if (!body.userId || !body.action) return NextResponse.json({ error: "Faltan datos." }, { status: 400 });
-    if (!["block", "unblock", "revoke", "reset_password", "reset_client_password", "disable_mfa", "deactivate", "reactivate"].includes(body.action)) {
+    if (!["block", "unblock", "revoke", "update_profile", "reset_password", "reset_client_password", "disable_mfa", "deactivate", "reactivate"].includes(body.action)) {
       return NextResponse.json({ error: "La acción de cuenta no es válida." }, { status: 400 });
     }
     const statusAction = body.action === "deactivate" || body.action === "reactivate";
-    const target = statusAction
+    const unrestrictedTargetAction = statusAction || body.action === "update_profile";
+    const target = unrestrictedTargetAction
       ? database.prepare("SELECT id, role, status FROM users WHERE id = ?").get(body.userId) as { id: string; role: string; status: string } | undefined
       : database.prepare("SELECT id, role, status FROM users WHERE id = ? AND role != 'admin_seguridad'").get(body.userId) as { id: string; role: string; status: string } | undefined;
     if (!target) return NextResponse.json({ error: "Usuario no disponible." }, { status: 404 });
+    if (body.action === "update_profile") {
+      const mfa = verifyRecentMfa(actor.id, actor.sessionId, body.code);
+      if (mfa === "required") return NextResponse.json({ error: "Ingresa un código OneAuth reciente para editar los datos.", mfaRequired: true }, { status: 428 });
+      if (mfa === "invalid") return NextResponse.json({ error: "El código OneAuth no es válido." }, { status: 401 });
+      const displayName = typeof body.displayName === "string" ? body.displayName.trim() : undefined;
+      const apellidos = body.apellidos === undefined
+        ? undefined
+        : body.apellidos === null ? null : typeof body.apellidos === "string" ? body.apellidos.trim() || null : undefined;
+      const telefonoContacto = body.telefonoContacto === undefined
+        ? undefined
+        : body.telefonoContacto === null ? null : typeof body.telefonoContacto === "string" ? body.telefonoContacto.trim() || null : undefined;
+      if ((body.displayName !== undefined && (typeof body.displayName !== "string" || !displayName || displayName.length > 100)) ||
+        (body.apellidos !== undefined && body.apellidos !== null && typeof body.apellidos !== "string") ||
+        (body.telefonoContacto !== undefined && body.telefonoContacto !== null && typeof body.telefonoContacto !== "string") ||
+        (body.apellidos !== undefined && typeof apellidos === "string" && apellidos.length > 120) ||
+        (body.telefonoContacto !== undefined && typeof telefonoContacto === "string" &&
+          (telefonoContacto.length > 40 || !/^[+()\d .-]+$/.test(telefonoContacto)))) {
+        return NextResponse.json({ error: "Revisa los datos y sus límites de longitud." }, { status: 400 });
+      }
+      const current = database.prepare(
+        "SELECT display_name, apellidos, telefono_contacto FROM users WHERE id = ?",
+      ).get(target.id) as { display_name: string; apellidos: string | null; telefono_contacto: string | null };
+      const updates: Array<[string, string | null]> = [];
+      if (displayName !== undefined && displayName !== current.display_name) updates.push(["display_name", displayName]);
+      if (apellidos !== undefined && apellidos !== current.apellidos) updates.push(["apellidos", apellidos]);
+      if (telefonoContacto !== undefined && telefonoContacto !== current.telefono_contacto) updates.push(["telefono_contacto", telefonoContacto]);
+      if (!updates.length) return NextResponse.json({ error: "No hay cambios para guardar." }, { status: 400 });
+      withTransaction(() => {
+        for (const [field, value] of updates) {
+          database.prepare(`UPDATE users SET ${field} = ?, updated_at = ? WHERE id = ?`).run(value, new Date().toISOString(), target.id);
+        }
+        auditEvent({
+          actorId: actor.id,
+          actorRole: actor.role,
+          eventType: "dato_cuenta_actualizado",
+          entityType: "user",
+          entityId: target.id,
+          metadata: { fields: updates.map(([field]) => field) },
+        });
+      });
+      return NextResponse.json({ ok: true });
+    }
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
     if (body.action === "disable_mfa" && [...reason].length < 5) {
       return NextResponse.json({ error: "El motivo debe tener al menos 5 caracteres." }, { status: 400 });
@@ -114,6 +299,11 @@ export async function POST(request: Request) {
     }
     if (body.action === "reactivate" && target.status !== "baja") {
       return NextResponse.json({ error: "La cuenta no está dada de baja." }, { status: 409 });
+    }
+    if (body.action === "reactivate" && target.role === "admin_seguridad") {
+      const mfa = verifyRecentMfa(actor.id, actor.sessionId, body.code);
+      if (mfa === "required") return NextResponse.json({ error: "Ingresa un código OneAuth reciente para reactivar un administrador.", mfaRequired: true }, { status: 428 });
+      if (mfa === "invalid") return NextResponse.json({ error: "El código OneAuth no es válido." }, { status: 401 });
     }
     if (body.action === "deactivate" && target.status === "baja") {
       return NextResponse.json({ error: "La cuenta ya está dada de baja." }, { status: 409 });
@@ -165,6 +355,12 @@ export async function POST(request: Request) {
         auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "baja_cuenta", entityType: "user", entityId: target.id, metadata: { reason } });
         returnValue = { ok: true };
       } else if (body.action === "reactivate") {
+        if (target.role === "admin_seguridad") {
+          const activeAdmins = Number((database.prepare(
+            "SELECT COUNT(*) AS count FROM users WHERE role = 'admin_seguridad' AND status = 'activo'",
+          ).get() as { count: number }).count);
+          if (activeAdmins >= 3) throw new Error("ACTIVE_ADMIN_LIMIT_REACTIVATION");
+        }
         database.prepare("UPDATE users SET status = 'activo', updated_at = ? WHERE id = ?").run(now, target.id);
         auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "reactivacion_cuenta", entityType: "user", entityId: target.id });
         returnValue = { ok: true };
@@ -217,6 +413,9 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof Response) return error;
     if (error instanceof RequestInputError) return NextResponse.json({ error: error.message }, { status: error.status });
+    if (error instanceof Error && error.message === "ACTIVE_ADMIN_LIMIT_REACTIVATION") {
+      return NextResponse.json({ error: "No se pueden tener más de 3 administradores activos." }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "ACTIVE_ASSIGNMENTS_REQUIRE_REASSIGNMENT") {
       return NextResponse.json({ error: "Reasigna los expedientes activos a otro Gestor IDC antes de dar de baja esta cuenta." }, { status: 409 });
     }
