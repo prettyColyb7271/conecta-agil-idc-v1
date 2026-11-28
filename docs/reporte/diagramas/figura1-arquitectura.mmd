@@ -1,0 +1,51 @@
+flowchart LR
+  client["Cliente"]
+  idc["Gestor IDC"]
+  admin["Administrador de seguridad"]
+
+  subgraph app["Aplicación Next.js"]
+    pages["Páginas renderizadas<br/>Gestor y portal"]
+    clientUi["Componentes cliente<br/>interacción"]
+    api["Route Handlers"]
+    auth["Sesiones, roles, MFA y origen"]
+    rules["lib/data: expedientes, requisitos y Gates"]
+    formats["Generador F-01–F-06<br/>pdf-lib + docxtemplater"]
+    adapters["Adaptadores demo/local"]
+    mail["Correo: file o Resend"]
+    audit["audit_events<br/>metadatos, sin contenido"]
+  end
+
+  subgraph local["Modo local · LOCAL_DATA_DIR"]
+    sqlite["SQLite · node:sqlite"]
+    files["documents/<br/>versiones + SHA-256"]
+    outbox["outbox de correo<br/>si EMAIL_TRANSPORT=file"]
+  end
+
+  mock["Modo demo<br/>mock en memoria + datos ilustrativos"]
+  resend["API Resend<br/>si está configurado"]
+  zoho["★ A4 · Zoho Projects<br/>pendiente; sin sincronización activa"]
+
+  client --> pages
+  idc --> pages
+  admin --> pages
+  pages --> clientUi
+  clientUi --> api
+  pages --> auth
+  pages --> rules
+  pages --> audit
+  api --> auth
+  api --> rules
+  api --> audit
+  rules --> formats
+  rules --> adapters
+  adapters --> sqlite
+  adapters --> files
+  adapters --> mock
+  audit --> sqlite
+  api --> mail
+  mail --> outbox
+  mail --> resend
+  zoho -. "★ integración futura" .-> rules
+
+  classDef future stroke-dasharray: 5 5,color:#666;
+  class zoho future;

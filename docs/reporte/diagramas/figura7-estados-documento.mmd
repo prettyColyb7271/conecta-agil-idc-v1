@@ -1,0 +1,44 @@
+stateDiagram-v2
+  direction TB
+  [*] --> requerido
+  requerido --> cargado: Cliente o IDC sube archivo
+  cargado --> validado_idc: IDC valida; no es quien lo cargó
+  cargado --> observado: IDC observa con motivo
+  cargado --> no_aplica_justificado: IDC justifica no aplica
+  observado --> cargado: Se carga nueva versión
+  validado_idc --> cargado: Nueva carga sustituye estado vigente
+  no_aplica_justificado --> cargado: Se carga evidencia
+
+  validado_idc --> pdf_generado: IDC genera formato
+  pdf_generado --> pendiente_firma_presencial: IDC marca para imprimir
+  pendiente_firma_presencial --> escaneo_recibido: IDC carga escaneo firmado
+  escaneo_recibido --> escaneo_verificado_idc: Otro Gestor IDC verifica
+
+  validado_idc --> observado: CFE incompleto; requisito seleccionado
+  escaneo_verificado_idc --> observado: CFE incompleto; R01/R07 seleccionado
+  pdf_generado --> invalidado_por_cambio: Cambio material invalida formato
+  invalidado_por_cambio --> requerido: Requisito generado vuelve a requerirse
+
+  note right of observado
+    En el reproceso CFE solo los requisitos seleccionados pasan a observado
+    y pierden su validación; los no seleccionados conservan su estado.
+    La retroalimentación al cliente y las notas internas tienen visibilidad separada.
+  end note
+
+  note left of escaneo_verificado_idc
+    Si el reproceso observó R01 o R07, se genera y firma una nueva versión,
+    se carga otro escaneo y un Gestor IDC distinto lo verifica antes de cerrar Gate 3.
+  end note
+
+  note right of invalidado_por_cambio
+    El acuse es un estado de evidencia y subestado separado: al registrar ingreso,
+    el documento del acuse y workflow_status de R01/R07 pasan a ingresado_con_acuse.
+    El evento CFE incompleto reinicia el estado de workflow de los requisitos seleccionados;
+    el Gate 4 requiere después un acuse nuevo.
+  end note
+
+  note left of requerido
+    Estados como en_captura, en_revision_idc, listo_para_ingreso, vencido,
+    archivado y los resultados CFE se admiten en el esquema, pero no se dibujan
+    como transiciones activas de requisitos en este flujo.
+  end note
