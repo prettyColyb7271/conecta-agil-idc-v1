@@ -1,35 +1,61 @@
 # 10. Resumen de pruebas
 
-## Regresión aislada de la base integrada
+## Regresión aislada del código integrado
 
-Ejecución nueva el **27/11/2026** en un worktree con `npm ci`, `APP_MODE=local`, `npm run build` y `npm run test:e2e:isolated`. El worktree de validación quedó en `bd21a68`, rama `docs-reporte` rebasada directamente sobre `desarrollo`; el código de aplicación comprobado es el de `3554d68` (no se modificó código entre ambos). Build y TypeScript terminaron correctamente. El runner ejecutó **18 comandos/suites**; **14** publicaron conteo: **626 ✅ / 0 ❌**. Los cuatro comandos restantes terminaron con exit 0 y no publican contador. Conteos tomados del resumen de esta corrida, no de reportes históricos.
+Validación nueva sobre una copia aislada de `paso-docs`, basada en `20c57f7`; el código de aplicación corresponde a `desarrollo` en `45253f9`. Se ejecutaron `npm ci`, lint, TypeScript, revisión de plantillas, build local y la regresión completa. La copia no contiene `.env.local`.
 
-| Comando / suite | Cobertura de esta ejecución | Resultado |
-|---|---|---:|
-| `regresiones-pr1` — [`tests/e2e/regresiones-pr1.ts`](../../tests/e2e/regresiones-pr1.ts) | Visibilidad de documentos cliente, semáforo, encabezado en carga/error, mapeo de Gate y traducción de errores, meses calendario, fechas y niveles/textos de alerta. | Exit 0; sin contador |
-| `migration-004-with-data` — [`tests/e2e/migration-004-with-data.mjs`](../../tests/e2e/migration-004-with-data.mjs) | Aplica la migración 004 sobre una base que ya contiene datos y verifica que observaciones y referencias a documentos permanezcan. | Exit 0; sin contador |
-| `supervisor-a0-runner` — [`tests/e2e/supervisor-a0-runner.mjs`](../../tests/e2e/supervisor-a0-runner.mjs) | Reporte de fallos, excepciones, continuación de suites y bloqueo de corridas concurrentes/obsoletas. | 8 ✅ / 0 ❌ |
-| `db-migrate` — [`scripts/db-migrate.ts`](../../scripts/db-migrate.ts) | Aplica las migraciones a la base temporal de la regresión local. | Exit 0; sin contador |
-| `db-seed` — [`scripts/db-seed.ts`](../../scripts/db-seed.ts) | Carga datos ficticios en la base temporal para los escenarios e2e. | Exit 0; sin contador |
-| `supervisor-pasos-1-4` — [`tests/e2e/supervisor-pasos-1-4.mjs`](../../tests/e2e/supervisor-pasos-1-4.mjs) | Health y modo local, guardas de páginas/API y origen, registro/aprobación, alta y aislamiento de expedientes, asignación, captura, documentos, notificaciones y cuentas. | 94 ✅ / 0 ❌ |
-| `supervisor-documentos` — [`tests/e2e/supervisor-documentos.mjs`](../../tests/e2e/supervisor-documentos.mjs) | Cargas PDF/imagen, MIME y tamaño, integridad/descarga, permisos entre expedientes, nombres, observaciones y privacidad de notas internas. | 33 ✅ / 0 ❌ |
-| `supervisor-paso6` — [`tests/e2e/supervisor-paso6.mjs`](../../tests/e2e/supervisor-paso6.mjs) | Reglas de privacidad y cierre de G0/G1, acceso a Gates, permisos para generar formatos y validación de plantillas; denegación del rol admin. | 13 ✅ / 0 ❌ |
-| `supervisor-gestores` — [`tests/e2e/supervisor-gestores.mjs`](../../tests/e2e/supervisor-gestores.mjs) | Alta/reset de Gestor, enlaces de contraseña de un solo uso, cambios y revocación de sesiones, auditoría y no exposición de secretos. | 27 ✅ / 0 ❌ |
-| `supervisor-flujo-g0-g2` — [`tests/e2e/supervisor-flujo-g0-g2.mjs`](../../tests/e2e/supervisor-flujo-g0-g2.mjs) | Flujo G0–G2, requisitos y formatos, firma presencial, escaneos verificados por otro Gestor y generación/revisión de PDF/DOCX. | 37 ✅ / 0 ❌ |
-| `supervisor-a1-firma-ui` — [`tests/e2e/supervisor-a1-firma-ui.mjs`](../../tests/e2e/supervisor-a1-firma-ui.mjs) | Firma A1: generación/impresión de F-01/F-02, carga de escaneos, regla de cuatro ojos, registro y cierre del Gate correspondiente. | 18 ✅ / 0 ❌ |
-| `supervisor-a3` — [`tests/e2e/supervisor-a3.mjs`](../../tests/e2e/supervisor-a3.mjs) | Banner rojo de oficio a cinco días para Cliente y Gestor, fecha `dd/mm/aaaa`, ausencia de metas demo en portal local, indicadores reales, alertas de Gate y auditoría de aperturas sin contenido. | 12 ✅ / 0 ❌ |
-| `supervisor-paso7` — [`tests/e2e/supervisor-paso7.mjs`](../../tests/e2e/supervisor-paso7.mjs) | Requisitos de evidencia externa y permisos para consultar/registrar eventos en G3–G7. | 6 ✅ / 0 ❌ |
-| `supervisor-flujo-g3-g7` — [`tests/e2e/supervisor-flujo-g3-g7.mjs`](../../tests/e2e/supervisor-flujo-g3-g7.mjs) | Eventos externos y cierres G3–G7, acuse, oficio/subgate, requisitos UIIE, reproceso selectivo, feedback/notas, acuse nuevo y nueva firma si se observó R01. | 68 ✅ / 0 ❌ |
-| `corrida-ui-g0-g7` — [`tests/e2e/corrida-ui-g0-g7.mjs`](../../tests/e2e/corrida-ui-g0-g7.mjs) | Recorrido e2e completo G0–G7; portal con los 11 documentos ordenados, notas internas ocultas, responsables/retroalimentación, reproceso, firma y acuse posteriores al reinicio. | 228 ✅ / 0 ❌ |
-| `supervisor-seguridad-aislado` — [`tests/e2e/supervisor-seguridad-aislado.mjs`](../../tests/e2e/supervisor-seguridad-aislado.mjs), [`tests/e2e/supervisor-seguridad.mjs`](../../tests/e2e/supervisor-seguridad.mjs) | MFA y códigos de respaldo de un solo uso, solicitud de recuperación de cliente y acceso/exportación de bitácora en instancia temporal. | 10 ✅ / 0 ❌ |
-| `supervisor-seguridad-ataque` — [`tests/e2e/supervisor-seguridad-ataque.mjs`](../../tests/e2e/supervisor-seguridad-ataque.mjs) | Casos adversariales de MFA, permisos y bitácora; recuperación 8d del cliente (respuesta genérica, enlace IDC de un solo uso, reutilización rechazada y acceso con nueva contraseña), secretos y tokens no expuestos. | 36 ✅ / 0 ❌ |
-| `supervisor-origen-8d` — [`tests/e2e/supervisor-origen-8d.mjs`](../../tests/e2e/supervisor-origen-8d.mjs) | Orígenes permitidos/rechazados, host, protocolo, puerto y encabezados reenviados. | 36 ✅ / 0 ❌ |
-| **Total de aserciones contadas** | **14 comandos/suites con conteo** | **626 ✅ / 0 ❌** |
+La regresión levanta la aplicación en una instancia y puerto de prueba, crea un `LOCAL_DATA_DIR` temporal y lo elimina al finalizar. Fuerza `EMAIL_TRANSPORT=file` y `ZOHO_TRANSPORT=file`, con credenciales externas vacías. Ninguna suite envía correo real ni llama a Zoho real; la suite de transporte API de Zoho usa un simulador HTTP local.
 
-La recuperación de cliente del paso 8d continúa cubierta por `supervisor-seguridad-ataque`; los controles de origen del mismo paso se verifican además en `supervisor-origen-8d`. En A1, `regresiones-pr1` comprueba los textos “Cargando…” y “No se pudo cargar el avance”; el botón “Reintentar” está en `components/LocalGestorReview.tsx`.
+| Comprobación | Resultado |
+|---|---:|
+| `npm run lint` | ✅ |
+| `npx tsc --noEmit` | ✅ |
+| `npm run plantillas:check` | ✅ 5 plantillas DOCX y F-01 PDF |
+| `npm run build` en modo local | ✅ |
+| `npm run test:e2e:isolated` | ✅ 27 suites con conteo: **969 ✅ / 0 ❌** |
+| `npm run capturas` | ✅ 255 ✅ / 0 ❌; 23 capturas verificadas |
 
-La corrida usa bases y cuentas ficticias, por lo que no demuestra tiempos de operación ni cumplimiento de la meta de consulta menor a cinco minutos. La auditoría de aperturas implementada para medirla se comprueba en `supervisor-a3.mjs`.
+## Desglose de suites con conteo
 
-## Trabajo futuro
+| Suite | ✅ | ❌ |
+|---|---:|---:|
+| `migration-010-with-data` | 4 | 0 |
+| `migration-011-with-data` | 3 | 0 |
+| `migration-012-with-data` | 3 | 0 |
+| `supervisor-a0-runner` | 8 | 0 |
+| `supervisor-pasos-1-4` | 94 | 0 |
+| `supervisor-documentos` | 33 | 0 |
+| `supervisor-paso6` | 13 | 0 |
+| `supervisor-gestores` | 27 | 0 |
+| `supervisor-flujo-g0-g2` | 37 | 0 |
+| `supervisor-a1-firma-ui` | 18 | 0 |
+| `supervisor-a3` | 13 | 0 |
+| `supervisor-paso7` | 6 | 0 |
+| `supervisor-flujo-g3-g7` | 68 | 0 |
+| `corrida-ui-g0-g7` | 228 | 0 |
+| `supervisor-seguridad-aislado` | 10 | 0 |
+| `supervisor-seguridad-ataque` | 38 | 0 |
+| `supervisor-origen-8d` | 36 | 0 |
+| `supervisor-a4` | 126 | 0 |
+| `supervisor-zoho-api` | 54 | 0 |
+| `supervisor-mfa-rotacion` | 10 | 0 |
+| `supervisor-a9-aviso` | 16 | 0 |
+| `supervisor-a8-admin` | 26 | 0 |
+| `supervisor-a8b-recuperacion` | 19 | 0 |
+| `supervisor-a6-cuentas` | 26 | 0 |
+| `supervisor-a7-admin` | 38 | 0 |
+| `supervisor-a5-demo` | 10 | 0 |
+| `supervisor-a5-zoho` | 5 | 0 |
+| **Total de suites con conteo** | **969** | **0** |
 
-★ A4: Zoho Projects. ★ A5: kit reproducible, guion y capturas. ★ A6: cuentas y correo de presentación. ★ D1: chat cliente–Gestor IDC. ★ D2: gestión de almacenamiento. ★ D3: servidor del piloto. Estos puntos no forman parte del total de pruebas de esta base.
+`regresiones-pr1`, `migration-004-with-data`, `db-migrate` y `db-seed` también terminaron con exit 0, pero no imprimen contador propio. La regresión incluye la recuperación de Cliente del paso 8d (`supervisor-seguridad-ataque` y `supervisor-origen-8d`), así como las pruebas A8b de recuperación por código.
+
+`regresiones-pr1` cubre fechas de calendario, niveles de alerta y traducción de Gates. También verifica los estados “Cargando…” y “No se pudo cargar el avance”; “Reintentar” forma parte de la interfaz de revisión.
+
+## Capturas
+
+`npm run capturas` recorrió escenarios ficticios y verificó 23 imágenes, incluidos los menús actuales “Auditoría” y “Mi seguridad”. La revisión visual confirmó que las capturas actuales no contienen QR, secretos ni enlaces de contraseña. La captura A8b de recuperación fue copiada al reporte con el valor del código oculto, por ser una credencial temporal generada durante la prueba.
+
+## Interpretación
+
+Estas pruebas verifican reglas y flujos con datos ficticios; no miden el desempeño de un piloto ni demuestran el cumplimiento de metas de operación. La consulta de expediente sí se registra en auditoría sin guardar contenido, lo cual permite medir la meta de consulta menor a cinco minutos durante un ensayo real.
