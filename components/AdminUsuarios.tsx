@@ -374,6 +374,9 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
     return (
       <div className="space-y-4">
         <PageHeading title="Cuentas" description="Administra usuarios, accesos, recuperación y MFA." />
+        <MessageBox>
+          Para cambiar el rol de una persona, da de baja la cuenta (con reasignación si aplica) y crea una nueva con el rol correcto. El historial de ambas se conserva.
+        </MessageBox>
         {loading && <MessageBox>Cargando cuentas…</MessageBox>}
         {error && <MessageBox tone="error">{error}</MessageBox>}
         {success && <MessageBox tone="success">{success}</MessageBox>}
@@ -386,7 +389,7 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
           <MetricCard label="MFA pendiente (roles obligatorios)" value={summary?.mfaPending ?? "—"} />
         </div>
         <Panel title="Roles y permisos">
-          <p className="mb-3 text-sm">Los permisos están definidos en el código y se aplican en el servidor. Esta matriz es de solo lectura; no hay interruptores ni cambio de rol. Para cambiar el rol de una persona, da de baja la cuenta (con reasignación si aplica) y crea una nueva con el rol correcto. El historial de ambas se conserva.</p>
+          <p className="mb-3 text-sm">Los permisos están definidos en el código y se aplican en el servidor. Esta matriz es de solo lectura; no hay interruptores ni cambio de rol.</p>
           <div className="grid gap-3 md:grid-cols-2">
             {ROLE_PERMISSIONS.map((item) => (
               <article key={item.role} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { chromium } from "playwright-core";
 
 const root = path.resolve(process.argv[2] ?? process.cwd());
 if (fs.existsSync(path.join(root, ".env.local"))) {
@@ -46,6 +47,7 @@ let fail = 0;
 const failures = [];
 let server;
 let database;
+let browser;
 
 function ok(name, condition, detail = "") {
   if (condition) {
@@ -365,6 +367,18 @@ try {
   ok("Gestor IDC y Cliente reciben 403 en el panel de accesos", managerLogin.response.status === 200 &&
     managerAccess.status === 403 && clientAccess.status === 403);
 
+  browser = await chromium.launch({ channel: "msedge", headless: true });
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await context.addCookies(Object.entries(admin.cookies).map(([name, value]) => ({ name, value, url: base })));
+  const page = await context.newPage();
+  await page.goto(`${base}/admin/usuarios`, { waitUntil: "networkidle" });
+  const renderedCopy = await page.locator("body").innerText();
+  ok("Cuentas muestra la explicación de baja y nueva alta al cambiar de rol",
+    renderedCopy.includes("Para cambiar el rol de una persona, da de baja la cuenta (con reasignación si aplica) y crea una nueva con el rol correcto. El historial de ambas se conserva."));
+  await context.close();
+  await browser.close();
+  browser = null;
+
   if (fail) console.error(`\nRESULTADO A10b: ${pass} ✅ / ${fail} ❌`);
   else console.log(`\nRESULTADO A10b: ${pass} ✅ / 0 ❌`);
   if (failures.length) process.exitCode = 1;
@@ -373,6 +387,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (database) database.close();
+  if (browser) await browser.close();
   await stopServer();
   fs.rmSync(tempRoot, { recursive: true, force: true });
 }
