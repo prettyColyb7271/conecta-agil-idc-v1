@@ -91,6 +91,7 @@ function runTsx(script) {
 
 function readMfaState() {
   const database = new DatabaseSync(databasePath, { readOnly: true });
+  database.exec("PRAGMA busy_timeout = 5000;");
   try {
     const mfa = database.prepare(`
       SELECT secret_ciphertext, secret_iv, secret_auth_tag, last_used_step, updated_at
@@ -216,6 +217,7 @@ try {
   ok("el admin ficticio vincula MFA y recibe códigos de respaldo", confirmed.status === 200 && backupCodes.length === 10);
 
   const lookup = new DatabaseSync(databasePath, { readOnly: true });
+  lookup.exec("PRAGMA busy_timeout = 5000;");
   userId = lookup.prepare("SELECT id FROM users WHERE email = ?").get("seguridad.demo@example.invalid")?.id;
   lookup.close();
   if (!userId) throw new Error("No se encontró el usuario ficticio con MFA.");
@@ -263,6 +265,7 @@ try {
   const wrongTotp = await wrongKeyLogin.session.post("/api/auth/mfa/verify", { code: totp(totpSecret) });
   const backupLogin = await wrongKeyLogin.session.post("/api/auth/mfa/verify", { code: backupCodes[0] });
   const auditDatabase = new DatabaseSync(databasePath, { readOnly: true });
+  auditDatabase.exec("PRAGMA busy_timeout = 5000;");
   const decryptAudit = auditDatabase.prepare(`
     SELECT event_type, metadata_json FROM audit_events
     WHERE event_type = 'mfa_descifrado_fallido' AND entity_id = ?

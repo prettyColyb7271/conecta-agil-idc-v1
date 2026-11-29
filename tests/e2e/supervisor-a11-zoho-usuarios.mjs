@@ -77,6 +77,7 @@ function ok(name, condition, detail = "") {
 
 function db(read) {
   const connection = new DatabaseSync(databasePath);
+  connection.exec("PRAGMA busy_timeout = 5000;");
   try { return read(connection); } finally { connection.close(); }
 }
 

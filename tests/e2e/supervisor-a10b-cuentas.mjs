@@ -143,6 +143,7 @@ async function login(email, password = seededPassword) {
 
 function getDatabase(read) {
   const db = new DatabaseSync(databasePath);
+  db.exec("PRAGMA busy_timeout = 5000;");
   try { return read(db); } finally { db.close(); }
 }
 
@@ -201,6 +202,7 @@ try {
   const seeded = runTsx("scripts/db-seed.ts");
   if (migrated.status !== 0 || seeded.status !== 0) throw new Error("No se pudo preparar la base ficticia aislada.");
   database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA busy_timeout = 5000;");
   const seededAdmin = database.prepare("SELECT id FROM users WHERE email = ? AND role = 'admin_seguridad'").get(adminEmail);
   const seededManager = database.prepare("SELECT id FROM users WHERE email = 'coordinador.demo@example.invalid'").get();
   if (!seededAdmin || !seededManager) throw new Error("La semilla ficticia no creó las cuentas administrativas esperadas.");

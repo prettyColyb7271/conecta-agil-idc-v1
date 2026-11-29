@@ -77,6 +77,7 @@ function runTsx(script, args = [], overrides = {}) {
 
 function database(read) {
   const db = new DatabaseSync(databasePath);
+  db.exec("PRAGMA busy_timeout = 5000;");
   try {
     return read(db);
   } finally {
@@ -221,12 +222,14 @@ try {
     return `scrypt$${salt.toString("hex")}$${derived.toString("hex")}`;
   })();
   const preconfiguredDb = new DatabaseSync(path.join(preconfiguredDir, "conecta-agil.sqlite"));
+  preconfiguredDb.exec("PRAGMA busy_timeout = 5000;");
   preconfiguredDb.prepare("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE email = ?")
     .run(preconfiguredHash, accountEmails[2]);
   preconfiguredDb.close();
   const preconfiguredRun = runTsx("scripts/cuentas-demo.ts", [], { LOCAL_DATA_DIR: preconfiguredDir });
   const preconfiguredLinks = preconfiguredRun.status === 0 ? parseLinks(preconfiguredDir) : [];
   const preconfiguredState = new DatabaseSync(path.join(preconfiguredDir, "conecta-agil.sqlite"), { readOnly: true });
+  preconfiguredState.exec("PRAGMA busy_timeout = 5000;");
   const preconfiguredUser = preconfiguredState.prepare("SELECT password_hash, must_change_password FROM users WHERE email = ?").get(accountEmails[2]);
   const preconfiguredTokens = preconfiguredState.prepare("SELECT COUNT(*) AS count FROM password_setup_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?)").get(accountEmails[2]).count;
   preconfiguredState.close();

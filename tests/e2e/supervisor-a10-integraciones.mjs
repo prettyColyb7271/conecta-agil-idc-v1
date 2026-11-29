@@ -281,12 +281,14 @@ async function storagePost(admin, secret, action, values = {}) {
 
 function databaseQuery(sql, ...params) {
   const database = new DatabaseSync(databasePath, { readOnly: true });
+  database.exec("PRAGMA busy_timeout = 5000;");
   try { return database.prepare(sql).all(...params); }
   finally { database.close(); }
 }
 
 function databaseRun(sql, ...params) {
   const database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA busy_timeout = 5000;");
   try {
     database.exec("PRAGMA foreign_keys = ON");
     return database.prepare(sql).run(...params);

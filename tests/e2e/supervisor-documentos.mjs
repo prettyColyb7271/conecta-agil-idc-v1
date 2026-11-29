@@ -48,6 +48,7 @@ try {
   const weakRegistration = await Bc.req("POST", "/api/auth/register", { json: { email: eb, password: "Short-1234", displayName: "Sup B", privacyAccepted: true, privacyVersion: "0.1-borrador" } });
   ok("registro rechaza contraseña menor a 12 caracteres", weakRegistration.status === 400 && /12 caracteres/.test(weakRegistration.json?.error ?? ""));
   const weakDb = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  weakDb.exec("PRAGMA busy_timeout = 5000;");
   const weakAccountCount = weakDb.prepare("SELECT COUNT(*) AS count FROM users WHERE email = ?").get(eb).count;
   weakDb.close();
   ok("registro no persiste la cuenta con contraseña corta", Number(weakAccountCount) === 0);
@@ -114,6 +115,7 @@ try {
   const r06 = (await idc.req("GET", `/api/expedientes/${expA.id}/requirements/R06`)).json.requirements.find((r) => r.requirement_code === "R06");
   ok("nueva versión tras validar → requisito 'cargado', 2 versiones", u3.status === 201 && r06.status === "cargado" && r06.versions.length === 2, `${r06.status} v=${r06.versions.length}`);
   const db = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  db.exec("PRAGMA busy_timeout = 5000;");
   db.prepare("UPDATE gates SET status = 'cerrado' WHERE expediente_id = ? AND gate_code = 'G1'").run(expA.id);
   db.close();
   ok("validar con G1 cerrado → 409", (await rv(idc, "R06", { action: "validate" })).status === 409);

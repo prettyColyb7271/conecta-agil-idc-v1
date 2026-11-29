@@ -104,6 +104,7 @@ function totp(secret) {
 
 function rowsForExpediente(expedienteId) {
   const db = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  db.exec("PRAGMA busy_timeout = 5000;");
   try {
     return db.prepare(`
       SELECT id, event_type, payload_json, status, attempts, last_error, last_attempt_at, zoho_id, created_at
@@ -116,6 +117,7 @@ function rowsForExpediente(expedienteId) {
 
 function updateOutboxRow(id, status, lastAttemptAt, createdAt = null) {
   const db = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  db.exec("PRAGMA busy_timeout = 5000;");
   try {
     db.prepare("UPDATE outbox SET status = ?, last_attempt_at = ?, created_at = COALESCE(?, created_at) WHERE id = ?")
       .run(status, lastAttemptAt, createdAt, id);
@@ -126,6 +128,7 @@ function updateOutboxRow(id, status, lastAttemptAt, createdAt = null) {
 
 function insertOutboxRow(expedienteId, eventType, snapshot, status, zohoId, createdAt) {
   const db = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  db.exec("PRAGMA busy_timeout = 5000;");
   const id = crypto.randomUUID();
   try {
     db.prepare(`
@@ -392,6 +395,7 @@ try {
   legacySnapshot.tasks[3].subtasks = legacySnapshot.tasks[3].subtasks.filter((item) => !["R10", "R11"].includes(item.code));
   legacySnapshot.tasks[2].subtasks.push(...moved);
   const legacyDb = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  legacyDb.exec("PRAGMA busy_timeout = 5000;");
   try {
     legacyDb.prepare("UPDATE outbox SET payload_json = ? WHERE id = ?").run(JSON.stringify(legacySnapshot), legacyRow.id);
   } finally {

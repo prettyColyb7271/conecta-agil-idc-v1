@@ -91,6 +91,7 @@ function runTsx(script) {
 function migrateLegacyAuditFixtures() {
   const migration = "010_audit_events_privacidad.sql";
   const database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA busy_timeout = 5000;");
   const ids = database.prepare(`
     SELECT
       (SELECT id FROM users WHERE email = 'coordinador.demo@example.invalid') AS actor_id
@@ -149,6 +150,7 @@ function migrateLegacyAuditFixtures() {
   runTsx("scripts/db-migrate.ts");
 
   const migrated = new DatabaseSync(databasePath);
+  migrated.exec("PRAGMA busy_timeout = 5000;");
   const readMetadata = migrated.prepare("SELECT metadata_json FROM audit_events WHERE id = ?");
   const firstResults = new Map([...fixtures, control].map((fixture) => [fixture.id, JSON.parse(readMetadata.get(fixture.id).metadata_json)]));
   const afterFields = migrated.prepare(`
@@ -182,6 +184,7 @@ function migrateLegacyAuditFixtures() {
   const firstMetadata = new Map([...fixtures, control].map((fixture) => [fixture.id, JSON.stringify(firstResults.get(fixture.id))]));
   runTsx("scripts/db-migrate.ts");
   const repeated = new DatabaseSync(databasePath);
+  repeated.exec("PRAGMA busy_timeout = 5000;");
   const repeatedReadMetadata = repeated.prepare("SELECT metadata_json FROM audit_events WHERE id = ?");
   const repeatedMetadata = new Map([...fixtures, control].map((fixture) => [fixture.id, String(repeatedReadMetadata.get(fixture.id)?.metadata_json ?? "")]));
   repeated.close();
@@ -214,6 +217,7 @@ function totp(secret) {
 
 function insertAuditFixtures() {
   const database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA busy_timeout = 5000;");
   try {
     const ids = database.prepare(`
       SELECT
@@ -399,6 +403,7 @@ try {
 
   const dashboard = await adminLogin.session.get("/admin");
   const dashboardCounts = new DatabaseSync(databasePath, { readOnly: true });
+  dashboardCounts.exec("PRAGMA busy_timeout = 5000;");
   let actualManagerCount;
   let actualBlockedCount;
   let actualPasswordChangeCount;
@@ -435,6 +440,7 @@ try {
   ok("la segunda página contiene el resto sin duplicar registros", accessPageTwo.status === 200 && accessPageTwo.json?.events.length === 7 && accessPageTwo.json?.page === 2);
 
   const adminId = new DatabaseSync(databasePath, { readOnly: true });
+  adminId.exec("PRAGMA busy_timeout = 5000;");
   let adminUserId;
   let adminDisplayName;
   try {
@@ -538,6 +544,7 @@ try {
   }
 
   const pendingMfaDb = new DatabaseSync(databasePath);
+  pendingMfaDb.exec("PRAGMA busy_timeout = 5000;");
   try {
     pendingMfaDb.prepare("UPDATE user_mfa SET enabled_at = NULL WHERE user_id = ?").run(adminUserId);
   } finally { pendingMfaDb.close(); }

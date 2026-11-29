@@ -99,6 +99,7 @@ function totp(secret) {
 
 function rowsForExpediente(expedienteId) {
   const database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  database.exec("PRAGMA busy_timeout = 5000;");
   try {
     return database.prepare(`
       SELECT id, event_type, payload_json, status, attempts, last_error, last_attempt_at, zoho_id, created_at
@@ -111,6 +112,7 @@ function rowsForExpediente(expedienteId) {
 
 function getOutboxRow(id) {
   const database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  database.exec("PRAGMA busy_timeout = 5000;");
   try {
     return database.prepare("SELECT * FROM outbox WHERE id = ?").get(id);
   } finally {
@@ -303,6 +305,7 @@ try {
   const invalid = await manager.post(`${reprocessEndpoint}/gates`, { action: "event", eventType: "cfe_incompleto", description: "Reproceso inválido" });
   ok("evento inválido no crea fila de outbox", invalid.status === 400 && rowsForExpediente(reprocess.id).length === beforeInvalid);
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   database.prepare("CREATE TRIGGER fail_a4_outbox BEFORE INSERT ON outbox BEGIN SELECT RAISE(ABORT, 'fallo transaccional de prueba'); END;").run();
   database.close();
   database = null;
@@ -314,12 +317,14 @@ try {
     feedback: { R03: "Retroalimentación temporal" },
   });
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  database.exec("PRAGMA busy_timeout = 5000;");
   const eventCountAfterFailure = Number(database.prepare("SELECT COUNT(*) AS count FROM external_events WHERE expediente_id = ? AND event_type = 'cfe_incompleto'").get(reprocess.id).count);
   const outboxCountAfterFailure = rowsForExpediente(reprocess.id).length;
   const gateAfterFailure = database.prepare("SELECT status FROM gates WHERE expediente_id = ? AND gate_code = 'G1'").get(reprocess.id).status;
   database.close();
   database = null;
   const cleanup = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  cleanup.exec("PRAGMA busy_timeout = 5000;");
   cleanup.exec("DROP TRIGGER fail_a4_outbox;");
   cleanup.close();
   ok("si falla la escritura de outbox, se revierte el evento y se conserva Gate 2", failedEvent.status === 500 &&
@@ -350,6 +355,7 @@ try {
     adminDashboard.projects.some((project) => project.folio === mainExpediente.folio && project.tasks.length === 8));
 
   const demoDatabase = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  demoDatabase.exec("PRAGMA busy_timeout = 5000;");
   const demoExpediente = demoDatabase.prepare("SELECT id FROM expedientes WHERE folio = 'IDC-DEMO-0001'").get();
   demoDatabase.close();
   if (!demoExpediente) throw new Error("No se encontró el expediente demo sembrado.");
@@ -367,6 +373,7 @@ try {
   const unreadableId = crypto.randomUUID();
   const unreadableCreatedAt = "2026-11-27T12:00:00.000Z";
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   database.prepare(`
     INSERT INTO outbox (id, event_type, entity_type, entity_id, expediente_id, payload_json, status, attempts, last_error, created_at)
     VALUES (?, 'diagnostico_ilegible_privado', 'expediente', ?, ?, ?, 'fallido', 1, ?, ?)
@@ -400,6 +407,7 @@ try {
     unreadablePage.text.includes(mainExpediente.folio) && unreadablePage.text.includes("IDC-DEMO-0001"));
 
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   database.exec("ALTER TABLE outbox RENAME TO outbox_a4e_backup;");
   database.close();
   database = null;
@@ -408,6 +416,7 @@ try {
     unavailablePage = await admin.get("/admin/integraciones");
   } finally {
     database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+    database.exec("PRAGMA busy_timeout = 5000;");
     database.exec("ALTER TABLE outbox_a4e_backup RENAME TO outbox;");
     database.close();
     database = null;
@@ -423,10 +432,12 @@ try {
   const databasePath = path.join(dataDir, "conecta-agil.sqlite");
   const migrationCopy = path.join(migrationDir, "conecta-agil.sqlite");
   database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA busy_timeout = 5000;");
   database.exec(`VACUUM INTO '${migrationCopy.replaceAll("'", "''")}'`);
   database.close();
   database = null;
   const oldDatabase = new DatabaseSync(migrationCopy);
+  oldDatabase.exec("PRAGMA busy_timeout = 5000;");
   const usersBefore = Number(oldDatabase.prepare("SELECT COUNT(*) AS count FROM users").get().count);
   const expedientesBefore = Number(oldDatabase.prepare("SELECT COUNT(*) AS count FROM expedientes").get().count);
   oldDatabase.exec(`
@@ -437,6 +448,7 @@ try {
   oldDatabase.close();
   execFileSync(process.execPath, [tsx, "scripts/db-migrate.ts"], { cwd: root, env: { ...env, LOCAL_DATA_DIR: migrationDir }, stdio: "ignore" });
   const migratedDatabase = new DatabaseSync(migrationCopy, { readOnly: true });
+  migratedDatabase.exec("PRAGMA busy_timeout = 5000;");
   const version = migratedDatabase.prepare("SELECT filename FROM schema_migrations ORDER BY filename DESC LIMIT 1").get()?.filename;
   const outboxMigration = migratedDatabase.prepare("SELECT filename FROM schema_migrations WHERE filename = '009_outbox.sql'").get();
   const outboxExists = migratedDatabase.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'outbox'").get();

@@ -156,6 +156,7 @@ try {
   execFileSync(process.execPath, [tsx, "scripts/db-migrate.ts"], { cwd: root, env, stdio: "ignore" });
   execFileSync(process.execPath, [tsx, "scripts/db-seed.ts"], { cwd: root, env, stdio: "ignore" });
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   const seededAdmin = database.prepare("SELECT id FROM users WHERE email = ? AND role = 'admin_seguridad'").get(adminEmail);
   const seededManager = database.prepare("SELECT id FROM users WHERE email = ? AND role = 'coordinador_idc'").get(managerEmail);
   const seededClient = database.prepare("SELECT id, display_name FROM users WHERE email = ? AND role = 'cliente'").get(clientEmail);
@@ -230,6 +231,7 @@ try {
   `login=${clientLogin.response.status}, seguridad=${clientSecurity.status}, begin=${clientMfaBegin.status}, confirm=${clientMfaConfirm.status}, disable=${clientMfaDisable.status}`);
 
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   const countRecovery = () => Number(database.prepare("SELECT COUNT(*) AS count FROM password_recovery_requests").get().count);
   const beforeHoneypot = countRecovery();
   const registrationHoneypot = await new Session().post("/api/auth/register", {

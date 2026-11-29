@@ -139,6 +139,7 @@ try {
 
   console.log("== rastros");
   const db = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  db.exec("PRAGMA busy_timeout = 5000;");
   const dump = JSON.stringify(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((t) => db.prepare(`SELECT * FROM "${t.name}"`).all()));
   db.close();
   ok("secreto TOTP no está en claro en ninguna tabla", ![sec, gsec].some((s) => dump.includes(s)));

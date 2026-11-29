@@ -112,6 +112,7 @@ try {
   execFileSync(process.execPath, [tsx, "scripts/db-migrate.ts"], { cwd: root, env, stdio: "ignore" });
   execFileSync(process.execPath, [tsx, "scripts/db-seed.ts"], { cwd: root, env, stdio: "ignore" });
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   const existingClient = database.prepare("SELECT id FROM users WHERE email = ? AND role = 'cliente'").get(clientEmail);
   if (!existingClient) throw new Error("No se encontró el cliente ficticio de A8.");
   const client = database.prepare("SELECT id, email, display_name, role, status FROM users WHERE email = ?").get(clientEmail);
@@ -229,6 +230,7 @@ try {
   await page.screenshot({ path: path.join(captureDir, "a8-configuracion.png") });
 
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   const insertAudit = database.prepare(`
     INSERT INTO audit_events (id, actor_id, actor_role, event_type, entity_type, entity_id, expediente_id, metadata_json, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)

@@ -199,6 +199,7 @@ ok("nueva versión invalida revisión previa y vuelve a cargado", second.status 
 const dbPath = process.env.LOCAL_DATA_DIR ? `${process.env.LOCAL_DATA_DIR}\\conecta-agil.sqlite` : null;
 if (dbPath) {
   const db = new DatabaseSync(dbPath);
+  db.exec("PRAGMA busy_timeout = 5000;");
   db.prepare("UPDATE gates SET status = 'cerrado' WHERE expediente_id = ? AND gate_code = 'G1'").run(eA?.id);
   db.close();
   const locked = await A.s.upload(`/api/expedientes/${eA?.id}/documents`, "R01", pdf, "bloqueado.pdf");
@@ -221,6 +222,7 @@ let auditText = "";
 const auditDbPath = process.env.LOCAL_DATA_DIR ? `${process.env.LOCAL_DATA_DIR}\\conecta-agil.sqlite` : null;
 if (auditDbPath) {
   const auditDb = new DatabaseSync(auditDbPath);
+  auditDb.exec("PRAGMA busy_timeout = 5000;");
   auditText = auditDb.prepare("SELECT metadata_json FROM audit_events").all().map((row) => String(row.metadata_json)).join(" ");
   auditDb.close();
 }

@@ -147,6 +147,7 @@ try {
   }
   check("motivo de cinco caracteres aceptado", (await admin.post("/api/admin/users", { action: "disable_mfa", userId: managerId, reason: "  cinco  " })).status === 200);
   db = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  db.exec("PRAGMA busy_timeout = 5000;");
   const audit = db.prepare("SELECT metadata_json FROM audit_events WHERE event_type = 'mfa_desvinculado_admin' AND entity_id = ? ORDER BY created_at DESC LIMIT 1").get(managerId);
   check("motivo recortado en bitácora", JSON.parse(audit.metadata_json).reason === "cinco");
 

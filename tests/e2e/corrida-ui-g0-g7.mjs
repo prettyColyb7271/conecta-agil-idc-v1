@@ -316,6 +316,7 @@ try {
   const acuse = must("registrar acuse", await evidence(E, "ingreso_acuse", { medio: "ventanilla", solicitudNumero: "SOL-001" }), 201).document;
   await captureScreenshot(gestor, "/gestor", "13-revision-acuse-cfe.png", { selectFolio: expediente.folio, selectGate: "G3", scrollToText: "Gates del trámite · haz clic en uno para ver qué exige" });
   const db = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  db.exec("PRAGMA busy_timeout = 5000;");
   const workflows = db.prepare("SELECT workflow_status FROM expediente_requirements WHERE expediente_id = ? AND requirement_code IN ('R01', 'R07')").all(expediente.id);
   const acuseStatus = db.prepare("SELECT status FROM documents WHERE id = ?").get(acuse.documentId);
   ok("la carga única actualiza el estado de ingreso con acuse", workflows.length === 2 && workflows.every((row) => row.workflow_status === "ingresado_con_acuse") && acuseStatus?.status === "ingresado_con_acuse");
@@ -394,6 +395,7 @@ try {
   const mail = mails.find((item) => item.subject === "CFE pidió correcciones en tu expediente");
   ok("correo genérico sin detalles de observaciones", !!mail && mail.text.includes(newExp.folio) && !JSON.stringify(mail).includes("Actualizar recibo") && !JSON.stringify(mail).includes("Nota interna confidencial"));
   const reprocesoDb = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  reprocesoDb.exec("PRAGMA busy_timeout = 5000;");
   const stale = reprocesoDb.prepare("SELECT COUNT(*) AS n FROM expediente_requirements WHERE expediente_id = ? AND requirement_code IN ('R03', 'R09') AND (validated_by IS NOT NULL OR validated_at IS NOT NULL OR workflow_status IS NOT NULL)").get(newExp.id);
   const reset = reprocesoDb.prepare("SELECT reinicio_at FROM external_events WHERE expediente_id = ? AND event_type = 'cfe_incompleto'").get(newExp.id);
   ok("reproceso limpia la validación previa y registra el reinicio", stale.n === 0 && !!reset?.reinicio_at);

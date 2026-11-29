@@ -52,6 +52,7 @@ try {
   execFileSync(process.execPath, [tsx, "scripts/db-seed.ts"], { cwd: root, env, stdio: "ignore" });
 
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   const expediente = database.prepare("SELECT id, cliente_id, gestor_id FROM expedientes ORDER BY created_at DESC LIMIT 1").get();
   if (!expediente) throw new Error("No se encontró el expediente ficticio.");
   const expires = new Date();
@@ -108,6 +109,7 @@ try {
   const detail = await gestor.get(endpoint);
   ok("GET del detalle del expediente autorizado", detail.status === 200);
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  database.exec("PRAGMA busy_timeout = 5000;");
   const log = database.prepare(`
     SELECT actor_id, actor_role, metadata_json FROM audit_events
     WHERE event_type = 'consulta_detalle_expediente' AND entity_id = ? AND actor_id = ?

@@ -90,6 +90,7 @@ try {
   ok("reset revoca sesión activa", [401, 403].includes((await g.get("/api/expedientes")).status));
   ok("contraseña cambiada ya no sirve tras reset", (await new S().login(email, "OtraSegura-2026!")).status !== 200);
   const dbExpired = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  dbExpired.exec("PRAGMA busy_timeout = 5000;");
   dbExpired.prepare("UPDATE password_setup_tokens SET expires_at = ? WHERE token_hash = (SELECT token_hash FROM password_setup_tokens WHERE used_at IS NULL ORDER BY created_at DESC LIMIT 1)").run(new Date(Date.now() - 60_000).toISOString());
   dbExpired.close();
   ok("enlace vencido falla", (await new S().post("/api/auth/setup-password", { token: temp2, newPassword: "TerceraSegura-2026!" })).status === 400);
@@ -101,6 +102,7 @@ try {
 
   console.log("== rastros");
   const db = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
+  db.exec("PRAGMA busy_timeout = 5000;");
   const dump = JSON.stringify([db.prepare("select * from audit_events").all(), db.prepare("select * from users").all(), db.prepare("select * from notifications").all()]);
   ok("enlaces/contraseñas no están en BD en claro (audit, users, notifications)", !["NuevaSegura-2026!", "OtraSegura-2026!", "TerceraSegura-2026!"].some((s) => dump.includes(s)));
   ok("enlaces no aparecen en logs del servidor", ![setupToken, replacementToken, temp2, temp3].some((s) => serverLog.includes(s)));
