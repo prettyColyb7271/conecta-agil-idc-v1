@@ -1,8 +1,8 @@
-# Aviso de privacidad integral — Conecta Ágil (BORRADOR v0.1)
+# Aviso de privacidad integral — Conecta Ágil (BORRADOR v0.2)
 
 > **Borrador para revisión.** Lo redactó el equipo del proyecto como base y **no es asesoría legal**. Antes de usarlo con clientes reales, IDC debe confirmar los datos marcados con `[CONFIRMAR]` y revisarlo con un abogado, de acuerdo con la Ley Federal de Protección de Datos Personales en Posesión de los Particulares vigente (publicada en el DOF el 20 de marzo de 2025). En la presentación del 2 de diciembre se usa con cuentas ficticias.
 
-**Versión:** 0.1 · **Última actualización:** [CONFIRMAR fecha de publicación]
+**Versión:** 0.2 · **Última actualización:** [CONFIRMAR fecha de publicación]
 
 ## 1. Quién es responsable de tus datos
 **[CONFIRMAR: razón social completa de IDC Sistemas Eléctricos]** ("IDC"), con domicilio en Tepic 46, col. Palo Verde, C.P. 83280, Hermosillo, Sonora, México, es responsable del tratamiento de los datos personales que proporcionas en la plataforma Conecta Ágil.
@@ -37,6 +37,8 @@ Solo cuando es necesario para tu trámite:
 Estas transferencias son necesarias para cumplir el servicio que contrataste, por lo que no requieren tu consentimiento adicional.
 
 **Proveedores que nos apoyan (encargados):** usamos servicios para enviar correos y para organizar las tareas internas del equipo de IDC. A estos servicios **no** se envían tus documentos, tu RFC ni tu identificación. Solo reciben lo mínimo para operar, como el folio del expediente o el correo al que se manda un aviso. [CONFIRMAR lista final de proveedores.]
+
+Zoho (Zoho Corporation) para organizar el seguimiento de tu trámite: recibe tu nombre, correo, teléfono (si lo diste) y el folio. Nunca tu RFC, identificación ni documentos. [CONFIRMAR con IDC]
 
 ## 5. Tus derechos (ARCO) y cómo revocar tu consentimiento
 Puedes **acceder** a tus datos, **rectificarlos**, **cancelarlos** u **oponerte** a su uso, y **revocar** tu consentimiento, escribiendo a **[CONFIRMAR correo]**. Tu solicitud debe incluir:

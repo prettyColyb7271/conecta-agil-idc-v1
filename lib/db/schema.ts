@@ -25,6 +25,7 @@ export const TABLE_COLUMNS: Record<TableName, readonly string[]> = {
   recovery_rate_limits: ["id", "scope", "key_hash", "window_start", "attempts"],
   outbox: ["id", "event_type", "entity_type", "entity_id", "expediente_id", "payload_json", "status", "attempts", "last_error", "last_attempt_at", "zoho_id", "created_at"],
   zoho_user_sync: ["user_id", "zoho_user_id", "status", "last_error", "synced_at", "updated_at"],
+  zoho_crm_contact_sync: ["user_id", "zoho_contact_id", "status", "last_error", "synced_at", "updated_at"],
   integration_settings: ["key", "value", "updated_by", "updated_at"],
 };
 
@@ -53,6 +54,7 @@ export const TABLE_PRIMARY_KEYS: Record<TableName, string> = {
   recovery_rate_limits: "id",
   outbox: "id",
   zoho_user_sync: "user_id",
+  zoho_crm_contact_sync: "user_id",
   integration_settings: "key",
 };
 

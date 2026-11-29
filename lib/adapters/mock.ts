@@ -39,6 +39,7 @@ class MockDatabaseAdapter implements DatabaseAdapter {
       recovery_rate_limits: new Map(),
       outbox: new Map(),
       zoho_user_sync: new Map(),
+      zoho_crm_contact_sync: new Map(),
       integration_settings: new Map(),
     };
     this.seedFromMockData();

@@ -2,7 +2,7 @@ import "server-only";
 
 import { getAppMode } from "@/lib/adapters/config";
 import { getDatabase } from "@/lib/db/sqlite";
-import { ZOHO_SCOPES, ZOHO_USER_SYNC_SCOPES, ZOHO_ALL_SCOPES } from "@/lib/zoho/scopes";
+import { ZOHO_SCOPES, ZOHO_USER_SYNC_SCOPES, ZOHO_CRM_CONTACT_SCOPES, ZOHO_ALL_SCOPES } from "@/lib/zoho/scopes";
 import { decryptIntegrationValue, encryptIntegrationValue, integrationEncryptionKeyFromEnvironment, INTEGRATION_SECRET_KEYS } from "./crypto";
 
 export const INTEGRATION_SETTING_KEYS = [
@@ -17,6 +17,7 @@ export const INTEGRATION_SETTING_KEYS = [
   "zoho_scopes",
   "zoho_transport",
   "zoho_manager_sync_enabled",
+  "zoho_crm_sync_enabled",
   "zoho_accounts_url",
   "zoho_projects_api_url",
   "zoho_server_fallback_notice",
@@ -239,6 +240,16 @@ export function canEnableZohoManagerSync(): boolean {
 
 export function isZohoManagerSyncEnabled(): boolean {
   return getIntegrationValue("zoho_manager_sync_enabled") === "true";
+}
+
+export function canEnableZohoCrmSync(): boolean {
+  const state = getZohoScopeState();
+  const confirmed = state.scopeReported ? state.grantedScopes : state.testConfirmedScopes;
+  return ZOHO_CRM_CONTACT_SCOPES.every((scope) => confirmed.includes(scope));
+}
+
+export function isZohoCrmSyncEnabled(): boolean {
+  return getIntegrationValue("zoho_crm_sync_enabled") === "true";
 }
 
 export function hasPlatformZohoManagerSyncConnection(): boolean {

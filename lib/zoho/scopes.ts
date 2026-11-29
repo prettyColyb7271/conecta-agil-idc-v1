@@ -10,6 +10,10 @@ export const ZOHO_USER_SYNC_SCOPES = [
   "ZohoProjects.users.DELETE",
 ] as const;
 
-export const ZOHO_ALL_SCOPES = [...ZOHO_SCOPES, ...ZOHO_USER_SYNC_SCOPES] as const;
+export const ZOHO_CRM_CONTACT_SCOPES = [
+  "ZohoCRM.modules.contacts.ALL",
+] as const;
+
+export const ZOHO_ALL_SCOPES = [...ZOHO_SCOPES, ...ZOHO_USER_SYNC_SCOPES, ...ZOHO_CRM_CONTACT_SCOPES] as const;
 
 export type ZohoScope = (typeof ZOHO_ALL_SCOPES)[number];

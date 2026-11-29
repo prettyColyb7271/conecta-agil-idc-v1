@@ -25,6 +25,7 @@ export const TABLE_NAMES = [
   "recovery_rate_limits",
   "outbox",
   "zoho_user_sync",
+  "zoho_crm_contact_sync",
   "integration_settings",
 ] as const;
 
