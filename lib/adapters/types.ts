@@ -5,6 +5,7 @@ export const TABLE_NAMES = [
   "account_requests",
   "sessions",
   "expedientes",
+  "expediente_mensajes",
   "expediente_assignments",
   "requirement_catalog",
   "expediente_requirements",

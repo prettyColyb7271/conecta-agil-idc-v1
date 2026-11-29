@@ -160,7 +160,7 @@ try {
   const schemaVersion = Number(databaseQuery("SELECT MAX(CAST(substr(filename, 1, 3) AS INTEGER)) AS version FROM schema_migrations")[0].version);
   ok("Migración 014 conserva exactamente filas de expedientes en varios estados", schema13Hash === migratedHash &&
     entityRows.every((row) => row.entity_type === "expediente" && row.entity_id === row.expediente_id));
-  ok("La migración 014 aplica schema 15 y crea el estado de sincronización de Gestores", schemaVersion === 15 &&
+  ok("La migración 014 aplica schema 16 y crea el estado de sincronización de Gestores", schemaVersion === 16 &&
     databaseQuery("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'zoho_user_sync'").length === 1);
 
   simulator = http.createServer(async (request, response) => {

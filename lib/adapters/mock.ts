@@ -19,6 +19,7 @@ class MockDatabaseAdapter implements DatabaseAdapter {
       account_requests: new Map(),
       sessions: new Map(),
       expedientes: new Map(),
+      expediente_mensajes: new Map(),
       expediente_assignments: new Map(),
       requirement_catalog: new Map(),
       expediente_requirements: new Map(),

@@ -66,6 +66,7 @@ try {
   await run("migration-012-with-data", ["tests/e2e/migration-012-with-data.mjs"]);
   await run("migration-014-with-data", ["tests/e2e/migration-014-with-data.mjs", root]);
   await run("migration-015-with-data", ["tests/e2e/migration-015-with-data.mjs", root]);
+  await run("migration-016-with-data", ["tests/e2e/migration-016-with-data.mjs", root]);
   await run("supervisor-a0-runner", ["tests/e2e/supervisor-a0-runner.mjs"]);
   const migrated = await run("db-migrate", [tsx, "scripts/db-migrate.ts"]);
   let seeded = false;

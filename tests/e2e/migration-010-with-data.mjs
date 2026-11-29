@@ -224,7 +224,7 @@ try {
   database = undefined;
 
   ok("la migración 010 preserva las filas de todas las demás tablas y los campos del evento", preserved && auditFieldsPreserved);
-  ok("la migración 010 aplica las reglas de correo, IP y user-agent; schemaVersion llega a 15", metadataCorrect && schemaVersion === 15 && hasMigration);
+  ok("la migración 010 aplica las reglas de correo, IP y user-agent; schemaVersion llega a 16", metadataCorrect && schemaVersion === 16 && hasMigration);
   ok("la segunda ejecución de db:migrate deja iguales los metadatos minimizados", idempotent);
 } catch (error) {
   console.error("Error en migration-010-with-data:", error instanceof Error ? error.message : "fallo desconocido");
