@@ -30,8 +30,9 @@ Las rutas de chat y contador del servidor responden 404 en demo, como otras ruta
 
 ## Validación efectuada
 
+- Corrección posterior a la revisión: el chat del gestor se trasladó al final de la revisión, después de «Plantillas Word IDC», conservando el acceso «Ir» de pendientes. La prueba D1 comprueba el orden y que «Ir» seleccione otro expediente, muestre su conversación y desplace la vista al chat. En copia aislada y puerto alternativo: **32 ✅ / 0 ❌**; se actualizó únicamente la captura 41 con datos ficticios. Lint, tipos, plantillas, builds local y demo y la regresión completa también pasaron con esta corrección.
 - En copia aislada con `npm ci`: lint, `npx --no-install tsc --noEmit`, `plantillas:check` y builds local y demo: ✅.
-- Regresión completa local: **1,137 ✅ / 0 ❌**, sumando exclusivamente 36 suites con contador. D1 local: **30 ✅ / 0 ❌**; migración 016: **8 ✅ / 0 ❌**. Las cuatro suites sin contador también terminaron con exit 0.
+- Regresión completa local tras la corrección: **1,139 ✅ / 0 ❌**, sumando exclusivamente 36 suites con contador. D1 local: **32 ✅ / 0 ❌**; migración 016: **8 ✅ / 0 ❌**. Las cuatro suites sin contador también terminaron con exit 0.
 - Demo D1, ejecutada por separado con build demo: **8 ✅ / 0 ❌**. La prueba comprueba previamente que su bloqueo de SQLite detecta una apertura y después verifica que la demo no lo invoca.
 - `npm run capturas` en copia separada: 257 comprobaciones base, 15 A10b, 33 A13 y 30 D1, todas exitosas; verificó 31 PNG de esa corrida.
 - `npm ci` informó siete vulnerabilidades moderadas en el árbol de dependencias existente; no se cambiaron dependencias ni se aplicó `npm audit fix` en este paso.
@@ -40,7 +41,7 @@ Las rutas de chat y contador del servidor responden 404 en demo, como otras ruta
 | Suite con conteo | ✅ | ❌ |
 |---|---:|---:|
 | Migraciones 010 / 011 / 012 / 014 / 015 / 016 | 4 / 3 / 3 / 4 / 3 / 8 | 0 |
-| `supervisor-d1-chat` | 30 | 0 |
+| `supervisor-d1-chat` | 32 | 0 |
 | `supervisor-a0-runner` | 8 | 0 |
 | `supervisor-pasos-1-4` | 94 | 0 |
 | `supervisor-documentos` | 36 | 0 |
@@ -70,7 +71,7 @@ Las rutas de chat y contador del servidor responden 404 en demo, como otras ruta
 | `supervisor-a5-zoho` | 5 | 0 |
 | `supervisor-a12-zoho-crm` | 18 | 0 |
 | `supervisor-a11-zoho-usuarios` | 17 | 0 |
-| **Total regresión** | **1,137** | **0** |
+| **Total regresión** | **1,139** | **0** |
 | `supervisor-d1-demo` (ejecución independiente) | 8 | 0 |
 
 `regresiones-pr1`, `migration-004-with-data`, `db-migrate` y `db-seed` terminaron con exit 0 sin contador. La semilla se ejecutó exclusivamente dentro de los datos temporales de la regresión aislada.

@@ -210,6 +210,27 @@ try {
   await managerChat.getByRole("log").waitFor();
   check("El gestor tiene aviso y respuestas rápidas editables", await managerChat.getByText("No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.").isVisible() &&
     await managerChat.getByLabel("Respuesta rápida").isVisible());
+  const ordenRevision = await gestorPage.evaluate(() => {
+    const revision = [...document.querySelectorAll("h2")].find((item) => item.textContent === "Revisión del expediente");
+    const plantillas = [...document.querySelectorAll("h2")].find((item) => item.textContent === "Plantillas Word IDC");
+    const chat = document.getElementById("dudas");
+    return !!revision && !!plantillas && !!chat &&
+      !!(revision.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      !!(plantillas.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  check("El chat está al final de la revisión, después del selector y las plantillas", ordenRevision);
+  const pendienteB = gestorPage.locator("section").filter({ has: gestorPage.getByRole("heading", { name: "Mis pendientes" }) })
+    .locator("li").filter({ hasText: "FICTICIO-B" }).filter({ hasText: "Mensajes sin responder" });
+  await pendienteB.getByRole("button", { name: "Ir" }).click();
+  await gestorPage.waitForFunction(() => {
+    const select = [...document.querySelectorAll("label")].find((item) => item.textContent.trim().startsWith("Expediente"))?.querySelector("select");
+    const rect = document.querySelector("#dudas")?.getBoundingClientRect();
+    return select?.value === "exp-b" && rect && rect.top < window.innerHeight && rect.bottom > 0;
+  });
+  await managerChat.getByRole("log").getByText("x", { exact: true }).waitFor();
+  check("Ir en pendientes selecciona el expediente y lleva a su chat",
+    await gestorPage.getByRole("combobox", { name: "Expediente", exact: true }).inputValue() === "exp-b" &&
+    await managerChat.getByRole("log").getByText("x", { exact: true }).isVisible());
   const notice = await request(tokens.g2, "exp-b", "POST", { cuerpo: "Aviso ficticio para probar lectura." });
   if (notice.status !== 201) throw new Error("No se pudo preparar el contador del cliente.");
   const segundoCliente = await browser.newContext();

@@ -455,7 +455,6 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
 
   return (
     <>
-      {selId && <ChatExpediente key={selId} expedienteId={selId} role="coordinador_idc" />}
       <Panel title="Revisión del expediente">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <label className="text-xs font-bold">
@@ -807,6 +806,7 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
           ))}
         </div>
       </Panel>
+      {selId && <ChatExpediente key={selId} expedienteId={selId} role="coordinador_idc" />}
     </>
   );
 }
