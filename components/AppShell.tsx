@@ -12,12 +12,14 @@ import MensajesMenu from "@/components/MensajesMenu";
 const NAV: Record<Role, { href: string; label: string }[]> = {
   cliente: [
     { href: "/portal", label: "Inicio" },
+    { href: "/portal/mensajes", label: "Mensajes" },
     { href: "/portal/formatos", label: "Formatos CFE" },
     { href: "/cuenta", label: "Mi cuenta" },
     { href: "/seguridad", label: "Mi seguridad" },
   ],
   coordinador_idc: [
     { href: "/gestor", label: "Inicio" },
+    { href: "/gestor/mensajes", label: "Mensajes" },
     { href: "/gestor/proyectos", label: "Proyectos" },
     { href: "/gestor/usuarios", label: "Usuarios" },
     { href: "/cuenta", label: "Mi cuenta" },
@@ -102,6 +104,9 @@ export default function AppShell({ role, children, navigationDisabled = false }:
           <nav className="flex flex-wrap gap-2 md:flex-col">
             {NAV[role].map((item) => {
               const active = pathname === item.href;
+              if (item.label === "Mensajes" && (role === "cliente" || role === "coordinador_idc")) {
+                return localMode ? <MensajesMenu key={item.href} role={role} disabled={navigationDisabled} /> : null;
+              }
               if (navigationDisabled) {
                 return (
                   <span
@@ -124,7 +129,6 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                 </Link>
               );
             })}
-            {localMode && (role === "cliente" || role === "coordinador_idc") && <MensajesMenu role={role} disabled={navigationDisabled} />}
           </nav>
           {role === "cliente" && (
             <Link href="/privacidad" className="mt-2 text-sm font-semibold underline md:mt-auto">Aviso de privacidad</Link>

@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe la aplicación hasta A12 en la rama local `paso-a12`, pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta A12 y el avance parcial de D1 en la rama local `paso-d1`, pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 ## Figura 3 · Pantallas por perfil
 
@@ -27,11 +27,12 @@ El menú del Cliente también incluye un enlace al aviso de privacidad. El regis
 
 ## Cliente
 
-Menú: **Inicio · Formatos CFE · Mi cuenta · Mi seguridad**.
+Menú local: **Inicio · Mensajes · Formatos CFE · Mi cuenta · Mi seguridad**.
 
 | Ruta | Qué permite |
 |---|---|
 | `/portal` | Consultar expediente y avance, aceptar el aviso, completar datos y ver requisitos/observaciones para el cliente. Muestra las metas del programa en local y demo, aun sin expediente; no recibe notas internas IDC. |
+| `/portal/mensajes` | En local, elegir un expediente propio y conversar con IDC. Imágenes 40 y 43: panel ficticio en escritorio y celular. |
 | `/portal/formatos` | Consultar documentos y formatos, aportar los archivos permitidos y revisar el reproceso CFE con los 11 documentos en orden. |
 | `/cuenta` | Consultar/actualizar datos de contacto propios. |
 | `/seguridad` | Consultar o administrar MFA propio según las reglas del rol. |
@@ -40,11 +41,12 @@ El aviso de vigencia aparece cuando corresponde hasta cerrar Gate 6. En modo loc
 
 ## Gestor IDC
 
-Menú: **Inicio · Proyectos · Usuarios · Mi cuenta · Mi seguridad**.
+Menú local: **Inicio · Mensajes · Proyectos · Usuarios · Mi cuenta · Mi seguridad**.
 
 | Ruta | Qué permite |
 |---|---|
 | `/gestor` | Ver metas del reto, indicadores calculados con datos locales y una gráfica mensual desplazable de registros, cierres y reportes CFE; abrir el detalle, revisar requisitos y registrar eventos de Gate. En demo la gráfica semanal es ilustrativa. |
+| `/gestor/mensajes` | En local, lista conversaciones sin mostrar su contenido y enlaza al panel del expediente. Imágenes 41 y 42: panel ficticio y pendientes. |
 | `/gestor/proyectos` | Crear expediente y asignar Cliente y responsable Gestor IDC. |
 | `/gestor/usuarios` | Revisar solicitudes de acceso y aprobar/rechazar solicitudes de Cliente con motivo. |
 | `/cuenta` | Consultar/actualizar datos de contacto propios. |
@@ -58,7 +60,7 @@ Menú final: **Inicio · Cuentas · Recuperación de acceso · Seguridad e incid
 
 | Ruta | Qué permite |
 |---|---|
-| `/admin` | Ver tarjetas de cuentas activas, cobertura MFA, alertas y fallos Zoho; gráficas de inicios de sesión y envíos diarios de 14 días, y cuentas por rol y estado. Solo muestra metadatos agregados, sin folios ni datos del cliente; en demo los datos son de ejemplo. |
+| `/admin` | Ver tarjetas de cuentas activas, cobertura MFA, alertas, fallos Zoho y métricas agregadas de mensajes; gráficas de inicios de sesión y envíos diarios de 14 días, y cuentas por rol y estado. Solo muestra metadatos agregados, sin folios ni datos del cliente; en demo los datos son de ejemplo. |
 | `/admin/usuarios` | Crear Clientes y administradores de respaldo con enlaces de un solo uso, filtrar cuentas, exportar CSV enmascarado, revisar sesiones y eventos por cuenta, editar datos con OneAuth reciente y consultar/sincronizar el estado de Gestores en Projects y de clientes en CRM; no muestra folios de CRM ni contenido de expedientes. |
 | `/admin/recuperacion` | Atender solicitudes y ejecutar las acciones de recuperación permitidas por rol. |
 | `/admin/incidentes` | Revisar alertas derivadas de la bitácora y aplicar acciones de seguridad disponibles. El ciclo completo con responsable, notas y estados de incidente no está implementado. |
@@ -77,3 +79,5 @@ La matriz de roles y los permisos están implementados en el servidor. No hay bo
 ## Límite del despliegue demo
 
 El registro en Vercel funciona como pantalla de la demo, pero el API de registro responde 404 en `APP_MODE=demo`; no crea cuentas persistentes. Por lo tanto, el administrador no puede asignar allí un rol a una cuenta recién registrada. La creación y aprobación de cuentas requieren una instancia local que use base persistente.
+
+El chat D1 todavía no funciona en demo; las capturas 40–43 y el acceso «Mensajes» corresponden al modo local en una copia aislada.

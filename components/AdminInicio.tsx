@@ -71,6 +71,7 @@ export default function AdminInicio({ data }: { data: AdminDashboardData }) {
         <KpiCard titulo="Cobertura MFA de roles obligatorios" valor={coverage} color="#7c4dff" leyenda={`${data.mfa.requiredEnabled} de ${data.mfa.requiredTotal} cuentas`} />
         <KpiCard titulo="Alertas de seguridad en 24 h" valor={data.alerts.alerts24h} color={data.alerts.alerts24h > 0 ? "#dc2626" : "#10b981"} />
         <KpiCard titulo="Envíos a Zoho fallidos" valor={data.integrations.failed} color="#f59e0b" />
+        <KpiCard titulo="Mensajes (14 días)" valor={data.mensajes.total14Dias} color="#2563eb" leyenda={`${data.mensajes.sinResponderMas24h} sin responder más de 24 h`} />
       </div>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">

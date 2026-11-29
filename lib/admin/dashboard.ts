@@ -37,6 +37,7 @@ export type AdminDashboardData = {
   alerts: { blockedResponsibles: number; failedOutbox: number; backupStale: boolean; integrityErrors: number; alerts24h: number };
   roleStatuses: Array<{ label: string; counts: Record<EstadoCuenta, number> }>;
   daily: DiaActividad[];
+  mensajes: { total14Dias: number; sinResponderMas24h: number };
 };
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
@@ -70,6 +71,23 @@ function requiredRoles(): Role[] {
     .map((role) => role.trim())
     .filter((role): role is Role => ROLES.includes(role as Role));
   return [...new Set<Role>(["admin_seguridad", ...configured])];
+}
+
+export function getMensajesDashboardMetrics(): AdminDashboardData["mensajes"] {
+  const database = getDatabase();
+  const total = database.prepare(`
+    SELECT COUNT(*) AS total FROM expediente_mensajes
+    WHERE created_at >= ?
+  `).get(new Date(Date.now() - 14 * 86400000).toISOString()) as { total: number };
+  const pendientes = database.prepare(`
+    SELECT COUNT(DISTINCT m.expediente_id) AS total FROM expediente_mensajes m
+    WHERE m.autor_rol = 'cliente' AND m.created_at < ?
+      AND NOT EXISTS (
+        SELECT 1 FROM expediente_mensajes posterior
+        WHERE posterior.expediente_id = m.expediente_id AND posterior.created_at > m.created_at
+      )
+  `).get(new Date(Date.now() - 86400000).toISOString()) as { total: number };
+  return { total14Dias: Number(total.total), sinResponderMas24h: Number(pendientes.total) };
 }
 
 export function getAdminDashboardData(): AdminDashboardData {
@@ -231,12 +249,14 @@ export function getAdminDashboardData(): AdminDashboardData {
     },
     roleStatuses,
     daily,
+    mensajes: getMensajesDashboardMetrics(),
   };
 }
 
 export function getDemoAdminDashboardData(): AdminDashboardData {
   return {
     example: true,
+    mensajes: { total14Dias: 12, sinResponderMas24h: 1 },
     roles: [
       { role: "admin_seguridad", label: ROLE_LABEL.admin_seguridad, count: 1 },
       { role: "coordinador_idc", label: ROLE_LABEL.coordinador_idc, count: 2 },

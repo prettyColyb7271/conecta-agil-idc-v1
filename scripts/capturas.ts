@@ -123,7 +123,22 @@ child.once("exit", (code) => {
       adminChart.readUInt32BE(16) !== 1366 || adminChart.readUInt32BE(20) < 768) {
       throw new Error("La captura 37 no tiene el tamaño esperado.");
     }
-    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b + 2 de A13; 27 PNG en total.`);
+    const chat = spawnSync(process.execPath, ["tests/e2e/supervisor-d1-chat.mjs", root], {
+      cwd: root,
+      env,
+      stdio: "inherit",
+    });
+    if (chat.error || chat.status !== 0) throw new Error("No se pudieron generar las capturas ficticias D1.");
+    const chatNames = ["40-d1-chat-cliente.png", "41-d1-chat-gestor.png", "42-d1-pendientes.png", "43-d1-chat-cliente-movil.png"];
+    for (const [index, name] of chatNames.entries()) {
+      const image = fs.readFileSync(path.join(outputDir, name));
+      const [width, height] = index === 3 ? [390, 844] : [1366, 768];
+      if (image.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+        image.readUInt32BE(16) !== width || image.readUInt32BE(20) !== height) {
+        throw new Error(`La captura ${name} no mide ${width}×${height}.`);
+      }
+    }
+    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b + 2 de A13 + 4 de D1; 31 PNG en total.`);
   } catch (error) {
     console.error("La verificación de capturas falló.", error);
     process.exitCode = 1;

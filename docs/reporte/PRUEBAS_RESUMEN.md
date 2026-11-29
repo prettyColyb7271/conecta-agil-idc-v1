@@ -2,6 +2,10 @@
 
 ## Regresión aislada del código integrado
 
+## Avance parcial D1
+
+En una copia aislada con `npm ci`, la regresión completa pasó **1,133 ✅ / 0 ❌** en 36 suites con conteo; D1 obtuvo **27 ✅ / 0 ❌** y la migración 016 **8 ✅ / 0 ❌**. Se verificaron lint, TypeScript, plantillas y builds local y demo; el build demo no implica que funcione el chat demo, que sigue pendiente. En otra copia, `npm run capturas` verificó 31 PNG: 23 base, dos de A10b, dos de A13 y cuatro de D1. Solo las imágenes nuevas 40–43 se incorporaron a la rama, con datos ficticios.
+
 ## Actualización A12
 
 Validación en una copia aislada sin `.env.local`, con `npm ci`, lint, TypeScript, revisión de plantillas, build local y regresión completa: **1,098 ✅ / 0 ❌**, sumando exclusivamente las 34 líneas de suites con conteo. A12: **18 ✅ / 0 ❌**; migración 015: **3 ✅ / 0 ❌**. La suite A12 usa únicamente el simulador local, comprueba los permisos, el consentimiento, la lista blanca, los cambios y la baja/reactivación del contacto, la consolidación, el límite de API, el aislamiento de errores y el modo demo. El tráfico externo quedó bloqueado.

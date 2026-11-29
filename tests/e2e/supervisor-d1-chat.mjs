@@ -132,6 +132,43 @@ try {
   const audit = JSON.stringify(db.prepare("SELECT metadata_json FROM audit_events WHERE event_type = 'mensaje_enviado'").all());
   check("La bitácora guarda longitud sin el contenido", audit.includes("longitud") && !audit.includes("texto ficticio") && !audit.includes("<script>"));
 
+  for (const id of ["exp-c", "exp-d", "exp-e"]) insertExpediente.run(id, `FICTICIO-${id}`, "a", now, now);
+  const old = new Date(Date.now() - 48 * 3600000).toISOString();
+  const recent = new Date(Date.now() - 3600000).toISOString();
+  const addMessage = db.prepare(`INSERT INTO expediente_mensajes
+    (id, expediente_id, autor_id, autor_rol, cuerpo, created_at, leido_cliente_at, leido_idc_at)
+    VALUES (?, ?, ?, ?, 'D1 TEXTO PRIVADO FICTICIO', ?, ?, ?)`);
+  addMessage.run("old-c", "exp-c", "a", "cliente", old, old, recent);
+  addMessage.run("old-d", "exp-d", "a", "cliente", old, old, null);
+  addMessage.run("reply-d", "exp-d", "g1", "coordinador_idc", recent, null, recent);
+  addMessage.run("old-e", "exp-e", "a", "cliente", old, old, null);
+  addMessage.run("recent-e", "exp-e", "a", "cliente", recent, recent, null);
+  const metricsProbe = `
+    import { constants } from "node:sqlite";
+    import { getDatabase } from "./lib/db/sqlite.ts";
+    import { getMensajesDashboardMetrics } from "./lib/admin/dashboard.ts";
+    const columns = new Set();
+    getDatabase().setAuthorizer((action, table, column) => {
+      if (action === constants.SQLITE_READ && table === "expediente_mensajes") {
+        columns.add(column);
+        if (!["created_at", "autor_rol", "expediente_id"].includes(column)) return constants.SQLITE_DENY;
+      }
+      return constants.SQLITE_OK;
+    });
+    console.log(JSON.stringify({ values: getMensajesDashboardMetrics(), columns: [...columns] }));
+  `;
+  const metrics = JSON.parse(execFileSync(process.execPath, [path.join(root, "node_modules", "tsx", "dist", "cli.mjs"), "-e", metricsProbe], {
+    cwd: root, env: { ...env, NODE_OPTIONS: "--conditions=react-server" }, encoding: "utf8",
+  }));
+  const totalMensajes = Number(db.prepare("SELECT COUNT(*) AS n FROM expediente_mensajes WHERE created_at >= ?").get(new Date(Date.now() - 14 * 86400000).toISOString()).n);
+  check("El admin calcula pendientes por respuesta, no por lectura, y solo recibe números",
+    metrics.values.total14Dias === totalMensajes && metrics.values.sinResponderMas24h === 1 &&
+    Object.keys(metrics.values).sort().join() === "sinResponderMas24h,total14Dias" && Object.values(metrics.values).every(Number.isSafeInteger));
+  check("El autorizador permite solo fecha, rol y clave de expediente, nunca contenido",
+    metrics.columns.includes("expediente_id") && metrics.columns.includes("created_at") && metrics.columns.includes("autor_rol") &&
+    metrics.columns.every((column) => ["created_at", "autor_rol", "expediente_id"].includes(column)) &&
+    !JSON.stringify(metrics).includes("D1 TEXTO PRIVADO FICTICIO"));
+
   browser = await chromium.launch({ channel: "msedge", headless: true });
   const clienteContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await clienteContext.addCookies([{ name: "conecta-session", value: tokens.a, url: base }]);
@@ -144,14 +181,91 @@ try {
   check("El panel muestra el script como texto sin ejecutarlo", !dialog && await clientePage.locator("script").filter({ hasText: "alert(1)" }).count() === 0);
   check("Aviso fijo y acceso de menú están visibles para el cliente", await clientChat.getByText("No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.").isVisible() &&
     await clientePage.getByRole("link", { name: /Mensajes/ }).isVisible());
-  const gestorContext = await browser.newContext();
+  const nav = await clientePage.locator("aside nav a").allTextContents();
+  check("Mensajes aparece inmediatamente después de Inicio", nav[0].trim() === "Inicio" && nav[1].trim().startsWith("Mensajes"));
+  const routeResponses = await Promise.all([
+    ["a", "/portal/mensajes"], ["g1", "/gestor/mensajes"], ["a", "/gestor/mensajes"],
+    ["g1", "/portal/mensajes"], ["admin", "/portal/mensajes"], ["admin", "/gestor/mensajes"],
+  ].map(async ([user, route]) => (await fetch(`${base}${route}`, { headers: { cookie: `conecta-session=${tokens[user]}` }, redirect: "manual" })).status));
+  check("Las páginas de mensajes solo son accesibles a su perfil",
+    routeResponses[0] === 200 && routeResponses[1] === 200 && routeResponses.slice(2).every((status) => status === 403 || (status >= 300 && status < 400)));
+  await clientePage.getByRole("link", { name: /Mensajes/ }).click();
+  await clientePage.waitForURL("**/portal/mensajes");
+  const selector = clientePage.getByRole("combobox", { name: "Expediente", exact: true });
+  await selector.selectOption("exp-a");
+  await clientePage.locator("#dudas").getByRole("log").getByText("<script>alert(1)</script>", { exact: true }).waitFor();
+  check("El cliente puede elegir entre sus expedientes", await selector.locator("option").count() > 2 && !(await selector.textContent()).includes("FICTICIO-B"));
+  const gestorContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   await gestorContext.addCookies([{ name: "conecta-session", value: tokens.g1, url: base }]);
   const gestorPage = await gestorContext.newPage();
+  await gestorPage.goto(`${base}/gestor/mensajes`);
+  const conversations = await gestorPage.locator("main").textContent();
+  check("La lista del gestor muestra folio y espera sin texto de mensajes",
+    conversations.includes("FICTICIO-A") && conversations.includes("Espera:") && !conversations.includes("<script>alert(1)</script>") && !conversations.includes("D1 TEXTO PRIVADO FICTICIO"));
   await gestorPage.goto(`${base}/gestor?expediente=exp-a`);
   const managerChat = gestorPage.locator("#dudas");
   await managerChat.getByRole("log").waitFor();
   check("El gestor tiene aviso y respuestas rápidas editables", await managerChat.getByText("No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.").isVisible() &&
     await managerChat.getByLabel("Respuesta rápida").isVisible());
+  const notice = await request(tokens.g2, "exp-b", "POST", { cuerpo: "Aviso ficticio para probar lectura." });
+  if (notice.status !== 201) throw new Error("No se pudo preparar el contador del cliente.");
+  const segundoCliente = await browser.newContext();
+  await segundoCliente.addCookies([{ name: "conecta-session", value: tokens.b, url: base }]);
+  const segundoPage = await segundoCliente.newPage();
+  await segundoPage.goto(`${base}/portal/formatos`);
+  const badge = segundoPage.getByLabel("1 mensajes sin leer");
+  await badge.waitFor();
+  await segundoPage.getByRole("link", { name: /Mensajes/ }).click();
+  await segundoPage.locator("#dudas").getByRole("log").getByText("Aviso ficticio para probar lectura.").waitFor();
+  await badge.waitFor({ state: "hidden" });
+  check("El contador del menú sube y desaparece al abrir el panel", true);
+  const input = segundoPage.locator("#dudas").getByRole("textbox", { name: "Mensaje" });
+  const sensitive = "ABC010101ABC";
+  await input.fill(sensitive);
+  let confirmations = 0;
+  segundoPage.once("dialog", async (event) => { confirmations += 1; await event.dismiss(); });
+  await segundoPage.locator("#dudas").getByRole("button", { name: "Enviar" }).click();
+  const beforeConfirm = Number(db.prepare("SELECT COUNT(*) AS n FROM expediente_mensajes WHERE expediente_id = 'exp-b'").get().n);
+  segundoPage.once("dialog", async (event) => { confirmations += 1; await event.accept(); });
+  const sending = segundoPage.waitForResponse((response) => response.url().endsWith("/exp-b/mensajes") && response.request().method() === "POST");
+  await segundoPage.locator("#dudas").getByRole("button", { name: "Enviar" }).click();
+  const sentSensitive = await sending;
+  check("La confirmación sensible permite cancelar o enviar", confirmations === 2 && beforeConfirm === 2 && sentSensitive.status() === 201);
+  await segundoCliente.close();
+  if (process.env.CAPTURAS === "1") {
+    const output = process.env.CAPTURAS_DIR;
+    if (!output) throw new Error("Falta CAPTURAS_DIR para las capturas D1.");
+    const captureToken = crypto.randomBytes(32).toString("hex");
+    insertUser.run("captura", "captura@example.invalid", "Cliente ficticio", "cliente", now, now);
+    insertSession.run("session-captura", "captura", crypto.createHash("sha256").update(captureToken).digest("hex"), expires, now, now);
+    insertExpediente.run("exp-captura", "IDC-FICTICIO-CHAT", "captura", now, now);
+    const insertGate = db.prepare("INSERT INTO gates (id, expediente_id, gate_code, status, created_at) VALUES (?, 'exp-captura', ?, ?, ?)");
+    for (let index = 0; index <= 7; index += 1) insertGate.run(crypto.randomUUID(), `G${index}`, index === 0 ? "abierto" : "bloqueado", now);
+    const enviado1 = await request(captureToken, "exp-captura", "POST", { cuerpo: "¿Qué documento necesito para mi expediente?" });
+    const enviado2 = await request(tokens.g1, "exp-captura", "POST", { cuerpo: "Puedes revisar la sección Documentos. Te ayudamos con cualquier duda." });
+    const enviado3 = await request(captureToken, "exp-captura", "POST", { cuerpo: "Gracias. ¿Cómo preparo mi recibo de luz?" });
+    if ([enviado1, enviado2, enviado3].some((item) => item.status !== 201)) throw new Error("No se pudo preparar la conversación ficticia.");
+    const captureContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await captureContext.addCookies([{ name: "conecta-session", value: captureToken, url: base }]);
+    const capturePage = await captureContext.newPage();
+    await capturePage.goto(`${base}/portal`);
+    await capturePage.locator("#dudas").getByText("Gracias. ¿Cómo preparo mi recibo de luz?").waitFor();
+    await capturePage.locator("#dudas").evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await capturePage.screenshot({ path: path.join(output, "40-d1-chat-cliente.png") });
+    await gestorPage.goto(`${base}/gestor?expediente=exp-captura`);
+    await gestorPage.locator("#dudas").getByText("Gracias. ¿Cómo preparo mi recibo de luz?").waitFor();
+    await gestorPage.locator("#dudas").getByLabel("Respuesta rápida").selectOption({ index: 1 });
+    await gestorPage.locator("#dudas").evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await gestorPage.screenshot({ path: path.join(output, "41-d1-chat-gestor.png") });
+    const pendingPanel = gestorPage.locator("section").filter({ has: gestorPage.getByRole("heading", { name: "Mis pendientes" }) });
+    await pendingPanel.getByText(/Mensajes sin responder/).first().waitFor();
+    await pendingPanel.evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await gestorPage.screenshot({ path: path.join(output, "42-d1-pendientes.png") });
+    await capturePage.setViewportSize({ width: 390, height: 844 });
+    await capturePage.locator("#dudas").getByText("No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.").scrollIntoViewIfNeeded();
+    await capturePage.screenshot({ path: path.join(output, "43-d1-chat-cliente-movil.png") });
+    await captureContext.close();
+  }
   await gestorContext.close();
   await clienteContext.close();
 } catch (error) {

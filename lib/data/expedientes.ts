@@ -6,6 +6,7 @@ import { auditEvent, withTransaction, type AuthUser } from "@/lib/auth";
 import { enqueueZohoCrmOutbox, enqueueZohoOutbox } from "@/lib/zoho/outbox";
 import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
 import { AVISO_VERSION } from "@/lib/privacidad";
+import { formatoTiempoEspera } from "@/lib/fechas";
 
 export type ScopeUser = Pick<AuthUser, "id" | "role">;
 export class ValidationError extends Error {
@@ -169,9 +170,7 @@ export function listGestorPendientes(user: ScopeUser, scope: "mine" | "all" = "a
     GROUP BY e.id, e.folio ORDER BY desde
   `).all(...params) as Array<{ expediente_id: string; folio: string; desde: string }>;
   for (const item of mensajes) {
-    const minutos = Math.max(0, Math.floor((Date.now() - Date.parse(item.desde)) / 60000));
-    const espera = minutos >= 1440 ? `${Math.floor(minutos / 1440)} d ${Math.floor((minutos % 1440) / 60)} h`
-      : minutos >= 60 ? `${Math.floor(minutos / 60)} h ${minutos % 60} min` : `${minutos} min`;
+    const espera = formatoTiempoEspera(item.desde, Date.now());
     pending.push({ kind: "mensaje", expedienteId: item.expediente_id, folio: item.folio, label: `Mensajes sin responder · espera ${espera}` });
   }
   const loaded = database.prepare(`

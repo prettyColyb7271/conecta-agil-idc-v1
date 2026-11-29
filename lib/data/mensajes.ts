@@ -5,6 +5,7 @@ import { auditEvent, withTransaction } from "@/lib/auth";
 import { getExpediente, listExpedientes, type ScopeUser, ValidationError } from "@/lib/data/expedientes";
 import { getDatabase } from "@/lib/db/sqlite";
 import { sendEmail } from "@/lib/email";
+import { formatoTiempoEspera } from "@/lib/fechas";
 
 export class MensajeRateLimitError extends Error {
   constructor() {
@@ -87,7 +88,7 @@ export async function createMensaje(user: ScopeUser, expedienteId: string, value
         database.prepare("INSERT INTO notifications (id, user_id, expediente_id, type, priority, title, body, created_at) VALUES (?, ?, ?, 'mensaje', 'normal', 'Mensaje nuevo', ?, ?)")
           .run(crypto.randomUUID(), destinatarioId, expedienteId, texto, now.toISOString());
         if (!ultimoAviso) {
-          const ruta = user.role === "cliente" ? `/gestor?expediente=${encodeURIComponent(expedienteId)}#dudas` : "/portal#dudas";
+          const ruta = user.role === "cliente" ? `/gestor?expediente=${encodeURIComponent(expedienteId)}#dudas` : `/portal/mensajes?expediente=${encodeURIComponent(expedienteId)}`;
           correo = { email: destinatario.email, texto, enlace: new URL(ruta, origin).toString() };
         }
       }
@@ -116,6 +117,23 @@ export function marcarLeidos(user: ScopeUser, expedienteId: string): void {
   } else {
     throw new Error("FORBIDDEN");
   }
+}
+
+export function listarConversaciones(user: ScopeUser) {
+  if (user.role !== "coordinador_idc") throw new Error("FORBIDDEN");
+  const rows = getDatabase().prepare(`
+    SELECT e.id, e.folio, u.display_name AS cliente,
+      (SELECT m.created_at FROM expediente_mensajes m WHERE m.expediente_id = e.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS ultimo_at,
+      (SELECT m.autor_rol FROM expediente_mensajes m WHERE m.expediente_id = e.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS ultimo_rol,
+      (SELECT COUNT(*) FROM expediente_mensajes m WHERE m.expediente_id = e.id AND m.autor_rol = 'cliente' AND m.leido_idc_at IS NULL) AS no_leidos,
+      (SELECT MIN(m.created_at) FROM expediente_mensajes m WHERE m.expediente_id = e.id AND m.autor_rol = 'cliente'
+        AND m.created_at > COALESCE((SELECT MAX(r.created_at) FROM expediente_mensajes r WHERE r.expediente_id = e.id AND r.autor_rol = 'coordinador_idc'), '')) AS espera_desde
+    FROM expedientes e JOIN users u ON u.id = e.cliente_id
+    WHERE EXISTS (SELECT 1 FROM expediente_mensajes m WHERE m.expediente_id = e.id)
+    ORDER BY espera_desde IS NULL, espera_desde, ultimo_at DESC
+  `).all() as Array<{ id: string; folio: string; cliente: string; ultimo_at: string; ultimo_rol: "cliente" | "coordinador_idc"; no_leidos: number; espera_desde: string | null }>;
+  const ahora = Date.now();
+  return rows.map((row) => ({ ...row, espera: row.espera_desde ? formatoTiempoEspera(row.espera_desde, ahora) : null }));
 }
 
 export function contarNoLeidos(user: ScopeUser): Array<{ expedienteId: string; noLeidos: number }> {

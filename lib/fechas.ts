@@ -38,6 +38,12 @@ export function formatoFechaHora(fecha: string | Date): string {
   return `${values.day}/${values.month}/${values.year} ${values.hour}:${values.minute}`;
 }
 
+export function formatoTiempoEspera(desde: string, ahora: number): string {
+  const minutos = Math.max(0, Math.floor((ahora - Date.parse(desde)) / 60000));
+  return minutos >= 1440 ? `${Math.floor(minutos / 1440)} d ${Math.floor((minutos % 1440) / 60)} h`
+    : minutos >= 60 ? `${Math.floor(minutos / 60)} h ${minutos % 60} min` : `${minutos} min`;
+}
+
 export function inicioDiaHermosillo(fecha: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new RangeError("La fecha no es válida.");
   const date = new Date(`${fecha}T00:00:00.000Z`);
