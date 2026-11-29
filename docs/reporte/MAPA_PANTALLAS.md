@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe la aplicación hasta A10b2 en la rama local `paso-a10b`, basada en `desarrollo` (`691867c`) y pendiente de revisión; no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta A11 en la rama local `paso-a11`, basada en `desarrollo` (`23deb80`) y pendiente de revisión; no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 ## Figura 3 · Pantallas por perfil
 
@@ -59,11 +59,11 @@ Menú final: **Inicio · Cuentas · Recuperación de acceso · Seguridad e incid
 | Ruta | Qué permite |
 |---|---|
 | `/admin` | Ver resumen de seguridad basado en metadatos. |
-| `/admin/usuarios` | Crear Clientes y administradores de respaldo con enlaces de un solo uso, filtrar cuentas, exportar CSV enmascarado, revisar sesiones y eventos por cuenta, y editar datos con OneAuth reciente; no muestra contenido de expedientes. |
+| `/admin/usuarios` | Crear Clientes y administradores de respaldo con enlaces de un solo uso, filtrar cuentas, exportar CSV enmascarado, revisar sesiones y eventos por cuenta, editar datos con OneAuth reciente y consultar/sincronizar el estado de Gestores IDC en Zoho; no muestra contenido de expedientes. |
 | `/admin/recuperacion` | Atender solicitudes y ejecutar las acciones de recuperación permitidas por rol. |
 | `/admin/incidentes` | Revisar alertas derivadas de la bitácora y aplicar acciones de seguridad disponibles. El ciclo completo con responsable, notas y estados de incidente no está implementado. |
 | `/admin/accesos` | Consultar, filtrar y exportar metadatos de auditoría; el menú lo nombra **Auditoría**. |
-| `/admin/integraciones` | Configurar Zoho Projects y Resend, probar conexión y cambiar transporte en modo local. Los secretos se escriben una sola vez, requieren MFA reciente y no se vuelven a mostrar; las pruebas automatizadas usan simuladores locales. |
+| `/admin/integraciones` | Configurar Zoho Projects y Resend, probar conexión, cambiar transporte y habilitar opcionalmente la sincronización de Gestores IDC en modo local. Cambiar el interruptor requiere MFA reciente y los permisos de usuario de Zoho; en demo la sección es solo lectura y muestra "Disponible en la versión local". Los secretos se escriben una sola vez y no se vuelven a mostrar; las pruebas automatizadas usan simuladores locales. |
 | `/admin/almacenamiento` | Consultar espacio y metadatos por folio, revisar integridad y crear/verificar respaldos manuales. No muestra rutas de documentos ni contenido; el admin puede editar el destino de respaldos. No ofrece restauración web; migrar a nube aparece desactivado como **Próximamente**. |
 | `/admin/configuracion` | Consultar estado del servidor y metadatos de configuración; es de solo lectura. |
 | `/seguridad` | **Mi seguridad** del administrador, incluido MFA obligatorio cuando así lo indique la configuración. |

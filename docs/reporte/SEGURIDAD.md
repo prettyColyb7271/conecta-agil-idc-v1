@@ -1,6 +1,6 @@
 # 9. Seguridad y control
 
-Este resumen incluye A10b2 en la rama local `paso-a10b`, basada en `desarrollo` (`691867c`) y pendiente de revisión. No implica integración ni despliegue. No es una certificación ni sustituye la revisión del despliegue, del sistema operativo o de la infraestructura.
+Este resumen incluye A11 en la rama local `paso-a11`, basada en `desarrollo` (`23deb80`) y pendiente de revisión. No implica integración ni despliegue. No es una certificación ni sustituye la revisión del despliegue, del sistema operativo o de la infraestructura.
 
 | Control | Implementación y límites |
 |---|---|
@@ -20,7 +20,7 @@ Este resumen incluye A10b2 en la rama local `paso-a10b`, basada en `desarrollo` 
 | Integridad documental | Se registran SHA-256, tamaño, MIME y autor; se valida que la ruta de almacenamiento quede dentro de la raíz permitida. La huella detecta cambios, pero no cifra el documento. |
 | Ensayos | Los scripts de A5/A6 exigen rutas aisladas para datos demo. Los enlaces personales de prueba se guardan en un archivo privado de la carpeta de demo, no en la salida de consola ni en el repositorio. |
 | Cookies y origen | Cookies de sesión `httpOnly`, `sameSite=lax` y `secure` cuando corresponde. Las escrituras sensibles validan el origen permitido. |
-| Integración Zoho | La outbox envía metadatos de tareas a Zoho Projects. No envía documentos, RFC, identificaciones ni comentarios internos. Las regresiones usan simuladores locales y bloquean llamadas a Zoho y Resend reales. |
+| Integración Zoho | La outbox separa eventos de expedientes y usuarios. La sincronización de Gestores está apagada por defecto y exige MFA reciente para cambiar el interruptor; las invitaciones usan el correo del Gestor y solo se encolan con la sincronización y el transporte API activos. Errores, bitácora y pantallas no exponen tokens ni correo completo. Las tareas envían metadatos mínimos, nunca documentos, RFC, identificaciones ni notas internas. Las regresiones bloquean egreso externo y usan el simulador local. |
 | Respaldo | El admin puede crear copias manuales con manifiesto SHA-256 y conservar hasta siete; no hay programación automática. La restauración requiere el servidor detenido, valida el manifiesto y solo está disponible por CLI. La base y los documentos no se cifran en reposo. |
 
 ## Figura 8 · Acceso, MFA y recuperación
