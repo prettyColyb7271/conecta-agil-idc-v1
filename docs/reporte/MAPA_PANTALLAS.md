@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe la aplicación hasta A13b en la rama local `paso-a13`, basada en `desarrollo` (`c49ee0a`); A13b está pendiente de revisión y no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta A13c en la rama local `paso-a13`. A13a está integrada y A13b aprobada; A13c está pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 ## Figura 3 · Pantallas por perfil
 
@@ -58,7 +58,7 @@ Menú final: **Inicio · Cuentas · Recuperación de acceso · Seguridad e incid
 
 | Ruta | Qué permite |
 |---|---|
-| `/admin` | Ver resumen de seguridad basado en metadatos. |
+| `/admin` | Ver tarjetas de cuentas activas, cobertura MFA, alertas y fallos Zoho; gráficas de inicios de sesión y envíos diarios de 14 días, y cuentas por rol y estado. Solo muestra metadatos agregados, sin folios ni datos del cliente; en demo los datos son de ejemplo. |
 | `/admin/usuarios` | Crear Clientes y administradores de respaldo con enlaces de un solo uso, filtrar cuentas, exportar CSV enmascarado, revisar sesiones y eventos por cuenta, editar datos con OneAuth reciente y consultar/sincronizar el estado de Gestores IDC en Zoho; no muestra contenido de expedientes. |
 | `/admin/recuperacion` | Atender solicitudes y ejecutar las acciones de recuperación permitidas por rol. |
 | `/admin/incidentes` | Revisar alertas derivadas de la bitácora y aplicar acciones de seguridad disponibles. El ciclo completo con responsable, notas y estados de incidente no está implementado. |

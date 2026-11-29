@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AdminDashboardData } from "@/lib/admin/dashboard";
-import { EmptyState, MessageBox, MetricCard, PageHeading, Panel, SmallButton, StatusBadge } from "@/components/ui";
+import { EmptyState, KpiCard, MessageBox, MetricCard, PageHeading, Panel, SmallButton, StatusBadge } from "@/components/ui";
+import GraficaBarras from "@/components/GraficaBarras";
 
 const QUICK_LINKS = [
   { href: "/admin/usuarios", label: "Cuentas" },
@@ -21,6 +22,34 @@ export default function AdminInicio({ data }: { data: AdminDashboardData }) {
     { key: "password-links", label: "Enlaces de contraseña emitidos", value: data.activity.passwordLinks },
   ];
   const activityTotal = activityItems.reduce((sum, item) => sum + item.value, 0);
+  const active = data.statuses.find((item) => item.status === "activo")?.count ?? 0;
+  const blocked = data.statuses.find((item) => item.status === "bloqueado")?.count ?? 0;
+  const totalAccounts = data.roleStatuses.reduce((sum, item) => sum + Object.values(item.counts).reduce((a, b) => a + b, 0), 0);
+  const coverage = data.mfa.requiredTotal ? `${Math.round(data.mfa.requiredEnabled / data.mfa.requiredTotal * 100)}%` : "Sin cuentas";
+  const roleSeries = [
+    { key: "activo", label: "Activas", color: "#10b981", sigla: "A" },
+    { key: "bloqueado", label: "Bloqueadas", color: "#ef4444", sigla: "B" },
+    { key: "pendiente", label: "Pendientes", color: "#f59e0b", sigla: "P" },
+    { key: "baja", label: "Bajas", color: "#64748b", sigla: "D" },
+  ];
+  const loginSeries = [
+    { key: "correctos", label: "Correctos", color: "#10b981" },
+    { key: "fallidos", label: "Fallidos", color: "#ef4444" },
+  ];
+  const zohoSeries = [
+    { key: "enviados", label: "Enviados", color: "#2563eb" },
+    { key: "fallidos", label: "Fallidos", color: "#ef4444" },
+  ];
+  const dailyBars = (kind: "login" | "zoho") => data.daily.map((day) => {
+    const [year, month, date] = day.fecha.split("-");
+    const values = kind === "login" ? [day.correctos, day.fallidos] : [day.enviados, day.enviosFallidos];
+    return {
+      id: `${kind}-${day.fecha}`,
+      label: `${date}/${month}`,
+      descripcion: `${date}/${month}/${year}: ${values[0]} ${kind === "login" ? "correctos" : "enviados"}, ${values[1]} fallidos`,
+      valores: values,
+    };
+  });
 
   return (
     <div className="space-y-4">
@@ -36,6 +65,33 @@ export default function AdminInicio({ data }: { data: AdminDashboardData }) {
           </Link>
         </MessageBox>
       )}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard titulo="Cuentas activas" valor={active} color="#2563eb" leyenda={`Total: ${totalAccounts} · Bloqueadas: ${blocked}`} />
+        <KpiCard titulo="Cobertura MFA de roles obligatorios" valor={coverage} color="#7c4dff" leyenda={`${data.mfa.requiredEnabled} de ${data.mfa.requiredTotal} cuentas`} />
+        <KpiCard titulo="Alertas de seguridad en 24 h" valor={data.alerts.alerts24h} color={data.alerts.alerts24h > 0 ? "#dc2626" : "#10b981"} />
+        <KpiCard titulo="Envíos a Zoho fallidos" valor={data.integrations.failed} color="#f59e0b" />
+      </div>
+
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+        <div className="min-w-0 xl:col-span-2">
+          <Panel title="Inicios de sesión por día (últimos 14 días)">
+            <GraficaBarras anchoBarra={68} series={loginSeries} grupos={[{ id: "logins", label: "Días en Hermosillo", barras: dailyBars("login") }]} />
+          </Panel>
+        </div>
+        <div className="min-w-0 xl:col-span-2">
+          <Panel title="Envíos a Zoho por día (últimos 14 días)">
+            <GraficaBarras anchoBarra={68} series={zohoSeries} grupos={[{ id: "zoho", label: "Días en Hermosillo", barras: dailyBars("zoho") }]} />
+          </Panel>
+        </div>
+        <Panel title="Cuentas por rol y estado">
+          <GraficaBarras horizontal series={roleSeries} grupos={[{ id: "roles", label: "Roles", barras: data.roleStatuses.map((row) => ({
+            id: `role-${row.label}`, label: row.label,
+            descripcion: `${row.label}: ${row.counts.activo} activas, ${row.counts.bloqueado} bloqueadas, ${row.counts.pendiente} pendientes, ${row.counts.baja} bajas`,
+            valores: [row.counts.activo, row.counts.bloqueado, row.counts.pendiente, row.counts.baja],
+          })) }]} />
+        </Panel>
+      </div>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         <Panel title="Cuentas">
@@ -79,7 +135,7 @@ export default function AdminInicio({ data }: { data: AdminDashboardData }) {
             <h3 className="text-sm font-bold">Cuentas obligatorias sin vincular</h3>
             {data.mfa.missingRequired.length ? (
               <ul className="mt-2 space-y-1 text-sm">
-                {data.mfa.missingRequired.map((item, index) => <li key={`${item.role}-${item.name}-${index}`}>{item.name} · {item.role}</li>)}
+                {data.mfa.missingRequired.map((item) => <li key={item.role}>{item.role}: {item.count}</li>)}
               </ul>
             ) : <p className="mt-2 text-sm text-slate-600">Todas las cuentas de los roles obligatorios tienen MFA activo.</p>}
           </section>
@@ -116,7 +172,7 @@ export default function AdminInicio({ data }: { data: AdminDashboardData }) {
         </Panel>
 
         <Panel title="Alertas">
-          {data.alerts.blockedResponsibles.length === 0 && data.alerts.failedOutbox === 0 && !data.alerts.backupStale && data.alerts.integrityErrors === 0 ? (
+          {data.alerts.blockedResponsibles === 0 && data.alerts.failedOutbox === 0 && !data.alerts.backupStale && data.alerts.integrityErrors === 0 ? (
             <EmptyState>Sin alertas activas.</EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -137,12 +193,8 @@ export default function AdminInicio({ data }: { data: AdminDashboardData }) {
               )}
               <section className="rounded-lg border border-slate-200 bg-white p-3">
                 <h3 className="text-sm font-bold">Expedientes con responsable bloqueado</h3>
-                <p className="mt-1 text-2xl font-extrabold">{data.alerts.blockedResponsibles.length}</p>
-                {data.alerts.blockedResponsibles.length ? (
-                  <ul className="mt-2 flex flex-wrap gap-2">
-                    {data.alerts.blockedResponsibles.map((folio) => <li key={folio} className="rounded bg-slate-100 px-2 py-1 text-sm font-semibold">{folio}</li>)}
-                  </ul>
-                ) : <p className="mt-2 text-sm text-slate-600">Ninguno.</p>}
+                <p className="mt-1 text-2xl font-extrabold">{data.alerts.blockedResponsibles}</p>
+                {data.alerts.blockedResponsibles === 0 && <p className="mt-2 text-sm text-slate-600">Ninguno.</p>}
               </section>
             </div>
           )}

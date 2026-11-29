@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export type SerieBarra = { key: string; label: string; color: string };
+export type SerieBarra = { key: string; label: string; color: string; sigla?: string };
 export type Barra = { id: string; label: string; descripcion: string; valores: number[] };
 export type GrupoBarras = { id: string; label: string; barras: Barra[] };
 
-export default function GraficaBarras({ series, grupos, destino }: {
+export default function GraficaBarras({ series, grupos, destino, horizontal = false, anchoBarra }: {
   series: SerieBarra[];
   grupos: GrupoBarras[];
   destino?: string;
+  horizontal?: boolean;
+  anchoBarra?: number;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const [posicion, setPosicion] = useState(0);
@@ -28,25 +30,26 @@ export default function GraficaBarras({ series, grupos, destino }: {
           const maxScroll = element.scrollWidth - element.clientWidth;
           setPosicion(maxScroll > 0 ? Math.round(element.scrollLeft / maxScroll * 1000) : 0);
         }}>
-        <div className="flex w-max min-w-full">
+        <div className={horizontal ? "w-full" : "flex w-max min-w-full"}>
           {grupos.map((grupo) => (
             <div key={grupo.id} className="border-l border-[#8fb0d1] px-2">
               <p className="text-center text-sm font-bold">{grupo.label}</p>
-              <div className="flex">
+              <div className={horizontal ? "space-y-2" : "flex"}>
                 {grupo.barras.map((barra) => {
                   const total = barra.valores.reduce((sum, value) => sum + value, 0);
                   return (
-                    <div key={barra.id} data-bar-id={barra.id} className="flex w-20 flex-col items-center">
-                      <div role="img" aria-label={barra.descripcion} title={barra.descripcion} className="flex h-40 w-full flex-col items-center justify-end">
+                    <div key={barra.id} data-bar-id={barra.id} className={horizontal ? "w-full" : "flex w-20 flex-col items-center"} style={!horizontal && anchoBarra ? { width: anchoBarra } : undefined}>
+                      {horizontal && <span className="text-xs font-bold">{barra.label}</span>}
+                      <div role="img" aria-label={barra.descripcion} title={barra.descripcion} className={horizontal ? "flex h-7 w-full items-center" : "flex h-40 w-full flex-col items-center justify-end"}>
                         {total === 0 ? <span className="text-xs font-semibold">0</span> : (
-                          <div className="flex w-10 flex-col-reverse overflow-hidden rounded-t" style={{ height: `${total / max * 100}%` }}>
+                          <div className={horizontal ? "flex h-6 overflow-hidden rounded" : "flex w-10 flex-col-reverse overflow-hidden rounded-t"} style={horizontal ? { width: `${total / max * 100}%` } : { height: `${total / max * 100}%`, ...(anchoBarra ? { width: Math.min(40, anchoBarra - 4) } : {}) }}>
                             {series.map((serie, index) => <div key={serie.key} style={{ flex: barra.valores[index], backgroundColor: serie.color }} />)}
                           </div>
                         )}
                       </div>
-                      <span className="mt-1 text-center text-xs font-bold">{barra.label}</span>
+                      {!horizontal && <span className="mt-1 text-center text-xs font-bold">{barra.label}</span>}
                       <span className="text-center text-[10px]" aria-hidden>
-                        {series.map((serie, index) => `${serie.label.charAt(0).toUpperCase()}:${barra.valores[index]}`).join(" ")}
+                        {series.map((serie, index) => `${serie.sigla ?? serie.label.charAt(0).toUpperCase()}:${barra.valores[index]}`).join(" ")}
                       </span>
                     </div>
                   );
@@ -65,7 +68,7 @@ export default function GraficaBarras({ series, grupos, destino }: {
           }} />
       </label>}
       <div className="mt-3 flex flex-wrap gap-3 text-xs font-bold">
-        {series.map((serie) => <span key={serie.key} className="flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: serie.color }} aria-hidden />{serie.label} ({serie.label.charAt(0).toUpperCase()})</span>)}
+        {series.map((serie) => <span key={serie.key} className="flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: serie.color }} aria-hidden />{serie.label} ({serie.sigla ?? serie.label.charAt(0).toUpperCase()})</span>)}
       </div>
       <div className="sr-only">
         <table>

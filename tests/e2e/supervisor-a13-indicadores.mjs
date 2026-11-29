@@ -104,6 +104,11 @@ try {
   const seeded = JSON.parse(execFileSync(process.execPath, [tsx, "scripts/db-seed.ts"], { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
   const currentYear = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Hermosillo", year: "numeric" }).format(new Date()));
   const pastYear = currentYear - 1;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Hermosillo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const yesterday = new Date(`${today}T00:00:00.000Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const previousDate = yesterday.toISOString().slice(0, 10);
+  const boundaryTime = `${today}T05:30:00.000Z`;
   const database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
   database.exec("PRAGMA busy_timeout = 5000;");
   try {
@@ -124,6 +129,25 @@ try {
       VALUES (?, ?, 'cfe_incompleto', ?, 'Reproceso ficticio', ?, ?, '{}')`);
     insert.run("a13-event-1", seed.id, `${pastYear}-03-01T04:30:00.000Z`, seed.gestor_id, second);
     insert.run("a13-event-2", seed.id, `${pastYear}-03-01`, seed.gestor_id, second);
+    database.prepare("UPDATE users SET display_name = 'A13 NOMBRE PRIVADO' WHERE id = ?").run(seed.cliente_id);
+    const addClient = database.prepare(`INSERT INTO users (id, email, display_name, role, status, password_hash, created_at, updated_at)
+      SELECT ?, ?, 'A13 NOMBRE PRIVADO', 'cliente', ?, password_hash, created_at, updated_at FROM users WHERE id = ?`);
+    for (const status of ["bloqueado", "pendiente", "baja"]) {
+      addClient.run(`a13-cliente-${status}`, `a13-${status}@example.invalid`, status, seed.cliente_id);
+    }
+    database.prepare("UPDATE expedientes SET folio = 'A13-FOLIO-PRIVADO', data_json = ? WHERE id = ?")
+      .run('{"dato":"A13 CONTENIDO PRIVADO"}', seed.id);
+    const audit = database.prepare("INSERT INTO audit_events (id, actor_id, actor_role, event_type, entity_type, metadata_json, created_at) VALUES (?, ?, 'cliente', ?, 'auth', '{}', ?)");
+    audit.run("a13-login-ok-1", seed.cliente_id, "login_ok", boundaryTime);
+    audit.run("a13-login-ok-2", seed.cliente_id, "login_ok", boundaryTime);
+    audit.run("a13-login-fail", seed.cliente_id, "login_fallido", boundaryTime);
+    audit.run("a13-alert", seed.cliente_id, "login_bloqueado", new Date().toISOString());
+    const outbox = database.prepare(`INSERT INTO outbox
+      (id, event_type, entity_type, entity_id, expediente_id, payload_json, status, last_attempt_at, created_at)
+      VALUES (?, 'a13', ?, ?, ?, '{"dato":"A13 PAYLOAD PRIVADO"}', ?, ?, ?)`);
+    outbox.run("a13-outbox-user", "usuario", seed.cliente_id, null, "enviado", boundaryTime, `${pastYear}-01-01T12:00:00Z`);
+    outbox.run("a13-outbox-expediente", "expediente", seed.id, seed.id, "fallido", null, boundaryTime);
+    outbox.run("a13-outbox-pending", "usuario", seed.cliente_id, null, "pendiente", null, boundaryTime);
   } finally {
     database.close();
   }
@@ -162,7 +186,88 @@ try {
   const confirm = await admin.post("/api/auth/mfa", { action: "confirm", code: totp(setup.json.secret) });
   if (confirm.status !== 200) throw new Error("No se pudo confirmar MFA ficticio.");
 
+  const serverEnv = { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS ?? ""} --conditions=react-server`.trim() };
+  const dashboardProbe = `
+    import { constants } from "node:sqlite";
+    import { getDatabase } from "./lib/db/sqlite.ts";
+    import { getAdminDashboardData } from "./lib/admin/dashboard.ts";
+    import { getIncidentsDashboard } from "./lib/admin/incidents.ts";
+    const db = getDatabase();
+    const columns = new Set();
+    db.setAuthorizer((action, table, column) => {
+      if (action === constants.SQLITE_READ && table === "outbox") {
+        columns.add(column);
+        if (!["status", "last_attempt_at", "created_at"].includes(column)) return constants.SQLITE_DENY;
+      }
+      if (action === constants.SQLITE_READ && table === "expedientes" && ["folio", "data_json"].includes(column)) return constants.SQLITE_DENY;
+      return constants.SQLITE_OK;
+    });
+    const data = getAdminDashboardData();
+    console.log(JSON.stringify({ data, columns: [...columns], incidentCount: getIncidentsDashboard().alerts24h }));
+  `;
+  const dashboard = JSON.parse(execFileSync(process.execPath, [tsx, "-e", dashboardProbe],
+    { cwd: root, env: serverEnv, encoding: "utf8" }));
+  const yesterdayData = dashboard.data.daily.find((day) => day.fecha === previousDate);
+  ok("el tablero solo consulta estado y fechas de outbox, sin payload ni folios",
+    ["status", "last_attempt_at", "created_at"].every((column) => dashboard.columns.includes(column)) &&
+    dashboard.columns.every((column) => ["status", "last_attempt_at", "created_at"].includes(column)));
+  ok("los 14 días incluyen ceros y agrupan inicios y ambas clases de outbox en hora de Hermosillo",
+    dashboard.data.daily.length === 14 && dashboard.data.daily.at(-1).fecha === today &&
+    yesterdayData?.correctos === 2 && yesterdayData?.fallidos === 1 &&
+    yesterdayData?.enviados === 1 && yesterdayData?.enviosFallidos === 1 &&
+    dashboard.data.daily.some((day) => day.fecha !== today && day.fecha !== previousDate &&
+      day.correctos === 0 && day.fallidos === 0 && day.enviados === 0 && day.enviosFallidos === 0));
+  ok("MFA cuenta solo los roles obligatorios y las alertas usan las reglas existentes",
+    dashboard.data.mfa.requiredTotal === 1 && dashboard.data.mfa.requiredEnabled === 1 &&
+    dashboard.data.alerts.alerts24h === dashboard.incidentCount && dashboard.incidentCount > 0);
+  const expandedMfa = JSON.parse(execFileSync(process.execPath, [tsx, "-e", dashboardProbe],
+    { cwd: root, env: { ...serverEnv, MFA_REQUIRED_ROLES: "admin_seguridad,coordinador_idc" }, encoding: "utf8" }));
+  ok("la cobertura MFA incluye los roles obligatorios configurados y excluye al cliente",
+    expandedMfa.data.mfa.requiredTotal === 3 && expandedMfa.data.mfa.requiredEnabled === 1);
+  const demoDir = path.join(dataDir, "demo-sin-sqlite");
+  const demo = JSON.parse(execFileSync(process.execPath, [tsx, "-e",
+    'import { getDemoAdminDashboardData } from "./lib/admin/dashboard.ts"; console.log(JSON.stringify(getDemoAdminDashboardData()));',
+  ], { cwd: root, env: { ...serverEnv, APP_MODE: "demo", NEXT_PUBLIC_MODO: "demo", LOCAL_DATA_DIR: demoDir }, encoding: "utf8" }));
+  ok("el dashboard demo lleva marca de ejemplo y no abre SQLite", demo.example && demo.daily.length === 14 && !fs.existsSync(demoDir));
+
   browser = await chromium.launch({ channel: "msedge", headless: true });
+  const adminContext = await contextFor(admin, false);
+  const adminPage = await adminContext.newPage();
+  const adminResponse = await adminPage.goto(`${base}/admin`, { waitUntil: "networkidle" });
+  const adminHtml = await adminPage.content();
+  const adminText = await adminPage.locator("main").innerText();
+  ok("el inicio del admin no recibe folios, nombres de clientes, contenido ni payload",
+    adminResponse?.status() === 200 && ["A13-FOLIO-PRIVADO", "A13 NOMBRE PRIVADO", "A13 CONTENIDO PRIVADO", "A13 PAYLOAD PRIVADO"].every((value) => !adminHtml.includes(value)));
+  ok("las cuatro tarjetas muestran cuentas, MFA, alertas y fallos reales",
+    ["Cuentas activas", "Total: 7 · Bloqueadas: 1", "Cobertura MFA de roles obligatorios", "100%", "Alertas de seguridad en 24 h", "Envíos a Zoho fallidos"]
+      .every((value) => adminText.includes(value)) &&
+    await adminPage.getByText("Alertas de seguridad en 24 h", { exact: true }).locator("xpath=..").evaluate((element) =>
+      getComputedStyle(element).borderColor === "rgb(220, 38, 38)"));
+  const loginGraph = adminPage.getByRole("heading", { name: "Inicios de sesión por día (últimos 14 días)" }).locator("xpath=ancestor::section");
+  const zohoGraph = adminPage.getByRole("heading", { name: "Envíos a Zoho por día (últimos 14 días)" }).locator("xpath=ancestor::section");
+  const rolesGraph = adminPage.getByRole("heading", { name: "Cuentas por rol y estado" }).locator("xpath=ancestor::section");
+  const [year, month, day] = previousDate.split("-");
+  ok("las gráficas muestran barras accesibles y tablas equivalentes con datos reales",
+    await loginGraph.getByRole("img", { name: `${day}/${month}/${year}: 2 correctos, 1 fallidos` }).count() === 1 &&
+    await zohoGraph.getByRole("img", { name: `${day}/${month}/${year}: 1 enviados, 1 fallidos` }).count() === 1 &&
+    await loginGraph.locator("tbody tr").count() === 14 && await zohoGraph.locator("tbody tr").count() === 14 &&
+    await rolesGraph.locator("tbody tr").count() === dashboard.data.roleStatuses.length);
+  ok("los 14 días de ambas gráficas están visibles al abrir en escritorio",
+    await loginGraph.getByLabel("Línea de tiempo desplazable").evaluate((element) => element.scrollWidth <= element.clientWidth) &&
+    await zohoGraph.getByLabel("Línea de tiempo desplazable").evaluate((element) => element.scrollWidth <= element.clientWidth));
+  ok("el desglose horizontal por rol conserva todos los estados y los paneles existentes",
+    await rolesGraph.getByRole("img", { name: "Cliente: 1 activas, 1 bloqueadas, 1 pendientes, 1 bajas" }).count() === 1 &&
+    ["Aviso de privacidad", "Alertas", "Accesos rápidos"].every((text) => adminText.includes(text)));
+  await adminPage.setViewportSize({ width: 390, height: 844 });
+  ok("las gráficas administrativas no ensanchan la página en celular",
+    await adminPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await adminPage.setViewportSize({ width: 1366, height: 768 });
+  if (process.env.CAPTURAS === "1") {
+    const captureDir = path.resolve(process.env.CAPTURAS_DIR?.trim() || path.join(root, "docs", "reporte", "capturas"));
+    fs.mkdirSync(captureDir, { recursive: true });
+    await adminPage.screenshot({ path: path.join(captureDir, "37-admin-inicio-graficas.png"), fullPage: true });
+  }
+  await adminContext.close();
   const managerContext = await contextFor(manager, false);
   const managerPage = await managerContext.newPage();
   await managerPage.goto(`${base}/gestor`, { waitUntil: "networkidle" });

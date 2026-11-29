@@ -4,6 +4,11 @@ import { ROLE_LABEL, type Role } from "@/data/mock";
 import { getDatabase } from "@/lib/db/sqlite";
 import { AVISO_VERSION } from "@/lib/privacidad";
 import { getZohoTransport } from "@/lib/integrations/settings";
+import { getIncidentsDashboard } from "@/lib/admin/incidents";
+import { inicioDiaHermosillo } from "@/lib/fechas";
+
+type EstadoCuenta = "activo" | "bloqueado" | "pendiente" | "baja";
+type DiaActividad = { fecha: string; correctos: number; fallidos: number; enviados: number; enviosFallidos: number };
 
 export type AdminDashboardData = {
   example: boolean;
@@ -14,8 +19,10 @@ export type AdminDashboardData = {
   pendingRecoveries: number;
   mfa: {
     enabled: number;
+    requiredTotal: number;
+    requiredEnabled: number;
     requiredRoles: Array<{ role: Role; label: string }>;
-    missingRequired: Array<{ name: string; role: string }>;
+    missingRequired: Array<{ role: string; count: number }>;
   };
   activity: {
     loginsOk: number;
@@ -27,7 +34,9 @@ export type AdminDashboardData = {
   };
   integrations: { pending: number; sent: number; failed: number; transport: "file" | "api" };
   privacyNotice: { version: string; currentAccepted: number; previousAccepted: number };
-  alerts: { blockedResponsibles: string[]; failedOutbox: number; backupStale: boolean; integrityErrors: number };
+  alerts: { blockedResponsibles: number; failedOutbox: number; backupStale: boolean; integrityErrors: number; alerts24h: number };
+  roleStatuses: Array<{ label: string; counts: Record<EstadoCuenta, number> }>;
+  daily: DiaActividad[];
 };
 
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
@@ -37,6 +46,23 @@ const STATUS_LABELS = {
   bloqueado: "Bloqueadas",
   pendiente: "Pendientes",
 } as const;
+
+function dateHermosillo(value: Date | string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Hermosillo", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date(value));
+  const part = (type: string) => parts.find((item) => item.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function ultimoPeriodo(now: Date): DiaActividad[] {
+  const today = dateHermosillo(now);
+  const date = new Date(`${today}T00:00:00.000Z`);
+  return Array.from({ length: 14 }, (_, index) => {
+    const day = new Date(date);
+    day.setUTCDate(day.getUTCDate() - 13 + index);
+    return { fecha: day.toISOString().slice(0, 10), correctos: 0, fallidos: 0, enviados: 0, enviosFallidos: 0 };
+  });
+}
 
 function requiredRoles(): Role[] {
   const configured = (process.env.MFA_REQUIRED_ROLES ?? "")
@@ -59,15 +85,20 @@ export function getAdminDashboardData(): AdminDashboardData {
   const required = requiredRoles();
   const placeholders = required.map(() => "?").join(", ");
   const missingRequired = database.prepare(`
-    SELECT display_name, role
+    SELECT role, COUNT(*) AS count
     FROM users
     WHERE role IN (${placeholders})
       AND NOT EXISTS (
         SELECT 1 FROM user_mfa m
         WHERE m.user_id = users.id AND m.enabled_at IS NOT NULL
       )
-    ORDER BY role, display_name
-  `).all(...required) as Array<{ display_name: string; role: Role }>;
+    GROUP BY role
+  `).all(...required) as Array<{ role: Role; count: number }>;
+  const requiredMfa = database.prepare(`
+    SELECT COUNT(*) AS total,
+      SUM(CASE WHEN EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = users.id AND m.enabled_at IS NOT NULL) THEN 1 ELSE 0 END) AS enabled
+    FROM users WHERE role IN (${placeholders})
+  `).get(...required) as { total: number; enabled: number | null };
   const activity = database.prepare(`
     SELECT
       SUM(CASE WHEN event_type = 'login_ok' THEN 1 ELSE 0 END) AS logins_ok,
@@ -89,16 +120,46 @@ export function getAdminDashboardData(): AdminDashboardData {
   const outboxCounts = database.prepare("SELECT status, COUNT(*) AS count FROM outbox GROUP BY status").all() as Array<{ status: string; count: number }>;
   const outbox = new Map(outboxCounts.map((row) => [row.status, Number(row.count)]));
   const blockedResponsibles = database.prepare(`
-    SELECT DISTINCT e.folio
+    SELECT COUNT(DISTINCT ea.expediente_id) AS count
     FROM expediente_assignments ea
     JOIN users u ON u.id = ea.user_id
-    JOIN expedientes e ON e.id = ea.expediente_id
     WHERE ea.assignment_type = 'coordinador_idc'
       AND ea.ends_at IS NULL
       AND u.status = 'bloqueado'
-    ORDER BY e.folio
-    LIMIT 100
-  `).all() as Array<{ folio: string }>;
+  `).get() as { count: number };
+  const rolesAndStatus = database.prepare("SELECT role, status, COUNT(*) AS count FROM users GROUP BY role, status").all() as Array<{ role: Role; status: EstadoCuenta; count: number }>;
+  const roleStatuses = [...DASHBOARD_ROLES.map((role) => ({ role, label: ROLE_LABEL[role] })),
+    ...(roleMap.has("gestor_tramites_cfe") ? [{ role: "gestor_tramites_cfe" as Role, label: "Otros roles" }] : []),
+  ].map(({ role, label }) => {
+    const counts: Record<EstadoCuenta, number> = { activo: 0, bloqueado: 0, pendiente: 0, baja: 0 };
+    for (const row of rolesAndStatus) if (row.role === role) counts[row.status] = Number(row.count);
+    return { label, counts };
+  });
+  const daily = ultimoPeriodo(new Date());
+  const days = new Map(daily.map((day) => [day.fecha, day]));
+  const start = inicioDiaHermosillo(daily[0].fecha);
+  const tomorrow = new Date(`${daily.at(-1)!.fecha}T00:00:00.000Z`);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const end = inicioDiaHermosillo(tomorrow.toISOString().slice(0, 10));
+  const logins = database.prepare(`
+    SELECT event_type, created_at FROM audit_events
+    WHERE event_type IN ('login_ok', 'login_fallido')
+      AND julianday(created_at) >= julianday(?) AND julianday(created_at) < julianday(?)
+  `).all(start, end) as Array<{ event_type: string; created_at: string }>;
+  for (const row of logins) {
+    const day = days.get(dateHermosillo(row.created_at));
+    if (day) day[row.event_type === "login_ok" ? "correctos" : "fallidos"]++;
+  }
+  const outboxDays = database.prepare(`
+    SELECT status, COALESCE(last_attempt_at, created_at) AS fecha FROM outbox
+    WHERE status IN ('enviado', 'fallido')
+      AND julianday(COALESCE(last_attempt_at, created_at)) >= julianday(?)
+      AND julianday(COALESCE(last_attempt_at, created_at)) < julianday(?)
+  `).all(start, end) as Array<{ status: "enviado" | "fallido"; fecha: string }>;
+  for (const row of outboxDays) {
+    const day = days.get(dateHermosillo(row.fecha));
+    if (day) day[row.status === "enviado" ? "enviados" : "enviosFallidos"]++;
+  }
   const privacyCounts = database.prepare(`
     SELECT
       SUM(CASE WHEN privacy_accepted_version = ? THEN 1 ELSE 0 END) AS current_accepted,
@@ -137,8 +198,10 @@ export function getAdminDashboardData(): AdminDashboardData {
     pendingRecoveries,
     mfa: {
       enabled: mfaEnabled,
+      requiredTotal: Number(requiredMfa.total),
+      requiredEnabled: Number(requiredMfa.enabled ?? 0),
       requiredRoles: required.map((role) => ({ role, label: ROLE_LABEL[role] })),
-      missingRequired: missingRequired.map((row) => ({ name: row.display_name, role: ROLE_LABEL[row.role] })),
+      missingRequired: missingRequired.map((row) => ({ role: ROLE_LABEL[row.role], count: Number(row.count) })),
     },
     activity: {
       loginsOk: Number(activity.logins_ok ?? 0),
@@ -160,11 +223,14 @@ export function getAdminDashboardData(): AdminDashboardData {
       previousAccepted: Number(privacyCounts.previous_accepted ?? 0),
     },
     alerts: {
-      blockedResponsibles: blockedResponsibles.map((row) => row.folio),
+      blockedResponsibles: Number(blockedResponsibles.count),
       failedOutbox: outbox.get("fallido") ?? 0,
       backupStale: !Number.isFinite(latestBackupTime) || Date.now() - latestBackupTime > 24 * 60 * 60 * 1000,
       integrityErrors,
+      alerts24h: getIncidentsDashboard().alerts24h,
     },
+    roleStatuses,
+    daily,
   };
 }
 
@@ -186,12 +252,23 @@ export function getDemoAdminDashboardData(): AdminDashboardData {
     pendingRecoveries: 0,
     mfa: {
       enabled: 1,
+      requiredTotal: 1,
+      requiredEnabled: 1,
       requiredRoles: [{ role: "admin_seguridad", label: ROLE_LABEL.admin_seguridad }],
       missingRequired: [],
     },
     activity: { loginsOk: 8, loginsFailed: 1, blocks: 1, mfaFailed: 0, mfaDecryptFailed: 0, passwordLinks: 2 },
     integrations: { pending: 1, sent: 4, failed: 0, transport: "file" },
     privacyNotice: { version: AVISO_VERSION, currentAccepted: 1, previousAccepted: 0 },
-    alerts: { blockedResponsibles: ["IDC-DEMO-0001"], failedOutbox: 0, backupStale: false, integrityErrors: 0 },
+    alerts: { blockedResponsibles: 1, failedOutbox: 0, backupStale: false, integrityErrors: 0, alerts24h: 2 },
+    roleStatuses: [
+      { label: ROLE_LABEL.admin_seguridad, counts: { activo: 1, bloqueado: 0, pendiente: 0, baja: 0 } },
+      { label: ROLE_LABEL.coordinador_idc, counts: { activo: 2, bloqueado: 0, pendiente: 0, baja: 0 } },
+      { label: ROLE_LABEL.cliente, counts: { activo: 2, bloqueado: 1, pendiente: 0, baja: 0 } },
+    ],
+    daily: ultimoPeriodo(new Date()).map((day, index) => ({ ...day,
+      correctos: index % 4, fallidos: index % 5 === 0 ? 1 : 0,
+      enviados: index % 3, enviosFallidos: index === 4 ? 1 : 0,
+    })),
   };
 }
