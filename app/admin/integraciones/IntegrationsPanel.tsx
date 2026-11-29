@@ -101,15 +101,15 @@ export default function IntegrationsPanel({ transport, entries, projects, config
       />
       {error && <MessageBox tone="error">{error}</MessageBox>}
       {example && <MessageBox tone="warning">Datos ficticios para demostración. No se consulta la outbox ni se realizan envíos.</MessageBox>}
-      <MessageBox>La sincronización es de un solo sentido: la plataforma decide y Zoho muestra. Solo se envían metadatos de tareas; documentos y observaciones internas permanecen en la aplicación.</MessageBox>
+      <MessageBox>La sincronización es de un solo sentido: la plataforma decide y Zoho muestra. CRM solo recibe datos de contacto y folios autorizados; documentos y observaciones internas permanecen en la aplicación.</MessageBox>
       <IntegrationSettingsPanel configuration={configuration} readOnly={example} />
       <p className="text-sm text-slate-700">Último envío correcto: {formatDate(latestSuccess?.lastAttemptAt ?? latestSuccess?.createdAt ?? null)} · Envíos fallidos: {failedCount}</p>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Panel title="Zoho CRM">
           <div className="flex items-center justify-between gap-3 rounded bg-white p-3">
-            <p className="text-sm">Integración no configurada.</p>
-            <StatusBadge>No configurado</StatusBadge>
+            <p className="text-sm">{example ? "Disponible en la versión local." : configuration.zoho.crmSyncEnabled ? "Sincronización de clientes activa." : "Sincronización de clientes apagada."}</p>
+            <StatusBadge tone={configuration.zoho.crmSyncEnabled ? "positive" : "neutral"}>{configuration.zoho.crmSyncEnabled ? "Activa" : "Apagada"}</StatusBadge>
           </div>
           <p className="mt-2 text-xs text-slate-700">Nunca se exponen tokens.</p>
         </Panel>

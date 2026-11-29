@@ -156,7 +156,7 @@ async function createExpediente(manager, clientId, responsableId) {
 }
 
 async function fillInitialRequirements({ manager, other, client, endpoint, sourceData }) {
-  must("aceptar aviso de privacidad", await client.post(`${endpoint}/privacy`, { version: "0.1-borrador" }), 200);
+  must("aceptar aviso de privacidad", await client.post(`${endpoint}/privacy`, { version: "0.2-borrador" }), 200);
   must("cerrar Gate 1", await manager.post(`${endpoint}/gates`, { action: "close", gateCode: "G0" }), 200);
   const data = JSON.parse(sourceData);
   data.contacto = { nombre: "Contacto A4 Ficticio", correo: "contacto.a4@example.invalid", telefono: "5550000000" };
@@ -263,7 +263,7 @@ try {
   server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port)], { cwd: root, env, stdio: "ignore" });
   await waitFor(async () => (await fetch(`${base}/api/health`).then((response) => response.ok).catch(() => false)), "No inició el servidor aislado A4.");
   const health = await fetch(`${base}/api/health`).then((response) => response.json());
-  ok("schemaVersion 14 activo en health", health.schemaVersion === 14, String(health.schemaVersion));
+  ok("schemaVersion 15 activo en health", health.schemaVersion === 15, String(health.schemaVersion));
 
   const client = await login("cliente.demo@example.invalid", seeded.password);
   const manager = await login("coordinador.demo@example.invalid", seeded.password);
@@ -454,7 +454,7 @@ try {
   const outboxExists = migratedDatabase.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'outbox'").get();
   const outboxColumns = migratedDatabase.prepare("PRAGMA table_info(outbox)").all().map((column) => column.name);
   const userSyncExists = migratedDatabase.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'zoho_user_sync'").get();
-  ok("db:migrate restaura outbox compatible con schema 14 en una base existente", version === "014_zoho_user_sync_outbox.sql" &&
+  ok("db:migrate restaura outbox compatible con schema 15 en una base existente", version === "015_zoho_crm_contact_sync.sql" &&
     Boolean(outboxMigration) && Boolean(outboxExists) && Boolean(userSyncExists) && outboxColumns.includes("entity_type") &&
     Number(migratedDatabase.prepare("SELECT COUNT(*) AS count FROM users").get().count) === usersBefore &&
     Number(migratedDatabase.prepare("SELECT COUNT(*) AS count FROM expedientes").get().count) === expedientesBefore);

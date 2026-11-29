@@ -1,6 +1,6 @@
 # 9. Seguridad y control
 
-Este resumen incluye A11 en la rama local `paso-a11`, basada en `desarrollo` (`23deb80`) y pendiente de revisión. No implica integración ni despliegue. No es una certificación ni sustituye la revisión del despliegue, del sistema operativo o de la infraestructura.
+Este resumen incluye A12 en la rama local `paso-a12`, pendiente de revisión. No implica integración ni despliegue. No es una certificación ni sustituye la revisión del despliegue, del sistema operativo o de la infraestructura.
 
 | Control | Implementación y límites |
 |---|---|
@@ -21,6 +21,7 @@ Este resumen incluye A11 en la rama local `paso-a11`, basada en `desarrollo` (`2
 | Ensayos | Los scripts de A5/A6 exigen rutas aisladas para datos demo. Los enlaces personales de prueba se guardan en un archivo privado de la carpeta de demo, no en la salida de consola ni en el repositorio. |
 | Cookies y origen | Cookies de sesión `httpOnly`, `sameSite=lax` y `secure` cuando corresponde. Las escrituras sensibles validan el origen permitido. |
 | Integración Zoho | La outbox separa eventos de expedientes y usuarios. La sincronización de Gestores está apagada por defecto y exige MFA reciente para cambiar el interruptor; las invitaciones usan el correo del Gestor y solo se encolan con la sincronización y el transporte API activos. Errores, bitácora y pantallas no exponen tokens ni correo completo. Las tareas envían metadatos mínimos, nunca documentos, RFC, identificaciones ni notas internas. Las regresiones bloquean egreso externo y usan el simulador local. |
+| Clientes en CRM | El interruptor está apagado por defecto y su cambio requiere MFA reciente. Solo se sincronizan clientes activos con aceptación vigente; el cuerpo se construye con lista blanca de nombre, apellidos, correo, teléfono y folios. La baja etiqueta el contacto sin borrarlo. No se envían RFC, identificaciones, documentos ni contenido del expediente. |
 | Respaldo | El admin puede crear copias manuales con manifiesto SHA-256 y conservar hasta siete; no hay programación automática. La restauración requiere el servidor detenido, valida el manifiesto y solo está disponible por CLI. La base y los documentos no se cifran en reposo. |
 
 ## Figura 8 · Acceso, MFA y recuperación
@@ -34,6 +35,6 @@ Fuente Mermaid: [`diagramas/figura8-acceso.mmd`](diagramas/figura8-acceso.mmd). 
 - La base y los documentos locales no tienen cifrado en reposo implementado por la aplicación.
 - No se integró CAPTCHA externo. El ciclo completo de incidentes con responsable, notas y estados tampoco está implementado.
 - No hay respaldos automáticos. Los respaldos manuales requieren una política operativa externa y una prueba periódica de restauración; la regla 3-2-1 se describe en [`RESPALDOS.md`](../RESPALDOS.md).
-- El aviso de privacidad está en versión `0.1-borrador`; IDC debe completar los campos pendientes y obtener revisión legal antes de usarlo con clientes reales.
+- El aviso de privacidad está en versión `0.2-borrador`; IDC debe completar los campos pendientes y obtener revisión legal antes de usarlo con clientes reales.
 - El modo demo de Vercel es ilustrativo; no se debe usar para cuentas persistentes ni datos reales.
 - El límite por IP puede ser compartido en una red local cuando no se recibe una IP confiable.

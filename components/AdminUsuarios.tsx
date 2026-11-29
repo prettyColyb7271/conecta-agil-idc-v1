@@ -31,6 +31,9 @@ type AdminUser = {
   is_self: boolean;
   zoho_sync_status: "sincronizado" | "pendiente" | "error" | "no_aplica";
   zoho_sync_last_error: string | null;
+  crm_sync_status: "sincronizado" | "pendiente" | "error" | "no_aplica";
+  crm_sync_last_error: string | null;
+  crm_synced_at: string | null;
 };
 type RegistrationRequest = { id: string; email: string; display_name: string; requested_role: Role; created_at: string };
 type UserSummary = { active: number; blocked: number; pending: number; deactivated: number; mfaPending: number };
@@ -57,6 +60,7 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
   const [localUsers, setLocalUsers] = useState<AdminUser[]>([]);
   const [summary, setSummary] = useState<UserSummary | null>(null);
   const [zohoSyncEnabled, setZohoSyncEnabled] = useState(false);
+  const [crmSyncEnabled, setCrmSyncEnabled] = useState(false);
   const [search, setSearch] = useState("");
   const [requests, setRequests] = useState<RegistrationRequest[]>([]);
   const [newManager, setNewManager] = useState({ displayName: "", apellidos: "", email: "" });
@@ -101,11 +105,12 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
       try {
         const endpoint = role === "admin_seguridad" ? "/api/admin/users" : "/api/coordinator/requests";
         const response = await fetch(endpoint, { signal: controller.signal });
-        const data = await response.json() as { users?: AdminUser[]; requests?: RegistrationRequest[]; summary?: UserSummary; zohoSyncEnabled?: boolean; error?: string };
+        const data = await response.json() as { users?: AdminUser[]; requests?: RegistrationRequest[]; summary?: UserSummary; zohoSyncEnabled?: boolean; crmSyncEnabled?: boolean; error?: string };
         if (!response.ok) throw new Error(data.error ?? "No se pudieron cargar las cuentas.");
         if (data.users) setLocalUsers(data.users);
         if (data.summary) setSummary(data.summary);
         if (typeof data.zohoSyncEnabled === "boolean") setZohoSyncEnabled(data.zohoSyncEnabled);
+        if (typeof data.crmSyncEnabled === "boolean") setCrmSyncEnabled(data.crmSyncEnabled);
         if (data.requests) setRequests(data.requests);
       } catch (cause) {
         if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "No se pudieron cargar las cuentas.");
@@ -119,11 +124,12 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
 
   async function refreshUsers() {
     const response = await fetch("/api/admin/users");
-    const data = await response.json() as { users?: AdminUser[]; summary?: UserSummary; zohoSyncEnabled?: boolean; error?: string };
+    const data = await response.json() as { users?: AdminUser[]; summary?: UserSummary; zohoSyncEnabled?: boolean; crmSyncEnabled?: boolean; error?: string };
     if (!response.ok || !data.users) throw new Error(data.error ?? "No se pudo actualizar la lista de cuentas.");
     setLocalUsers(data.users);
     if (data.summary) setSummary(data.summary);
     if (typeof data.zohoSyncEnabled === "boolean") setZohoSyncEnabled(data.zohoSyncEnabled);
+    if (typeof data.crmSyncEnabled === "boolean") setCrmSyncEnabled(data.crmSyncEnabled);
   }
 
   async function postAdminAction(payload: Record<string, unknown>) {
@@ -166,7 +172,7 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
     }
   }
 
-  async function change(userId: string, action: "block" | "unblock" | "revoke" | "reset_password" | "reset_client_password" | "disable_mfa" | "deactivate" | "reactivate" | "sync_zoho", reasonOverride?: string, reassignOverride?: string) {
+  async function change(userId: string, action: "block" | "unblock" | "revoke" | "reset_password" | "reset_client_password" | "disable_mfa" | "deactivate" | "reactivate" | "sync_zoho" | "sync_crm", reasonOverride?: string, reassignOverride?: string) {
     const reason = action === "disable_mfa" ? window.prompt("Motivo obligatorio para desvincular MFA:")?.trim() : undefined;
     const reasonToSend = action === "deactivate" ? reasonOverride : reason;
     if ((action === "disable_mfa" && !reason) || (action === "deactivate" && !reasonToSend)) return;
@@ -202,7 +208,7 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
         setReassignToId("");
       } else if (action === "reactivate") {
         setSuccess("Cuenta reactivada.");
-      } else if (action === "sync_zoho") {
+      } else if (action === "sync_zoho" || action === "sync_crm") {
         setSuccess("Sincronización de Zoho en cola.");
       } else {
         setSuccess("Cuenta actualizada.");
@@ -521,6 +527,17 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
                           {!zohoSyncEnabled && <p className="mt-1 text-xs text-slate-600">Disponible al activar la sincronización en Integraciones.</p>}
                         </div>
                       )}
+                      {user.role === "cliente" && (
+                        <div className="mt-2 text-sm">
+                          <span className="font-semibold">Zoho CRM: </span>
+                          <StatusBadge tone={user.crm_sync_status === "sincronizado" ? "positive" : user.crm_sync_status === "error" ? "negative" : user.crm_sync_status === "pendiente" ? "warning" : "neutral"}>
+                            {ZOHO_SYNC_LABEL[user.crm_sync_status]}
+                          </StatusBadge>
+                          {user.crm_synced_at && <p className="mt-1 text-xs text-slate-600">Última sincronización: {formatoFechaHora(user.crm_synced_at)}</p>}
+                          {user.crm_sync_last_error && <p className="mt-1 text-xs text-red-800">{user.crm_sync_last_error}</p>}
+                          {!crmSyncEnabled && <p className="mt-1 text-xs text-slate-600">Disponible al activar la sincronización de clientes en Integraciones.</p>}
+                        </div>
+                      )}
                     </div>
                     <StatusBadge tone={user.status === "activo" ? "positive" : user.status === "bloqueado" ? "negative" : user.status === "baja" ? "neutral" : "warning"}>{LABEL[user.status]}</StatusBadge>
                   </div>
@@ -532,6 +549,11 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
                         onClick={() => void change(user.id, "sync_zoho")}
                         disabled={!zohoSyncEnabled || user.status !== "activo"}
                       >
+                        Sincronizar ahora
+                      </SmallButton>
+                    )}
+                    {user.role === "cliente" && (
+                      <SmallButton onClick={() => void change(user.id, "sync_crm")} disabled={!crmSyncEnabled || user.status !== "activo"}>
                         Sincronizar ahora
                       </SmallButton>
                     )}
@@ -690,6 +712,9 @@ export default function AdminUsuarios({ mode, role }: { mode: "demo" | "local"; 
         </Panel>
       ))}
       <Panel title="Sincronizar Gestores IDC con Zoho Projects">
+        <MessageBox tone="info">Disponible en la versión local.</MessageBox>
+      </Panel>
+      <Panel title="Sincronizar clientes con Zoho CRM">
         <MessageBox tone="info">Disponible en la versión local.</MessageBox>
       </Panel>
       <MessageBox>Las acciones sobre estos datos de ejemplo no se guardan.</MessageBox>

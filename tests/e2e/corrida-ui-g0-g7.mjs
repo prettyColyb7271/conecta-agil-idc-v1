@@ -14,7 +14,7 @@ const dataDirSnapshots = `${dataDir}-snapshots`;
 const demoDocsDir = fs.mkdtempSync(path.join(os.tmpdir(), "conecta-a5-docs-"));
 const screenshotDir = path.resolve(process.env.CAPTURAS_DIR?.trim() || path.join(root, "docs", "reporte", "capturas"));
 const demoPassword = "ConectaLocal-2026!";
-const privacyVersion = "0.1-borrador";
+const privacyVersion = "0.2-borrador";
 const env = {
   ...process.env,
   APP_MODE: "local",

@@ -3,7 +3,7 @@ import { assertSameOrigin, auditEvent } from "@/lib/auth";
 import { authorizeLocalIntegrationAdmin } from "@/lib/admin/local-integration-auth";
 import { readJson, RequestInputError } from "@/lib/http";
 import { sendResendTestEmail } from "@/lib/email";
-import { canEnableZohoApi, canEnableZohoManagerSync, getIntegrationValue, getZohoScopeState, hasPlatformZohoManagerSyncConnection, hasServerIntegrationFallback, invalidateIntegrationSettingsCache, isZohoManagerSyncEnabled, setIntegrationSettings, type IntegrationSettingKey } from "@/lib/integrations/settings";
+import { canEnableZohoApi, canEnableZohoCrmSync, canEnableZohoManagerSync, getIntegrationValue, getZohoScopeState, hasPlatformZohoManagerSyncConnection, hasServerIntegrationFallback, invalidateIntegrationSettingsCache, isZohoCrmSyncEnabled, isZohoManagerSyncEnabled, setIntegrationSettings, type IntegrationSettingKey } from "@/lib/integrations/settings";
 import { clearZohoConnectionCache, exchangeZohoAuthorizationCode, listZohoPortals, listZohoProjects, requiredZohoScopes, testZohoProject, verifyZohoProject } from "@/lib/integrations/zoho";
 import { ZOHO_SCOPES } from "@/lib/zoho/scopes";
 import { getPublicIntegrationConfiguration } from "@/lib/integrations/public-view";
@@ -80,14 +80,15 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       zoho_portal_name: null,
       zoho_project_name: null,
       zoho_manager_sync_enabled: "false",
+      zoho_crm_sync_enabled: "false",
       zoho_server_fallback_notice: null,
     }, user.id);
     clearZohoConnectionCache();
-    recordChange(user, ["zoho_client_id", "zoho_client_secret", "zoho_refresh_token", "zoho_dc", "zoho_scopes", "zoho_manager_sync_enabled", "zoho_server_fallback_notice"], "integracion_actualizada");
+    recordChange(user, ["zoho_client_id", "zoho_client_secret", "zoho_refresh_token", "zoho_dc", "zoho_scopes", "zoho_manager_sync_enabled", "zoho_crm_sync_enabled", "zoho_server_fallback_notice"], "integracion_actualizada");
     return NextResponse.json({
       connected: true,
       scopes: exchange.scopes,
-      scopesConfirmed: exchange.scopeReported && requiredZohoScopes().every((scope) => exchange.scopes.includes(scope)),
+      scopesConfirmed: exchange.scopeReported && ZOHO_SCOPES.every((scope) => exchange.scopes.includes(scope)),
     });
   }
 
@@ -140,7 +141,7 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       const scopeState = getZohoScopeState();
       if (!canEnableZohoApi()) {
         if (scopeState.scopeReported) {
-          const missing = requiredZohoScopes().filter((scope) => !scopeState.grantedScopes.includes(scope));
+          const missing = ZOHO_SCOPES.filter((scope) => !scopeState.grantedScopes.includes(scope));
           throw new RequestInputError(`Zoho no concedió los permisos necesarios: ${missing.join(", ")}.`);
         }
         throw new RequestInputError("Zoho no informó los permisos; primero prueba la conexión del proyecto.");
@@ -150,11 +151,13 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       }
     }
     const disableManagerSync = transport === "file" && isZohoManagerSyncEnabled();
+    const disableCrmSync = transport === "file" && isZohoCrmSyncEnabled();
     setIntegrationSettings({
       zoho_transport: transport,
       ...(disableManagerSync ? { zoho_manager_sync_enabled: "false" } : {}),
+      ...(disableCrmSync ? { zoho_crm_sync_enabled: "false" } : {}),
     }, user.id);
-    recordChange(user, ["zoho_transport", ...(disableManagerSync ? ["zoho_manager_sync_enabled"] : [])]);
+    recordChange(user, ["zoho_transport", ...(disableManagerSync ? ["zoho_manager_sync_enabled"] : []), ...(disableCrmSync ? ["zoho_crm_sync_enabled"] : [])]);
     return NextResponse.json({ transport });
   }
 
@@ -177,6 +180,19 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
     return NextResponse.json({ enabled: body.enabled });
   }
 
+  if (action === "zoho_crm_sync") {
+    if (typeof body.enabled !== "boolean") throw new RequestInputError("El estado de sincronización de clientes no es válido.");
+    if (body.enabled) {
+      if (!canEnableZohoCrmSync()) throw new RequestInputError("Faltan permisos: reconecta Zoho");
+      if (!hasPlatformZohoManagerSyncConnection() || getIntegrationValue("zoho_transport") !== "api") {
+        throw new RequestInputError("Configura Zoho desde Integraciones y activa el transporte API antes de sincronizar clientes.");
+      }
+    }
+    setIntegrationSettings({ zoho_crm_sync_enabled: body.enabled ? "true" : "false" }, user.id);
+    recordChange(user, ["zoho_crm_sync_enabled"], "zoho_sincronizacion_clientes_actualizada");
+    return NextResponse.json({ enabled: body.enabled });
+  }
+
   if (action === "zoho_disconnect") {
     if (body.confirmed !== true) throw new RequestInputError("Confirma la desconexión de Zoho.");
     const reason = requiredText(body.reason, "Selecciona el motivo de desconexión.", 40);
@@ -193,9 +209,10 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       zoho_server_fallback_notice: serverFallbackPresent ? "true" : null,
       zoho_transport: "file",
       zoho_manager_sync_enabled: "false",
+      zoho_crm_sync_enabled: "false",
     } as Partial<Record<IntegrationSettingKey, string | null>>, user.id);
     clearZohoConnectionCache();
-    recordChange(user, [...fields, "zoho_transport", "zoho_manager_sync_enabled", "zoho_server_fallback_notice"], "integracion_desconectada", reason);
+    recordChange(user, [...fields, "zoho_transport", "zoho_manager_sync_enabled", "zoho_crm_sync_enabled", "zoho_server_fallback_notice"], "integracion_desconectada", reason);
     return NextResponse.json({
       disconnected: true,
       serverFallbackPresent,

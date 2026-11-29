@@ -21,6 +21,8 @@ export type PublicIntegrationConfiguration = {
     canEnableApi: boolean;
     managerSyncEnabled: boolean;
     canEnableManagerSync: boolean;
+    crmSyncEnabled: boolean;
+    canEnableCrmSync: boolean;
     serverOnly: boolean;
     serverFallbackWarning: boolean;
   };

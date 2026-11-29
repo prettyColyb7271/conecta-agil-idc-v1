@@ -25,6 +25,8 @@ const demoConfiguration: PublicIntegrationConfiguration = {
     canEnableApi: false,
     managerSyncEnabled: false,
     canEnableManagerSync: false,
+    crmSyncEnabled: false,
+    canEnableCrmSync: false,
     serverOnly: false,
     serverFallbackWarning: false,
   },

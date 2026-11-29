@@ -9,7 +9,7 @@ const port = 3209;
 const base = `http://localhost:${port}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "conecta-a9-aviso-"));
 const tsx = path.join(root, "node_modules", "tsx", "dist", "cli.mjs");
-const avisoVersion = "0.1-borrador";
+const avisoVersion = "0.2-borrador";
 const password = "ConectaLocal-2026!";
 const env = {
   ...process.env,

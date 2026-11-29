@@ -1,5 +1,5 @@
 export const AVISO_VERSION = "0.2-borrador";
-export const AVISO_FECHA = "27 de noviembre de 2026";
+export const AVISO_FECHA = "[CONFIRMAR fecha de publicación]";
 export const AVISO_ES_BORRADOR = AVISO_VERSION.endsWith("-borrador");
 
 export const AVISO_RESUMEN = [

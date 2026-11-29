@@ -53,5 +53,5 @@ try {
   db?.close();
   fs.rmSync(temp, { recursive: true, force: true });
 }
-console.log(`Migración 015: ${passed} ✅ / ${failed} ❌`);
+console.log(`RESULTADO: ${passed} ✅ / ${failed} ❌`);
 if (failed) process.exitCode = 1;

@@ -366,7 +366,7 @@ try {
       apellidos: "Prueba",
       telefono: "5551234567",
       privacyAccepted: true,
-      privacyVersion: "0.1-borrador",
+      privacyVersion: "0.2-borrador",
     });
     const outboxDir = path.join(dataDir, "outbox-email");
     const emailFiles = fs.existsSync(outboxDir) ? fs.readdirSync(outboxDir) : [];

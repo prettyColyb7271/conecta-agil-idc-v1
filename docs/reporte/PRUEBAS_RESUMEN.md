@@ -2,6 +2,12 @@
 
 ## Regresión aislada del código integrado
 
+## Actualización A12
+
+Validación en una copia aislada sin `.env.local`, con `npm ci`, lint, TypeScript, revisión de plantillas, build local y regresión completa: **1,098 ✅ / 0 ❌**, sumando exclusivamente las 34 líneas de suites con conteo. A12: **18 ✅ / 0 ❌**; migración 015: **3 ✅ / 0 ❌**. La suite A12 usa únicamente el simulador local, comprueba los permisos, el consentimiento, la lista blanca, los cambios y la baja/reactivación del contacto, la consolidación, el límite de API, el aislamiento de errores y el modo demo. El tráfico externo quedó bloqueado.
+
+## Validación anterior: A11
+
 Validación de A11 en una copia aislada de la rama local `paso-a11`, basada en `desarrollo` (`23deb80`), pendiente de revisión y sin push ni merge. Se ejecutaron `npm ci`, lint, TypeScript, revisión de plantillas, build local y la regresión completa. La copia no contiene `.env.local`.
 
 La regresión levanta la aplicación en una instancia y puerto de prueba, crea un `LOCAL_DATA_DIR` temporal y lo elimina al finalizar. Fuerza los transportes de archivo y credenciales externas vacías; la prueba A11 usa un simulador local y bloquea todo egreso externo durante la ejecución. Ninguna suite envía correo real ni llama a Zoho real.

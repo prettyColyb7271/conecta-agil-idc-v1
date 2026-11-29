@@ -22,7 +22,7 @@ La base de esta comparación es el código integrado en `desarrollo` en `45253f9
 | SMS / MFA | SMS no se incorporó. El acceso usa TOTP compatible con OneAuth y códigos de respaldo. | [`SEGURIDAD.md`](SEGURIDAD.md), [`PASO_A8b.md`](../reportes/PASO_A8b.md). |
 | CAPTCHA externo | No se integró; evita enviar datos a un proveedor externo en esta fase. | [`PASO_A8b.md`](../reportes/PASO_A8b.md). |
 | Incidentes | El panel detecta alertas y permite acciones de seguridad disponibles. El ciclo completo con responsable, notas y estados mitigado/cerrado queda como trabajo futuro. | `/admin/incidentes`, [`PASO_A8.md`](../reportes/PASO_A8.md). |
-| Aviso de privacidad | Se publica la versión `0.1-borrador`; conserva marcadores por confirmar y requiere aprobación de IDC y revisión legal antes de atender clientes reales. | `/privacidad`, [`PASO_A9.md`](../reportes/PASO_A9.md). |
+| Aviso de privacidad | La versión `0.2-borrador` conserva marcadores por confirmar y requiere aprobación de IDC y revisión legal antes de atender clientes reales. | `/privacidad`, [`PASO_A9.md`](../reportes/PASO_A9.md). |
 | Cuentas de presentación | Se preparan para ensayos con cuentas y datos ficticios. Los enlaces personales son de un solo uso y no se incluyen en el reporte. | [`PASO_A6.md`](../reportes/PASO_A6.md), `scripts/cuentas-demo.ts`. |
 | Almacenamiento y nube | La aplicación usa almacenamiento local configurado; no ofrece administración/respaldos desde el panel ni migración a nube. Queda para una fase posterior. | [`ARQUITECTURA.md`](ARQUITECTURA.md), `LOCAL_DATA_DIR`. |
 

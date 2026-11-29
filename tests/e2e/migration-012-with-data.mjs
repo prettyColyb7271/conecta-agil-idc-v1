@@ -97,7 +97,7 @@ try {
   `).run();
   const schemaVersion = Number(database.prepare("SELECT MAX(CAST(substr(filename, 1, 3) AS INTEGER)) AS version FROM schema_migrations").get().version);
   const migrationCount = Number(database.prepare("SELECT COUNT(*) AS count FROM schema_migrations WHERE filename = '012_a8b_contact_recovery_deactivation.sql'").get().count);
-  ok("schema 14 conserva el estado baja y registra la migración una sola vez", schemaVersion === 14 && migrationCount === 1);
+  ok("schema 15 conserva el estado baja y registra la migración una sola vez", schemaVersion === 15 && migrationCount === 1);
   database.close();
   database = undefined;
 

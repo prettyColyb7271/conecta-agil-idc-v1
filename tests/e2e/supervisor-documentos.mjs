@@ -45,14 +45,14 @@ try {
   const expA = (await A.req("GET", "/api/expedientes")).json.expedientes[0];
   // cliente B con expediente propio
   const Bc = new S(); const eb = "sup.b@example.invalid", pb = "Supervisor-B-2026!";
-  const weakRegistration = await Bc.req("POST", "/api/auth/register", { json: { email: eb, password: "Short-1234", displayName: "Sup B", privacyAccepted: true, privacyVersion: "0.1-borrador" } });
+  const weakRegistration = await Bc.req("POST", "/api/auth/register", { json: { email: eb, password: "Short-1234", displayName: "Sup B", privacyAccepted: true, privacyVersion: "0.2-borrador" } });
   ok("registro rechaza contraseña menor a 12 caracteres", weakRegistration.status === 400 && /12 caracteres/.test(weakRegistration.json?.error ?? ""));
   const weakDb = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"), { readOnly: true });
   weakDb.exec("PRAGMA busy_timeout = 5000;");
   const weakAccountCount = weakDb.prepare("SELECT COUNT(*) AS count FROM users WHERE email = ?").get(eb).count;
   weakDb.close();
   ok("registro no persiste la cuenta con contraseña corta", Number(weakAccountCount) === 0);
-  const validRegistration = await Bc.req("POST", "/api/auth/register", { json: { email: eb, password: pb, displayName: "Sup B", privacyAccepted: true, privacyVersion: "0.1-borrador" } });
+  const validRegistration = await Bc.req("POST", "/api/auth/register", { json: { email: eb, password: pb, displayName: "Sup B", privacyAccepted: true, privacyVersion: "0.2-borrador" } });
   ok("registro acepta contraseña de al menos 12 caracteres", validRegistration.status === 201);
   const rq = (await idc.req("GET", "/api/coordinator/requests")).json.requests.find((r) => r.email === eb);
   await idc.req("POST", "/api/coordinator/requests", { json: { requestId: rq.id, action: "approve" } });

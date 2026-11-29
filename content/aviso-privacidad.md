@@ -36,7 +36,7 @@ Solo cuando es necesario para tu trámite:
 
 Estas transferencias son necesarias para cumplir el servicio que contrataste, por lo que no requieren tu consentimiento adicional.
 
-**Proveedores que nos apoyan (encargados):** usamos servicios para enviar correos y para organizar las tareas internas del equipo de IDC. A estos servicios **no** se envían tus documentos, tu RFC ni tu identificación. Solo reciben lo mínimo para operar, como el folio del expediente o el correo al que se manda un aviso. [CONFIRMAR lista final de proveedores.]
+**Proveedores que nos apoyan (encargados):** usamos servicios para enviar correos y para organizar las tareas internas del equipo de IDC. A estos servicios **no** se envían tus documentos, tu RFC ni tu identificación. Solo reciben lo mínimo para operar, como se detalla abajo. [CONFIRMAR lista final de proveedores.]
 
 Zoho (Zoho Corporation) para organizar el seguimiento de tu trámite: recibe tu nombre, correo, teléfono (si lo diste) y el folio. Nunca tu RFC, identificación ni documentos. [CONFIRMAR con IDC]
 

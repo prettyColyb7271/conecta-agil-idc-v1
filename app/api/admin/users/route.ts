@@ -7,9 +7,9 @@ import { verifyRecentMfa } from "@/lib/admin/recent-mfa";
 import { formatoFechaHora } from "@/lib/fechas";
 import { ROLE_LABEL, type Role } from "@/data/mock";
 import { readJson, RequestInputError } from "@/lib/http";
-import { enqueueZohoOutbox, enqueueZohoUserOutbox } from "@/lib/zoho/outbox";
+import { enqueueZohoCrmOutbox, enqueueZohoOutbox, enqueueZohoUserOutbox, hasCurrentClientConsent } from "@/lib/zoho/outbox";
 import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
-import { canEnableZohoManagerSync, getZohoTransport, isZohoManagerSyncEnabled } from "@/lib/integrations/settings";
+import { canEnableZohoCrmSync, canEnableZohoManagerSync, getZohoTransport, isZohoCrmSyncEnabled, isZohoManagerSyncEnabled } from "@/lib/integrations/settings";
 
 const VALID_ROLES = ["cliente", "gestor_tramites_cfe", "coordinador_idc", "admin_seguridad"];
 const VALID_STATUSES = ["pendiente", "activo", "bloqueado", "baja"];
@@ -41,6 +41,7 @@ export async function GET(request: Request) {
   const mfaResponse = mfaRequiredResponse(user);
   if (mfaResponse) return mfaResponse;
   const zohoSyncEnabled = isZohoManagerSyncEnabled();
+  const crmSyncEnabled = isZohoCrmSyncEnabled();
   const users = getDatabase().prepare(
     `SELECT u.id, u.email, u.display_name, u.apellidos, u.telefono_contacto, u.role, u.status, u.created_at, u.last_login_at,
             u.must_change_password,
@@ -55,12 +56,17 @@ export async function GET(request: Request) {
             CASE WHEN u.role != 'coordinador_idc' OR u.status != 'activo' OR ? = 0 THEN 'no_aplica'
               ELSE COALESCE(z.status, 'pendiente') END AS zoho_sync_status,
             CASE WHEN ? = 1 AND u.role = 'coordinador_idc' AND u.status = 'activo' AND z.status = 'error'
-              THEN z.last_error ELSE NULL END AS zoho_sync_last_error
-     FROM users u LEFT JOIN zoho_user_sync z ON z.user_id = u.id ORDER BY u.created_at`,
+              THEN z.last_error ELSE NULL END AS zoho_sync_last_error,
+            CASE WHEN u.role = 'cliente' THEN COALESCE(c.status, 'no_aplica') ELSE 'no_aplica' END AS crm_sync_status,
+            CASE WHEN u.role = 'cliente' AND c.status = 'error' THEN c.last_error ELSE NULL END AS crm_sync_last_error,
+            CASE WHEN u.role = 'cliente' THEN c.synced_at ELSE NULL END AS crm_synced_at
+     FROM users u LEFT JOIN zoho_user_sync z ON z.user_id = u.id
+       LEFT JOIN zoho_crm_contact_sync c ON c.user_id = u.id ORDER BY u.created_at`,
   ).all(user.id, zohoSyncEnabled ? 1 : 0, zohoSyncEnabled ? 1 : 0) as Array<{
     id: string; email: string; display_name: string; apellidos: string | null; telefono_contacto: string | null;
     role: string; status: string; created_at: string; last_login_at: string | null; must_change_password: number;
     responsible_count: number; is_self: number; mfa_enabled: number; zoho_sync_status: string; zoho_sync_last_error: string | null;
+    crm_sync_status: string; crm_sync_last_error: string | null; crm_synced_at: string | null;
   }>;
   const requiredRoles = ["admin_seguridad", ...(process.env.MFA_REQUIRED_ROLES ?? "")
     .split(",")
@@ -140,8 +146,18 @@ export async function GET(request: Request) {
         ? account.zoho_sync_status
         : "error",
       zoho_sync_last_error: safeZohoSyncError(account.zoho_sync_last_error),
+      crm_sync_status: ["sincronizado", "pendiente", "error", "no_aplica"].includes(account.crm_sync_status)
+        ? account.crm_sync_status : "error",
+      crm_sync_last_error: account.crm_sync_last_error && [
+        "Faltan permisos: reconecta Zoho",
+        "Zoho limitó las peticiones; reintenta más tarde.",
+        "Zoho rechazó la conexión; reconecta Zoho.",
+        "La sincronización de clientes está desactivada.",
+        "No se pudo sincronizar el cliente con Zoho CRM.",
+      ].includes(account.crm_sync_last_error) ? account.crm_sync_last_error : account.crm_sync_last_error ? "No se pudo sincronizar el cliente con Zoho CRM." : null,
     })),
     zohoSyncEnabled,
+    crmSyncEnabled,
     summary: {
       active: Number(summary.active ?? 0),
       blocked: Number(summary.blocked ?? 0),
@@ -163,7 +179,7 @@ export async function POST(request: Request) {
     if (mfaResponse) return mfaResponse;
     const body = await readJson<{
       userId?: string;
-      action?: "block" | "unblock" | "revoke" | "create_gestor" | "create_account" | "update_profile" | "reset_password" | "reset_client_password" | "disable_mfa" | "deactivate" | "reactivate" | "sync_zoho";
+      action?: "block" | "unblock" | "revoke" | "create_gestor" | "create_account" | "update_profile" | "reset_password" | "reset_client_password" | "disable_mfa" | "deactivate" | "reactivate" | "sync_zoho" | "sync_crm";
       role?: string;
       email?: string;
       displayName?: string;
@@ -261,7 +277,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ user: { id, email: maskContactEmail(email), display_name: displayName, role: "coordinador_idc", status: "activo" }, setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(), expiresAt: setup.expiresAt }, { status: 201 });
     }
     if (!body.userId || !body.action) return NextResponse.json({ error: "Faltan datos." }, { status: 400 });
-    if (!["block", "unblock", "revoke", "update_profile", "reset_password", "reset_client_password", "disable_mfa", "deactivate", "reactivate", "sync_zoho"].includes(body.action)) {
+    if (!["block", "unblock", "revoke", "update_profile", "reset_password", "reset_client_password", "disable_mfa", "deactivate", "reactivate", "sync_zoho", "sync_crm"].includes(body.action)) {
       return NextResponse.json({ error: "La acción de cuenta no es válida." }, { status: 400 });
     }
     const statusAction = body.action === "deactivate" || body.action === "reactivate";
@@ -270,6 +286,23 @@ export async function POST(request: Request) {
       ? database.prepare("SELECT id, role, status FROM users WHERE id = ?").get(body.userId) as { id: string; role: string; status: string } | undefined
       : database.prepare("SELECT id, role, status FROM users WHERE id = ? AND role != 'admin_seguridad'").get(body.userId) as { id: string; role: string; status: string } | undefined;
     if (!target) return NextResponse.json({ error: "Usuario no disponible." }, { status: 404 });
+    if (body.action === "sync_crm") {
+      if (target.role !== "cliente" || target.status !== "activo" || !hasCurrentClientConsent(target.id)) {
+        return NextResponse.json({ error: "Solo se sincronizan clientes activos que aceptaron el aviso vigente." }, { status: 409 });
+      }
+      if (!isZohoCrmSyncEnabled() || getZohoTransport() !== "api") {
+        return NextResponse.json({ error: "Activa la sincronización de clientes en Integraciones." }, { status: 409 });
+      }
+      if (!canEnableZohoCrmSync()) return NextResponse.json({ error: "Faltan permisos: reconecta Zoho" }, { status: 409 });
+      let outboxId: string | null = null;
+      withTransaction(() => {
+        outboxId = enqueueZohoCrmOutbox(target.id, "contacto_crm_actualizacion");
+        if (outboxId) auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "sincronizacion_cliente_crm_solicitada", entityType: "user", entityId: target.id });
+      });
+      if (!outboxId) return NextResponse.json({ error: "No fue posible encolar la sincronización de clientes." }, { status: 409 });
+      scheduleZohoDelivery(outboxId);
+      return NextResponse.json({ ok: true, status: "pendiente" });
+    }
     if (body.action === "sync_zoho") {
       if (target.role !== "coordinador_idc" || target.status !== "activo") {
         return NextResponse.json({ error: "Solo se sincronizan Gestores IDC activos." }, { status: 409 });
@@ -336,7 +369,12 @@ export async function POST(request: Request) {
           entityId: target.id,
           metadata: { fields: updates.map(([field]) => field) },
         });
+        if (target.role === "cliente") {
+          const outboxId = enqueueZohoCrmOutbox(target.id, "contacto_crm_actualizacion");
+          if (outboxId) outboxIds.push(outboxId);
+        }
       });
+      for (const outboxId of outboxIds) scheduleZohoDelivery(outboxId);
       return NextResponse.json({ ok: true });
     }
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
@@ -408,6 +446,10 @@ export async function POST(request: Request) {
           const outboxId = enqueueZohoUserOutbox(target.id, "usuario_zoho_baja", now);
           if (outboxId) outboxIds.push(outboxId);
         }
+        if (target.role === "cliente") {
+          const outboxId = enqueueZohoCrmOutbox(target.id, "contacto_crm_baja", now);
+          if (outboxId) outboxIds.push(outboxId);
+        }
         database.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(now, target.id);
         database.prepare("UPDATE password_recovery_codes SET status = 'reemplazado' WHERE user_id = ? AND status = 'activo'").run(target.id);
         database.prepare("UPDATE password_recovery_requests SET status = 'atendida', handled_by = ?, handled_at = ? WHERE lower(email) = lower((SELECT email FROM users WHERE id = ?)) AND status = 'pendiente'").run(actor.id, now, target.id);
@@ -423,6 +465,10 @@ export async function POST(request: Request) {
         database.prepare("UPDATE users SET status = 'activo', updated_at = ? WHERE id = ?").run(now, target.id);
         if (target.role === "coordinador_idc") {
           const outboxId = enqueueZohoUserOutbox(target.id, "usuario_zoho_alta", now);
+          if (outboxId) outboxIds.push(outboxId);
+        }
+        if (target.role === "cliente") {
+          const outboxId = enqueueZohoCrmOutbox(target.id, "contacto_crm_alta", now);
           if (outboxId) outboxIds.push(outboxId);
         }
         auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "reactivacion_cuenta", entityType: "user", entityId: target.id });

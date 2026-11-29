@@ -100,7 +100,7 @@ No inspecciones ni imprimas `.env.local`; deja que Next.js cargue la clave prote
 | Tiempo | Escena y acciones | Qué debe verse |
 |---|---|---|
 | 0:00–0:45 | Presentación del objetivo. Muestra los cuatro perfiles y explica que cada cuenta tiene permisos distintos. | La plataforma de prueba local y el expediente `IDC-DEMO-0001`, sin datos reales. |
-| 0:45–2:30 | **Gate 1 · Registro y captura.** El Cliente acepta el aviso de privacidad, completa la captura y carga R06, R08 y R09. Gestor 1 integra R02–R05; Gestor 2 valida los archivos para mostrar la separación de funciones. | La captura se reutiliza; el portal indica qué requisito falta y quién debe atenderlo. |
+| 0:45–2:30 | **Gate 1 · Registro y captura.** El Cliente acepta el aviso de privacidad v0.2-borrador, completa la captura y carga R06, R08 y R09. Gestor 1 integra R02–R05; Gestor 2 valida los archivos para mostrar la separación de funciones. Una aceptación de v0.1 requiere volver a aceptar la versión vigente. | La captura se reutiliza; el portal indica qué requisito falta y quién debe atenderlo. |
 | 2:30–4:00 | **Gate 2 · Listo para firma.** Gestor 1 revisa los requisitos de IDC y cierra Gate 2 cuando están validados. | Requisitos R01–R09 con estado y responsable; el cliente no ve notas internas. |
 | 4:00–5:00 | **Gate 3 · Cita única de firma.** Gestor 1 genera F-01 y F-02, los imprime para la cita presencial y carga los escaneos. Gestor 2 verifica ambos escaneos. | Firma física y verificación por otro Gestor IDC antes de cerrar. |
 | 5:00–6:00 | **Gate 4 · UVIE e ingreso a CFE.** IDC integra R10 y R11, registra el acuse con medio y número de solicitud y cierra Gate 4. | Dictamen UVIE, expediente ingresado y acuse asociado. |

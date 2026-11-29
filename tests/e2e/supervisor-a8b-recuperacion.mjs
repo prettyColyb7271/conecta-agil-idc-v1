@@ -236,7 +236,7 @@ try {
   const beforeHoneypot = countRecovery();
   const registrationHoneypot = await new Session().post("/api/auth/register", {
     email: "trampa.registro@example.invalid", password, displayName: "Trampa", website: "spam",
-    privacyAccepted: true, privacyVersion: "0.1-borrador",
+    privacyAccepted: true, privacyVersion: "0.2-borrador",
   });
   const recoveryHoneypot = await new Session().post("/api/auth/recovery", { action: "request", email: clientEmail, website: "spam" });
   ok("honeypot responde con normalidad y no guarda solicitudes de cuenta ni recuperación",

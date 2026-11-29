@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageBox, Panel, SmallButton, StatusBadge } from "@/components/ui";
 import type { PublicIntegrationConfiguration } from "@/lib/integrations/public-types";
+import { ZOHO_CRM_CONTACT_SCOPES } from "@/lib/zoho/scopes";
 
 type ZohoOption = { id: string; name: string };
 
@@ -150,6 +151,13 @@ export default function IntegrationSettingsPanel({
     if (result) router.refresh();
   }
 
+  async function toggleCrmSync() {
+    const enabled = !configuration.zoho.crmSyncEnabled;
+    if (enabled && !window.confirm("Solo enciéndelo cuando IDC apruebe el aviso v0.2. ¿Continuar?")) return;
+    const result = await post("zoho_crm_sync", { enabled });
+    if (result) router.refresh();
+  }
+
   async function disconnectZoho() {
     const reason = window.prompt("Motivo: rotacion, mantenimiento, cuenta_desconectada u otro");
     if (!reason) return;
@@ -177,7 +185,9 @@ export default function IntegrationSettingsPanel({
   }
 
   const confirmedScopes = configuration.zoho.confirmedScopes;
-  const missingScopes = configuration.zoho.requiredScopes.filter((scope) => !confirmedScopes.includes(scope));
+  const isCrmScope = (scope: string) => (ZOHO_CRM_CONTACT_SCOPES as readonly string[]).includes(scope);
+  const projectScopes = configuration.zoho.requiredScopes.filter((scope) => !isCrmScope(scope));
+  const missingScopes = projectScopes.filter((scope) => !confirmedScopes.includes(scope));
 
   return (
     <Panel title="Conexiones y credenciales">
@@ -186,6 +196,10 @@ export default function IntegrationSettingsPanel({
           <MessageBox tone="warning">Modo demostración: configuración local desactivada. No se consultan ni modifican credenciales.</MessageBox>
           <section className="space-y-2 rounded border border-slate-200 p-4">
             <h3 className="font-semibold">Sincronizar Gestores IDC con Zoho Projects</h3>
+            <MessageBox tone="info">Disponible en la versión local.</MessageBox>
+          </section>
+          <section className="space-y-2 rounded border border-slate-200 p-4">
+            <h3 className="font-semibold">Sincronizar clientes con Zoho CRM</h3>
             <MessageBox tone="info">Disponible en la versión local.</MessageBox>
           </section>
         </div>
@@ -214,7 +228,10 @@ export default function IntegrationSettingsPanel({
             <MessageBox tone="warning">No revoques el token anterior desde Zoho: en un Self Client eso invalida también el nuevo.</MessageBox>
             <p className="text-sm text-slate-700">
               En Zoho Self Client genera un código con estos permisos exactos, pégalo aquí y selecciona después portal y proyecto:
-              {" "}{configuration.zoho.requiredScopes.join(", ")}.
+              {" "}{projectScopes.join(", ")}.
+            </p>
+            <p className="text-sm text-slate-700">
+              Solo si activaste Zoho CRM: {ZOHO_CRM_CONTACT_SCOPES.join(", ")}.
             </p>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="text-sm font-medium">Client ID
@@ -311,6 +328,23 @@ export default function IntegrationSettingsPanel({
                   ))}
                 />
                 Sincronizar Gestores IDC con Zoho Projects
+              </label>
+            </section>
+            <section id="a12-zoho-crm-sync" className="space-y-3 rounded border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Sincronizar clientes con Zoho CRM</h4>
+                <StatusBadge tone={configuration.zoho.crmSyncEnabled ? "positive" : "info"}>
+                  {configuration.zoho.crmSyncEnabled ? "Activada" : "Apagada"}
+                </StatusBadge>
+              </div>
+              <MessageBox tone="warning">Solo enciéndelo cuando IDC apruebe el aviso v0.2.</MessageBox>
+              <p className="text-sm text-slate-700">Permisos de CRM: {ZOHO_CRM_CONTACT_SCOPES.join(", ")} · {configuration.zoho.canEnableCrmSync ? "Confirmados" : "No confirmados"}</p>
+              {!configuration.zoho.canEnableCrmSync && <MessageBox tone="warning">Faltan permisos: reconecta Zoho</MessageBox>}
+              {configuration.zoho.transport !== "api" && <p className="text-sm text-slate-600">Activa primero el transporte API de Zoho.</p>}
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={configuration.zoho.crmSyncEnabled} onChange={() => void toggleCrmSync()}
+                  disabled={busy || (!configuration.zoho.crmSyncEnabled && (!configuration.zoho.canEnableCrmSync || configuration.zoho.transport !== "api"))} />
+                Sincronizar clientes con Zoho CRM
               </label>
             </section>
           </section>

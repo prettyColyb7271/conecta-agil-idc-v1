@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe la aplicación hasta A13c en la rama local `paso-a13`. A13a está integrada y A13b aprobada; A13c está pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta A12 en la rama local `paso-a12`, pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 ## Figura 3 · Pantallas por perfil
 
@@ -20,7 +20,7 @@ Fuente editable: [`diagramas/figura3-pantallas-por-perfil.mmd`](diagramas/figura
 | `/recuperar/codigo` | Valida un código de un solo uso y permite cambiar la contraseña. |
 | `/definir-contrasena` | Define contraseña desde un enlace temporal de un solo uso. |
 | `/cambiar-contrasena` | Cambia la contraseña de la propia cuenta autenticada. |
-| `/privacidad` | Aviso versionado `0.1-borrador`; aún requiere confirmaciones de IDC y revisión legal. |
+| `/privacidad` | Aviso versionado `0.2-borrador`; aún requiere confirmaciones de IDC y revisión legal. |
 | `/seguridad` | **Mi seguridad** para Cliente, Gestor IDC y administrador: vinculación y estado de MFA. |
 
 El menú del Cliente también incluye un enlace al aviso de privacidad. El registro no habilita una cuenta automáticamente; la solicitud se revisa en la instancia local.
@@ -59,11 +59,11 @@ Menú final: **Inicio · Cuentas · Recuperación de acceso · Seguridad e incid
 | Ruta | Qué permite |
 |---|---|
 | `/admin` | Ver tarjetas de cuentas activas, cobertura MFA, alertas y fallos Zoho; gráficas de inicios de sesión y envíos diarios de 14 días, y cuentas por rol y estado. Solo muestra metadatos agregados, sin folios ni datos del cliente; en demo los datos son de ejemplo. |
-| `/admin/usuarios` | Crear Clientes y administradores de respaldo con enlaces de un solo uso, filtrar cuentas, exportar CSV enmascarado, revisar sesiones y eventos por cuenta, editar datos con OneAuth reciente y consultar/sincronizar el estado de Gestores IDC en Zoho; no muestra contenido de expedientes. |
+| `/admin/usuarios` | Crear Clientes y administradores de respaldo con enlaces de un solo uso, filtrar cuentas, exportar CSV enmascarado, revisar sesiones y eventos por cuenta, editar datos con OneAuth reciente y consultar/sincronizar el estado de Gestores en Projects y de clientes en CRM; no muestra folios de CRM ni contenido de expedientes. |
 | `/admin/recuperacion` | Atender solicitudes y ejecutar las acciones de recuperación permitidas por rol. |
 | `/admin/incidentes` | Revisar alertas derivadas de la bitácora y aplicar acciones de seguridad disponibles. El ciclo completo con responsable, notas y estados de incidente no está implementado. |
 | `/admin/accesos` | Consultar, filtrar y exportar metadatos de auditoría; el menú lo nombra **Auditoría**. |
-| `/admin/integraciones` | Configurar Zoho Projects y Resend, probar conexión, cambiar transporte y habilitar opcionalmente la sincronización de Gestores IDC en modo local. Cambiar el interruptor requiere MFA reciente y los permisos de usuario de Zoho; en demo la sección es solo lectura y muestra "Disponible en la versión local". Los secretos se escriben una sola vez y no se vuelven a mostrar; las pruebas automatizadas usan simuladores locales. |
+| `/admin/integraciones` | Configurar Zoho Projects y Resend, probar conexión, cambiar transporte y habilitar opcionalmente la sincronización de Gestores en Projects y clientes en CRM. Los interruptores requieren MFA reciente y sus permisos respectivos; CRM requiere además aprobación del aviso. En demo es solo lectura. Las imágenes 38 y 39 muestran el interruptor CRM y el estado por cliente con datos ficticios. |
 | `/admin/almacenamiento` | Consultar espacio y metadatos por folio, revisar integridad y crear/verificar respaldos manuales. No muestra rutas de documentos ni contenido; el admin puede editar el destino de respaldos. No ofrece restauración web; migrar a nube aparece desactivado como **Próximamente**. |
 | `/admin/configuracion` | Consultar estado del servidor y metadatos de configuración; es de solo lectura. |
 | `/seguridad` | **Mi seguridad** del administrador, incluido MFA obligatorio cuando así lo indique la configuración. |
