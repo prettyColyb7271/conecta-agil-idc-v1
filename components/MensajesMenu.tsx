@@ -1,0 +1,46 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+export default function MensajesMenu({ role, disabled }: { role: "cliente" | "coordinador_idc"; disabled: boolean }) {
+  const [total, setTotal] = useState<number | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    if (disabled) return;
+    let active = true;
+    async function cargar() {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch("/api/mensajes/no-leidos");
+        if (!response.ok) throw new Error("No fue posible consultar los mensajes.");
+        const data = await response.json() as { expedientes: Array<{ noLeidos: number }> };
+        if (active) {
+          setTotal(data.expedientes.reduce((sum, item) => sum + item.noLeidos, 0));
+          setError(false);
+        }
+      } catch {
+        if (active) setError(true);
+      }
+    }
+    void cargar();
+    const timer = window.setInterval(() => { void cargar(); }, 15000);
+    const actualizar = () => { void cargar(); };
+    document.addEventListener("visibilitychange", actualizar);
+    window.addEventListener("conecta-mensajes-actualizados", actualizar);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", actualizar);
+      window.removeEventListener("conecta-mensajes-actualizados", actualizar);
+    };
+  }, [disabled]);
+  const contenido = <>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16v11H9l-5 4V5Z" /></svg>
+    <span>Mensajes</span>
+    {total !== null && total > 0 && <span className="rounded-full bg-[#10c98a] px-1.5 text-[#0d1f33]">{total}</span>}
+    {error && <span title="No fue posible consultar los mensajes no leídos" aria-label="Contador no disponible">!</span>}
+  </>;
+  if (disabled) return <span aria-disabled="true" title="Primero vincula OneAuth" className="flex items-center gap-2 cursor-not-allowed rounded border border-white/40 px-3 py-1 text-sm text-white/60">{contenido}</span>;
+  return <Link href={role === "cliente" ? "/portal#dudas" : "/gestor#dudas"} className="flex items-center gap-2 rounded border border-white/60 px-3 py-1 text-sm hover:bg-white/10">{contenido}</Link>;
+}

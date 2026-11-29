@@ -145,7 +145,7 @@ export function listActiveResponsables(user: ScopeUser) {
 }
 
 export type GestorPending = {
-  kind: "requisito" | "sin_responsable" | "observado" | "listo_g1";
+  kind: "requisito" | "sin_responsable" | "observado" | "listo_g1" | "mensaje";
   expedienteId: string;
   folio: string;
   requirementCode?: string;
@@ -158,6 +158,22 @@ export function listGestorPendientes(user: ScopeUser, scope: "mine" | "all" = "a
   const assignmentFilter = scope === "mine" ? "AND e.gestor_id = ?" : "";
   const params = scope === "mine" ? [user.id] : [];
   const pending: GestorPending[] = [];
+  const mensajes = database.prepare(`
+    SELECT e.id AS expediente_id, e.folio, MIN(m.created_at) AS desde
+    FROM expedientes e JOIN expediente_mensajes m ON m.expediente_id = e.id
+    WHERE m.autor_rol = 'cliente' ${assignmentFilter}
+      AND m.created_at > COALESCE((
+        SELECT MAX(r.created_at) FROM expediente_mensajes r
+        WHERE r.expediente_id = e.id AND r.autor_rol = 'coordinador_idc'
+      ), '')
+    GROUP BY e.id, e.folio ORDER BY desde
+  `).all(...params) as Array<{ expediente_id: string; folio: string; desde: string }>;
+  for (const item of mensajes) {
+    const minutos = Math.max(0, Math.floor((Date.now() - Date.parse(item.desde)) / 60000));
+    const espera = minutos >= 1440 ? `${Math.floor(minutos / 1440)} d ${Math.floor((minutos % 1440) / 60)} h`
+      : minutos >= 60 ? `${Math.floor(minutos / 60)} h ${minutos % 60} min` : `${minutos} min`;
+    pending.push({ kind: "mensaje", expedienteId: item.expediente_id, folio: item.folio, label: `Mensajes sin responder · espera ${espera}` });
+  }
   const loaded = database.prepare(`
     SELECT e.id AS expediente_id, e.folio, er.requirement_code
     FROM expedientes e JOIN expediente_requirements er ON er.expediente_id = e.id

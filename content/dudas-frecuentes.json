@@ -1,0 +1,8 @@
+[
+  { "pregunta": "[CONFIRMAR con IDC] ¿Cómo completo el registro?", "respuesta": "[CONFIRMAR con IDC] Revisa los datos de tu expediente y consulta al Gestor IDC si necesitas ayuda." },
+  { "pregunta": "[CONFIRMAR con IDC] ¿Qué recibo y consumo necesito?", "respuesta": "[CONFIRMAR con IDC] Revisa el último periodo de tu recibo y el consumo indicado en kWh; consulta al Gestor IDC si tienes dudas." },
+  { "pregunta": "[CONFIRMAR con IDC] ¿Cómo funcionan la firma y la cita única?", "respuesta": "[CONFIRMAR con IDC] El Gestor IDC te indicará qué formatos debes firmar y cómo se coordina la cita única." },
+  { "pregunta": "[CONFIRMAR con IDC] ¿Qué es la UVIE?", "respuesta": "[CONFIRMAR con IDC] Es una unidad de verificación relacionada con la instalación; consulta al Gestor IDC sobre su participación en tu trámite." },
+  { "pregunta": "[CONFIRMAR con IDC] ¿Cuánto tarda CFE?", "respuesta": "[CONFIRMAR con IDC] Los tiempos dependen del trámite y de la respuesta de CFE; consulta el avance con tu Gestor IDC." },
+  { "pregunta": "[CONFIRMAR con IDC] ¿Qué documento me falta?", "respuesta": "[CONFIRMAR con IDC] Revisa la sección Documentos y consulta al Gestor IDC si necesitas aclaraciones." }
+]

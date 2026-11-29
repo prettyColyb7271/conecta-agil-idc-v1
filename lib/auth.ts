@@ -282,9 +282,9 @@ export function auditEvent(input: {
   );
 }
 
-export function withTransaction<T>(work: () => T): T {
+export function withTransaction<T>(work: () => T, mode: "deferred" | "immediate" = "deferred"): T {
   const database = getDatabase();
-  database.exec("BEGIN");
+  database.exec(mode === "immediate" ? "BEGIN IMMEDIATE" : "BEGIN");
   try {
     const result = work();
     database.exec("COMMIT");

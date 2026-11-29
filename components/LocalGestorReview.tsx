@@ -10,6 +10,7 @@ import { etiquetaGate, traducirGateMensaje } from "@/lib/gate-display";
 import { alertaVigenciaOficio } from "@/lib/vigencia-oficio";
 import AlertaVigenciaOficioBanner from "@/components/AlertaVigenciaOficio";
 import { formatoFecha } from "@/lib/fechas";
+import ChatExpediente from "@/components/ChatExpediente";
 
 type Requirement = {
   requirement_code: string;
@@ -185,7 +186,8 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
         fetch("/api/templates").then((response) => response.json()) as Promise<{ templates?: Template[] }>,
       ]);
       setExpedientes(list.expedientes ?? []);
-      setSelId((current) => current || list.expedientes?.[0]?.id || "");
+      const solicitado = new URLSearchParams(window.location.search).get("expediente");
+      setSelId((current) => current || list.expedientes?.find((item) => item.id === solicitado)?.id || list.expedientes?.[0]?.id || "");
       setTemplates(templateData.templates ?? []);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -198,6 +200,11 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
   useEffect(() => {
     const timer = window.setTimeout(() => { void cargarPendientes(); }, 0);
     return () => window.clearTimeout(timer);
+  }, [cargarPendientes]);
+  useEffect(() => {
+    const actualizar = () => { void cargarPendientes(); };
+    window.addEventListener("conecta-mensajes-actualizados", actualizar);
+    return () => window.removeEventListener("conecta-mensajes-actualizados", actualizar);
   }, [cargarPendientes]);
   // Al llegar desde un pendiente: lleva la vista al requisito y lo resalta.
   useEffect(() => {
@@ -392,6 +399,7 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
 
   function irAPendiente(item: Pending) {
     if (item.expedienteId !== selId) seleccionarExpediente(item.expedienteId);
+    if (item.kind === "mensaje") window.setTimeout(() => document.getElementById("dudas")?.scrollIntoView({ behavior: "smooth" }), 50);
     if (item.requirementCode) {
       setGrupo(item.requirementCode.startsWith("U") ? "U" : "R");
       setFiltro("todos");
@@ -447,6 +455,7 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
 
   return (
     <>
+      {selId && <ChatExpediente key={selId} expedienteId={selId} role="coordinador_idc" />}
       <Panel title="Revisión del expediente">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <label className="text-xs font-bold">

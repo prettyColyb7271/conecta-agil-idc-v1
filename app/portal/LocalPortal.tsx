@@ -13,6 +13,7 @@ import { traducirGateMensaje } from "@/lib/gate-display";
 import { formatoFecha } from "@/lib/fechas";
 import { AVISO_RESUMEN, AVISO_VERSION } from "@/lib/privacidad";
 import OptionalMfaPrompt from "@/components/OptionalMfaPrompt";
+import ChatExpediente from "@/components/ChatExpediente";
 
 type Props = {
   expediente: {
@@ -109,6 +110,7 @@ export default function LocalPortal({ expediente, review }: Props) {
   );
 
   return (
+    <>
     <PortalInicio
       folio={expediente.folio}
       tramite={tramite}
@@ -118,5 +120,7 @@ export default function LocalPortal({ expediente, review }: Props) {
       modoDemo={false}
       extra={extra}
     />
+    <ChatExpediente expedienteId={expediente.id} role="cliente" />
+    </>
   );
 }

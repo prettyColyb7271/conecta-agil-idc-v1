@@ -7,6 +7,7 @@ import { ReactNode, useEffect, useSyncExternalStore } from "react";
 import { ROLE_LABEL, Role } from "@/data/mock";
 import { clearSession, useSession } from "@/lib/session";
 import NotificationsBell from "@/components/NotificationsBell";
+import MensajesMenu from "@/components/MensajesMenu";
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
   cliente: [
@@ -123,6 +124,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                 </Link>
               );
             })}
+            {localMode && (role === "cliente" || role === "coordinador_idc") && <MensajesMenu role={role} disabled={navigationDisabled} />}
           </nav>
           {role === "cliente" && (
             <Link href="/privacidad" className="mt-2 text-sm font-semibold underline md:mt-auto">Aviso de privacidad</Link>

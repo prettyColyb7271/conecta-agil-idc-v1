@@ -1,0 +1,140 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MessageBox, Panel, SmallButton, StatusBadge } from "@/components/ui";
+import preguntas from "@/content/dudas-frecuentes.json";
+import { formatoFechaHora } from "@/lib/fechas";
+
+type Role = "cliente" | "coordinador_idc";
+type Mensaje = { id: string; autor_rol: Role; autor_nombre: string; cuerpo: string; created_at: string; otro_leyo: boolean };
+type Respuesta = { mensajes?: Mensaje[]; mensaje?: Mensaje; error?: string };
+const sinMarca = (texto: string) => texto.replace("[CONFIRMAR con IDC] ", "");
+const inicio = "1970-01-01T00:00:00.000Z";
+
+export default function ChatExpediente({ expedienteId, role }: { expedienteId: string; role: Role }) {
+  const [mensajes, setMensajes] = useState<Mensaje[]>([]);
+  const [texto, setTexto] = useState("");
+  const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [noLeidos, setNoLeidos] = useState(0);
+  const cursor = useRef(inicio);
+  const abierto = useRef(false);
+  const consultando = useRef(false);
+  const activo = useRef(true);
+  const url = `/api/expedientes/${encodeURIComponent(expedienteId)}/mensajes`;
+
+  const cargar = useCallback(async () => {
+    if (document.visibilityState !== "visible" || consultando.current) return;
+    consultando.current = true;
+    try {
+      const primera = !abierto.current;
+      if (primera) {
+        const contadorResponse = await fetch("/api/mensajes/no-leidos");
+        if (!contadorResponse.ok) throw new Error("No fue posible consultar los mensajes no leídos.");
+        const contador = await contadorResponse.json() as { expedientes: Array<{ expedienteId: string; noLeidos: number }> };
+        if (activo.current) setNoLeidos(contador.expedientes.find((item) => item.expedienteId === expedienteId)?.noLeidos ?? 0);
+      }
+      const response = await fetch(primera ? url : `${url}?desde=${encodeURIComponent(cursor.current)}`);
+      const data = await response.json() as Respuesta;
+      if (!response.ok || !Array.isArray(data.mensajes)) throw new Error(data.error ?? "No fue posible consultar los mensajes.");
+      if (!activo.current) return;
+      const nuevos = data.mensajes;
+      if (nuevos.length) {
+        cursor.current = nuevos[nuevos.length - 1].created_at;
+        setMensajes((previos) => {
+          const ids = new Set(previos.map((item) => item.id));
+          return [...previos, ...nuevos.filter((item) => !ids.has(item.id))];
+        });
+      }
+      abierto.current = true;
+      if (primera || nuevos.some((item) => item.autor_rol !== role)) {
+        const leidos = await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "leer" }) });
+        if (!leidos.ok) throw new Error("No fue posible marcar los mensajes como leídos.");
+        if (activo.current) {
+          setNoLeidos(0);
+          window.dispatchEvent(new Event("conecta-mensajes-actualizados"));
+        }
+      }
+      if (activo.current) setError("");
+    } catch (causa) {
+      if (activo.current) setError(causa instanceof Error ? causa.message : "No fue posible consultar los mensajes.");
+    } finally {
+      consultando.current = false;
+    }
+  }, [expedienteId, role, url]);
+
+  useEffect(() => {
+    activo.current = true;
+    const inicial = window.setTimeout(() => { void cargar(); }, 0);
+    const timer = window.setInterval(() => { void cargar(); }, 15000);
+    const visible = () => { if (document.visibilityState === "visible") void cargar(); };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      activo.current = false;
+      window.clearTimeout(inicial);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [cargar]);
+
+  async function enviar() {
+    if (enviando || !texto.trim()) return;
+    const sensible = /[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}/i.test(texto) ||
+      /[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d/i.test(texto) || /(^|\D)\d{18}(?!\d)/.test(texto);
+    if (sensible && !window.confirm("Parece que escribiste un RFC/CURP/CLABE. ¿Seguro que quieres enviarlo por aquí?")) return;
+    setEnviando(true);
+    setError("");
+    try {
+      const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cuerpo: texto }) });
+      const data = await response.json() as Respuesta;
+      if (!response.ok) throw new Error(data.error ?? "No fue posible enviar el mensaje.");
+      setTexto("");
+      window.dispatchEvent(new Event("conecta-mensajes-actualizados"));
+      await cargar();
+    } catch (causa) {
+      setError(causa instanceof Error ? causa.message : "No fue posible enviar el mensaje.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div id="dudas">
+      <Panel title={<span>{role === "cliente" ? "Dudas sobre tu expediente" : "Dudas del cliente"} {noLeidos > 0 && <StatusBadge>{noLeidos} sin leer</StatusBadge>}</span>}>
+        {role === "cliente" && <div className="mb-3 space-y-2">{preguntas.map((item) => (
+          <details key={item.pregunta} className="rounded bg-white p-2 text-sm">
+            <summary className="cursor-pointer font-bold">{sinMarca(item.pregunta)}</summary>
+            <p className="mt-1">{sinMarca(item.respuesta)}</p>
+          </details>
+        ))}</div>}
+        <div role="log" aria-live="polite" aria-label="Mensajes del expediente" className="max-h-96 space-y-2 overflow-y-auto">
+          {mensajes.map((mensaje) => (
+            <div key={mensaje.id} className={`flex ${mensaje.autor_rol === role ? "justify-end" : "justify-start"}`}>
+              <div className="max-w-[85%] rounded bg-white p-2 text-sm">
+                <p className="text-xs font-bold">{mensaje.autor_rol === "cliente" ? "Cliente" : "IDC"} · {mensaje.autor_nombre} · {formatoFechaHora(mensaje.created_at)}</p>
+                <p className="whitespace-pre-wrap break-words">{mensaje.cuerpo}</p>
+                {mensaje.autor_rol === role && <p className="text-xs">{mensaje.otro_leyo ? "Leído" : "Enviado"}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm font-bold">No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.</p>
+        {role === "coordinador_idc" && <label className="mt-2 block text-sm font-bold">Respuesta rápida
+          <select className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" defaultValue="" onChange={(event) => { if (event.target.value) setTexto(event.target.value); event.target.value = ""; }}>
+            <option value="">Selecciona una respuesta</option>
+            {preguntas.map((item) => <option key={item.pregunta} value={sinMarca(item.respuesta)}>{sinMarca(item.pregunta)}</option>)}
+          </select>
+        </label>}
+        <form className="mt-2 space-y-2" onSubmit={(event) => { event.preventDefault(); void enviar(); }}>
+          <label className="block text-sm font-bold">Mensaje
+            <textarea value={texto} onChange={(event) => setTexto(event.target.value)} onKeyDown={(event) => { if (event.ctrlKey && event.key === "Enter") { event.preventDefault(); void enviar(); } }}
+              rows={3} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" />
+          </label>
+          <p className="text-xs">{[...texto].length} / 2000</p>
+          {error && <MessageBox tone="error">{error}</MessageBox>}
+          <SmallButton type="submit" disabled={enviando || !texto.trim()}>{enviando ? "Enviando…" : "Enviar"}</SmallButton>
+        </form>
+      </Panel>
+    </div>
+  );
+}
