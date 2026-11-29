@@ -13,6 +13,32 @@ export function PageHeading({ title, description, badge }: { title: string; desc
   );
 }
 
+export function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="text-sm font-bold text-[#0d1f33]">{children}</h2>;
+}
+
+export function MetaCard({ titulo, hoy, meta, color, leyenda = "Hoy → Meta", descripcion }: {
+  titulo: string;
+  hoy: string;
+  meta: string;
+  color: string;
+  leyenda?: string;
+  descripcion?: string;
+}) {
+  return (
+    <div className="rounded-xl border-2 bg-white p-3 text-[#0d1f33]" style={{ borderColor: color }}>
+      <p className="text-sm font-bold leading-tight">{titulo}</p>
+      <div className="mt-2 flex items-end gap-2">
+        <span className="text-2xl font-extrabold text-slate-500">{hoy}</span>
+        <span aria-hidden className="pb-1 text-slate-400">→</span>
+        <span className="text-3xl font-extrabold" style={{ color }}>{meta}</span>
+      </div>
+      <p className="text-[11px] text-slate-500">{leyenda}</p>
+      {descripcion && <p className="mt-1 text-xs text-slate-600">{descripcion}</p>}
+    </div>
+  );
+}
+
 export function Panel({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="min-w-0 overflow-hidden rounded-lg border border-[#8fb0d1] shadow-sm">

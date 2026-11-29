@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe la aplicación hasta A11 en la rama local `paso-a11`, basada en `desarrollo` (`23deb80`) y pendiente de revisión; no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta A13a en la rama local `paso-a13`, basada en `desarrollo` (`b42f39e`) y pendiente de revisión; no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 ## Figura 3 · Pantallas por perfil
 
@@ -31,12 +31,12 @@ Menú: **Inicio · Formatos CFE · Mi cuenta · Mi seguridad**.
 
 | Ruta | Qué permite |
 |---|---|
-| `/portal` | Consultar expediente y avance, aceptar el aviso, completar datos y ver requisitos/observaciones para el cliente. No recibe notas internas IDC. |
+| `/portal` | Consultar expediente y avance, aceptar el aviso, completar datos y ver requisitos/observaciones para el cliente. Muestra las metas del programa en local y demo, aun sin expediente; no recibe notas internas IDC. |
 | `/portal/formatos` | Consultar documentos y formatos, aportar los archivos permitidos y revisar el reproceso CFE con los 11 documentos en orden. |
 | `/cuenta` | Consultar/actualizar datos de contacto propios. |
 | `/seguridad` | Consultar o administrar MFA propio según las reglas del rol. |
 
-El aviso de vigencia aparece cuando corresponde hasta cerrar Gate 6. En modo local, la pantalla no presenta las metas ilustrativas del anteproyecto como resultados.
+El aviso de vigencia aparece cuando corresponde hasta cerrar Gate 6. En modo local, una nota identifica las cifras como metas del reto, no resultados del expediente.
 
 ## Gestor IDC
 

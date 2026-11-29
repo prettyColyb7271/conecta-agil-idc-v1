@@ -119,7 +119,7 @@ export default function AuthShell({ children, logo = "/logo_blanco.png" }: { chi
         {/* Derecha: formulario */}
         <section className={`flex flex-col items-center ${rightText}`}>{children}</section>
       </div>
-      <footer className="pb-4 text-center text-sm">
+      <footer className={`pb-4 text-center text-sm ${rightText}`}>
         <Link href="/privacidad" className="font-semibold underline">Aviso de privacidad</Link>
       </footer>
     </main>

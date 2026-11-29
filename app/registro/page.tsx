@@ -6,6 +6,7 @@ import AuthShell, { inputCls } from "@/components/AuthShell";
 import { usePrefs } from "@/components/prefs";
 import { CORREO_SOLICITUDES } from "@/data/mock";
 import { AVISO_VERSION } from "@/lib/privacidad";
+import { MessageBox } from "@/components/ui";
 
 const label = "mb-1 block text-center text-xs font-semibold";
 const LOCAL_MODE = process.env.NEXT_PUBLIC_MODO === "local";
@@ -85,7 +86,7 @@ export default function RegistroPage() {
           <div>
             <label className={label}>{t.password}:</label>
             <input name="password" type="password" minLength={LOCAL_MODE ? 12 : 8} className={inputCls} placeholder={t.password} required />
-            {LOCAL_MODE && <p className="mt-1 text-xs text-slate-600">En modo local, usa al menos 12 caracteres.</p>}
+            {LOCAL_MODE && <p className="mt-1 rounded bg-[#0d1f33] px-2 py-1 text-xs text-white">En modo local, usa al menos 12 caracteres.</p>}
           </div>
           <div>
             <label className={label}>{t.confirm}:</label>
@@ -142,7 +143,7 @@ export default function RegistroPage() {
           <p><Link href="/privacidad" className="font-semibold underline">Leer el aviso de privacidad</Link></p>
         </div>
 
-        {error && <p className="text-center text-sm font-bold text-red-500" role="alert">{error}</p>}
+        {error && <MessageBox tone="error">{error}</MessageBox>}
         {sent && <p className="text-center text-sm font-bold" role="status">{t.sent}</p>}
 
         <div className="flex flex-wrap items-center justify-center gap-4">

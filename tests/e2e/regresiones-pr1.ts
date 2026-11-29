@@ -45,7 +45,9 @@ assert.equal(encabezadoGate(avance(8), "listo"), "Expediente cerrado");
 assert.equal(sumarMesesCalendario("2026-01-31T12:30:00.000Z", 1).toISOString(), "2026-02-28T12:30:00.000Z");
 assert.equal(sumarMesesCalendario("2024-01-31T00:00:00.000Z", 1).toISOString(), "2024-02-29T00:00:00.000Z");
 assert.equal(sumarMesesCalendario("2024-02-29T00:00:00.000Z", 12).toISOString(), "2025-02-28T00:00:00.000Z");
-assert.equal(formatoFecha("2026-12-02T00:00:00.000Z"), "02/12/2026");
+assert.equal(formatoFecha("2026-11-28T03:30:00.000Z"), "27/11/2026");
+assert.equal(formatoFecha("2026-11-27"), "27/11/2026");
+assert.equal(formatoFecha("2026-12-02T00:00:00.000Z"), "01/12/2026");
 assert.equal(formatoFecha("2024-02-29"), "29/02/2024");
 
 assert.equal(etiquetaGate("G3"), "Gate 4 · UVIE e ingreso a CFE");

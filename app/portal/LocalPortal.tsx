@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import PortalInicio, { type Aviso } from "./PortalClient";
+import PortalInicio, { MetasPrograma, type Aviso } from "./PortalClient";
 import { TRAMITE_FV_MT, TRAMITE_FV_MT_LABEL } from "@/lib/etapas";
 import { documentosDelCliente, type RequisitoCliente } from "@/lib/portal-cliente";
 import { gateActual, semaforoExpediente } from "@/lib/semaforo";
@@ -32,7 +32,12 @@ export default function LocalPortal({ expediente, review }: Props) {
   const [avisoLeido, setAvisoLeido] = useState(false);
   const [aceptandoAviso, setAceptandoAviso] = useState(false);
   const [errorAviso, setErrorAviso] = useState("");
-  if (!expediente) return <Panel title="Mi expediente"><p className="text-sm">Aún no tienes expediente asignado.</p></Panel>;
+  if (!expediente) return (
+    <>
+      <Panel title="Mi expediente"><p className="text-sm">Aún no tienes expediente asignado.</p></Panel>
+      <MetasPrograma modoDemo={false} />
+    </>
+  );
   const current = expediente;
   const requiereAviso = current.privacy_accepted_version !== AVISO_VERSION;
 

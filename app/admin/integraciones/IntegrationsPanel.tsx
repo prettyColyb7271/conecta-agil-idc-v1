@@ -47,7 +47,7 @@ function formatTime(value: string | null) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
     ? null
-    : new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(parsed);
+    : new Intl.DateTimeFormat("es-MX", { timeZone: "America/Hermosillo", hour: "2-digit", minute: "2-digit" }).format(parsed);
 }
 
 export default function IntegrationsPanel({ transport, entries, projects, configuration, example }: {

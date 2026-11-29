@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AuthShell, { inputLgCls } from "@/components/AuthShell";
+import { MessageBox } from "@/components/ui";
 import { usePrefs } from "@/components/prefs";
 import { setSession } from "@/lib/session";
 import type { Role } from "@/data/mock";
@@ -87,7 +88,7 @@ export default function LoginPage() {
         {!mfaPending && <><input name="usuario" className={inputLgCls} placeholder={t.user} autoComplete="username" />
         <input name="password" className={inputLgCls} type="password" placeholder={t.password} autoComplete="current-password" /></>}
         {mfaPending && <input name="mfaCode" className={inputLgCls} inputMode="numeric" pattern="[0-9a-fA-F]{6,12}" placeholder="Código MFA o respaldo" autoComplete="one-time-code" autoFocus />}
-        {error && <p className="text-center text-sm font-bold text-red-600" role="alert">{error}</p>}
+        {error && <MessageBox tone="error">{error}</MessageBox>}
 
         <div className="grid grid-cols-2 gap-3">
           <Link

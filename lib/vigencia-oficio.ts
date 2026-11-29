@@ -22,7 +22,7 @@ export function nivelAlertaOficio(diasRestantes: number): AlertaVigenciaOficio["
 }
 
 export function textoAlertaVigenciaOficio(alerta: AlertaVigenciaOficio, esGestor = false): string {
-  const fecha = formatoFecha(alerta.venceAt);
+  const fecha = formatoFecha(alerta.venceAt.slice(0, 10));
   if (esGestor) {
     return alerta.diasRestantes < 0
       ? `Oficio CFE vencido hace ${Math.abs(alerta.diasRestantes)} días · ${fecha}`

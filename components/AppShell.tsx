@@ -39,11 +39,13 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
 const ADDRESS = "Tepic 46, Palo Verde, 83280, Hermosillo, Sonora, México.";
 
 function formatNow(d: Date) {
-  const wd = d.toLocaleDateString("es-MX", { weekday: "long" });
-  const month = d.toLocaleDateString("es-MX", { month: "long" });
-  const day = d.toLocaleDateString("es-MX", { day: "2-digit" });
-  const time = d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
-  return `${wd.charAt(0).toUpperCase() + wd.slice(1)} ${month} ${day} del ${d.getFullYear()} a las ${time}`;
+  const timeZone = "America/Hermosillo";
+  const wd = d.toLocaleDateString("es-MX", { timeZone, weekday: "long" });
+  const month = d.toLocaleDateString("es-MX", { timeZone, month: "long" });
+  const day = d.toLocaleDateString("es-MX", { timeZone, day: "2-digit" });
+  const year = d.toLocaleDateString("es-MX", { timeZone, year: "numeric" });
+  const time = d.toLocaleTimeString("es-MX", { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
+  return `${wd.charAt(0).toUpperCase() + wd.slice(1)} ${month} ${day} del ${year} a las ${time}`;
 }
 
 // Reloj que se actualiza cada 30 s. null en el servidor y antes de montar.
@@ -154,7 +156,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
           </button>
         </aside>
 
-        <main className="flex-1 space-y-3 p-4">{children}</main>
+        <main className="flex-1 space-y-3 p-4 text-[#0d1f33]">{children}</main>
       </div>
     </div>
   );

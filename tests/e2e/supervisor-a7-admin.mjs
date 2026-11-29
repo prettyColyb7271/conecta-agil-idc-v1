@@ -569,6 +569,12 @@ try {
   const demoPages = await Promise.all(demoPaths.map((route) => fetch(`${base}${route}`)));
   ok("las cinco pantallas administrativas en demo responden sin SQLite", demoPages.every((response) => response.status === 200));
   const demoBodies = await Promise.all(demoPages.map((response) => response.text()));
+  const demoPortal = await fetch(`${base}/portal`).then((response) => response.text());
+  const demoGestor = await fetch(`${base}/gestor`).then((response) => response.text());
+  ok("A13a: cliente y gestor demo comparten línea base y metas sin SQLite",
+    [demoPortal, demoGestor].every((body) => body.includes("≤ 4.5") && body.includes("≥ 90%") &&
+      body.includes("&lt; 5 min") && body.includes("1 día")) &&
+    demoPortal.includes("Metas del programa") && !fs.existsSync(path.join(demoDir, "conecta-agil.sqlite")));
   ok("las cinco pantallas demo identifican los datos de ejemplo", demoBodies.every((body) => body.includes("Ejemplo")));
   ok("Inicio demo no muestra el rol histórico inactivo y los datos MFA son coherentes",
     !demoBodies[0].includes("Rol histórico inactivo") &&

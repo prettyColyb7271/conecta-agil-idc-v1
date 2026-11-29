@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Dot, ESTATUS_LABEL, Panel, SmallButton } from "@/components/ui";
+import { Dot, ESTATUS_LABEL, MetaCard, Panel, SmallButton } from "@/components/ui";
 import type { Estatus } from "@/data/mock";
 import { ETAPAS } from "@/lib/etapas";
 import type { AlertaVigenciaOficio } from "@/lib/vigencia-oficio";
@@ -74,15 +74,7 @@ export default function GestorInicio({ proyectos, pendientes, datosReales = fals
         <Panel title="Indicadores del reto (línea base y meta)">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {(datosDemo?.metas ?? []).map((m) => (
-              <div key={m.titulo} className="rounded-xl border-2 bg-white p-3" style={{ borderColor: m.color }}>
-                <p className="text-sm font-bold leading-tight">{m.titulo}</p>
-                <div className="mt-2 flex items-end gap-2">
-                  <span className="text-2xl font-extrabold text-slate-500">{m.hoy}</span>
-                  <span aria-hidden className="pb-1 text-slate-400">→</span>
-                  <span className="text-3xl font-extrabold" style={{ color: m.color }}>{m.meta}</span>
-                </div>
-                <p className="text-[11px] text-slate-500">Hoy → Meta</p>
-              </div>
+              <MetaCard key={m.titulo} {...m} />
             ))}
           </div>
         </Panel>

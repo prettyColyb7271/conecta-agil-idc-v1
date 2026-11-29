@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import AuthShell, { inputCls } from "@/components/AuthShell";
+import { MessageBox } from "@/components/ui";
 
 const LOCAL_MODE = process.env.NEXT_PUBLIC_MODO === "local";
 const MESSAGE = "Si la cuenta existe, un Gestor IDC o el administrador entregará un enlace por un medio verificado.";
@@ -48,8 +49,8 @@ export default function RecuperarPage() {
         <label className="block text-sm font-semibold">Correo
           <input name="email" type="email" required autoComplete="email" className={inputCls} />
         </label>
-        {error && <p role="alert" className="text-sm font-bold text-red-600">{error}</p>}
-        {message && <p role="status" className="rounded bg-emerald-50 p-3 text-sm">{message}</p>}
+        {error && <MessageBox tone="error">{error}</MessageBox>}
+        {message && <MessageBox tone="success">{message}</MessageBox>}
         <button disabled={busy} className="w-full rounded bg-[#0f2540] px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? "Enviando…" : "Solicitar recuperación"}</button>
         <p className="text-center text-sm"><Link href="/recuperar/codigo" className="font-semibold underline">Tengo un código de recuperación</Link></p>
         <p className="text-center text-sm"><Link href="/" className="underline">Volver al inicio de sesión</Link></p>

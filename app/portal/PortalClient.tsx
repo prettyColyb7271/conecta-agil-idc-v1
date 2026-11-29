@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Dot, ESTATUS_LABEL, Panel, SmallButton } from "@/components/ui";
+import { Dot, ESTATUS_LABEL, MetaCard, Panel, SectionTitle, SmallButton } from "@/components/ui";
 import { GATES, expediente as expedienteDemo, notificaciones as notificacionesDemo, pendientes as pendientesDemo, procesos as procesosDemo, type Estatus } from "@/data/mock";
 import { ETAPAS } from "@/lib/etapas";
+import { metas } from "@/lib/metas";
 
 export type Aviso = { id: string; titulo: string; archivo: string; urgente: boolean; hora?: string; href?: string };
 export type Proceso = { id: string; nombre: string; archivo: string; estatus: Estatus; detalle: string; gate: number };
@@ -19,6 +20,18 @@ type Props = {
   // Contenido extra bajo el encabezado (por ejemplo, el aviso de privacidad en modo local).
   extra?: ReactNode;
 };
+
+export function MetasPrograma({ modoDemo }: { modoDemo: boolean }) {
+  return (
+    <div className="space-y-2">
+      <SectionTitle>Metas del programa</SectionTitle>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {metas.slice(0, 3).map((meta) => <MetaCard key={meta.titulo} {...meta} />)}
+      </div>
+      {!modoDemo && <p className="text-xs text-[#0d1f33]">Son las metas del reto, no resultados de tu expediente</p>}
+    </div>
+  );
+}
 
 export default function PortalInicio({
   folio = expedienteDemo.folio,
@@ -38,32 +51,14 @@ export default function PortalInicio({
   return (
     <>
       {/* Expediente + indicadores */}
-      <div className={modoDemo ? "grid gap-3 lg:grid-cols-[minmax(220px,1fr)_3fr]" : "grid gap-3"}>
+      <div className="grid gap-3 lg:grid-cols-[minmax(220px,1fr)_3fr]">
         <Panel title="Mi expediente">
           <p className="text-sm"><b>Folio:</b> {folio}</p>
           <p className="mt-2 text-sm"><b>Tipo de Trámite:</b></p>
           <p className="text-sm">{tramite}</p>
         </Panel>
 
-        {modoDemo && (
-          <div className="space-y-2">
-            <h2 className="text-sm font-bold">Metas del proyecto</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {expedienteDemo.kpis.map((k) => (
-                <div key={k.titulo} className="rounded-xl border-2 bg-white p-3 text-[#0d1f33]" style={{ borderColor: k.color }}>
-                  <div className="flex items-center gap-2">
-                    <span className="h-4 w-4 rounded-full" style={{ background: k.color }} aria-hidden />
-                    <p className="text-sm font-bold leading-tight">{k.titulo}</p>
-                  </div>
-                  <div className="mt-2 flex items-end gap-2">
-                    <span className="text-4xl font-extrabold">Meta: {k.valor}</span>
-                    <span className="pb-1 text-[11px] leading-tight text-slate-500">{k.nota}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <MetasPrograma modoDemo={modoDemo} />
       </div>
 
       {extra}

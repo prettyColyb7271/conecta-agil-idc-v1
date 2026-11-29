@@ -1,6 +1,7 @@
 // Datos de ejemplo. Más adelante vendrán de Supabase con esta misma forma.
 
 import { ETAPAS, TRAMITE_FV_MT_LABEL } from "@/lib/etapas";
+export { metas } from "@/lib/metas";
 
 // Roles según ESPECIFICACION_PILOTO_MT_FV.md §2
 export type Role = "cliente" | "gestor_tramites_cfe" | "coordinador_idc" | "admin_seguridad";
@@ -19,11 +20,6 @@ export const GATES = ETAPAS.map((etapa, index) => ({ n: index + 1, code: etapa.c
 export const expediente = {
   folio: "IDC-2026-021",
   tramite: TRAMITE_FV_MT_LABEL,
-  kpis: [
-    { color: "#7c4dff", valor: "4.5", titulo: "Semanas a Energización", nota: "Límite máximo desde obra terminada" },
-    { color: "#2563eb", valor: "90%", titulo: "Aceptación inicial", nota: "Aprobación al primer ingreso CFE" },
-    { color: "#10b981", valor: "< 5", titulo: "Minutos de Consulta", nota: "Visibilidad inmediata de estatus" },
-  ],
 };
 
 export const notificaciones = [
@@ -83,14 +79,6 @@ export const camposFormato: { id: string; label: string; requerido?: boolean }[]
 
 // Correo de solicitudes desde variable de entorno (NEXT_PUBLIC_CONTACTO_IDC), nunca escrito en el código
 export const CORREO_SOLICITUDES = process.env.NEXT_PUBLIC_CONTACTO_IDC ?? "";
-
-// Línea base y meta del reto (cifras del anteproyecto, no son mediciones)
-export const metas = [
-  { titulo: "Semanas a energización", hoy: "9", meta: "≤ 4.5", color: "#7c4dff" },
-  { titulo: "Aceptación al primer ingreso", hoy: "50%", meta: "≥ 90%", color: "#2563eb" },
-  { titulo: "Consulta de estatus", hoy: "1 día", meta: "< 5 min", color: "#10b981" },
-  { titulo: "Horas de gestión por semana", hoy: "12 h", meta: "≤ 6 h", color: "#f59e0b" },
-];
 
 // Ilustrativo
 export const tendencia = [

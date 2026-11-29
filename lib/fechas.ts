@@ -19,7 +19,7 @@ export function formatoFecha(fecha: string | Date): string {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-    timeZone: "UTC",
+    timeZone: typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? "UTC" : "America/Hermosillo",
   }).format(date);
 }
 
