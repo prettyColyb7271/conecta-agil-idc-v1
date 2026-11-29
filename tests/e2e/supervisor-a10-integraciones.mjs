@@ -37,6 +37,9 @@ const scopes = [
   "ZohoProjects.portals.READ",
   "ZohoProjects.projects.READ",
   "ZohoProjects.tasks.ALL",
+  "ZohoProjects.users.READ",
+  "ZohoProjects.users.CREATE",
+  "ZohoProjects.users.DELETE",
 ];
 let oauthScopeMode = "full";
 let simulator;
@@ -131,7 +134,9 @@ async function startSimulator() {
       if (form.grant_type === "authorization_code") {
         const tokenResponse = { refresh_token: sentinel.refreshTokenPlatform };
         if (oauthScopeMode !== "omitted") {
-          tokenResponse.scope = (oauthScopeMode === "incomplete" ? scopes.slice(0, -1) : scopes).join(",");
+          tokenResponse.scope = (oauthScopeMode === "incomplete"
+            ? scopes.filter((scope) => scope !== "ZohoProjects.tasks.ALL")
+            : scopes).join(",");
         }
         response.end(JSON.stringify(tokenResponse));
         return;

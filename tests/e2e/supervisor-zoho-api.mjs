@@ -129,9 +129,9 @@ function insertOutboxRow(expedienteId, eventType, snapshot, status, zohoId, crea
   const id = crypto.randomUUID();
   try {
     db.prepare(`
-      INSERT INTO outbox (id, event_type, expediente_id, payload_json, status, attempts, zoho_id, created_at)
-      VALUES (?, ?, ?, ?, ?, 0, ?, ?)
-    `).run(id, eventType, expedienteId, JSON.stringify(snapshot), status, zohoId, createdAt);
+      INSERT INTO outbox (id, event_type, entity_type, entity_id, expediente_id, payload_json, status, attempts, zoho_id, created_at)
+      VALUES (?, ?, 'expediente', ?, ?, ?, ?, 0, ?, ?)
+    `).run(id, eventType, expedienteId, expedienteId, JSON.stringify(snapshot), status, zohoId, createdAt);
   } finally {
     db.close();
   }
@@ -352,7 +352,7 @@ try {
   server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(appPort)], { cwd: root, env, stdio: "ignore" });
   await waitFor(async () => (await fetch(`${base}/api/health`).then((response) => response.ok).catch(() => false)), "No inició el servidor aislado del simulador Zoho.");
   const health = await fetch(`${base}/api/health`).then((response) => response.json());
-  ok("servidor del simulador A4 usa schemaVersion 13", health.schemaVersion === 13);
+  ok("servidor del simulador A4 usa schemaVersion 14", health.schemaVersion === 14);
 
   const client = await login("cliente.demo@example.invalid", seeded.password);
   const manager = await login("coordinador.demo@example.invalid", seeded.password);

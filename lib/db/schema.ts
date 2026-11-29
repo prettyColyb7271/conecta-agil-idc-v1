@@ -23,7 +23,8 @@ export const TABLE_COLUMNS: Record<TableName, readonly string[]> = {
   password_recovery_requests: ["id", "email", "status", "requested_at", "handled_by", "handled_at", "account_exists"],
   password_recovery_codes: ["id", "request_id", "user_id", "code_hash", "expires_at", "attempts", "status", "created_at", "used_at"],
   recovery_rate_limits: ["id", "scope", "key_hash", "window_start", "attempts"],
-  outbox: ["id", "event_type", "expediente_id", "payload_json", "status", "attempts", "last_error", "last_attempt_at", "zoho_id", "created_at"],
+  outbox: ["id", "event_type", "entity_type", "entity_id", "expediente_id", "payload_json", "status", "attempts", "last_error", "last_attempt_at", "zoho_id", "created_at"],
+  zoho_user_sync: ["user_id", "zoho_user_id", "status", "last_error", "synced_at", "updated_at"],
   integration_settings: ["key", "value", "updated_by", "updated_at"],
 };
 
@@ -51,6 +52,7 @@ export const TABLE_PRIMARY_KEYS: Record<TableName, string> = {
   password_recovery_codes: "id",
   recovery_rate_limits: "id",
   outbox: "id",
+  zoho_user_sync: "user_id",
   integration_settings: "key",
 };
 

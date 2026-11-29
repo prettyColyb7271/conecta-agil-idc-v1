@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { PublicIntegrationConfiguration, PublicSettingStatus } from "./public-types";
-import { canEnableZohoApi, getIntegrationSetting, getIntegrationValue, getEmailTransport, getZohoScopeState, getZohoTransport, invalidateIntegrationSettingsCache } from "./settings";
+import { canEnableZohoApi, canEnableZohoManagerSync, getIntegrationSetting, getIntegrationValue, getEmailTransport, getZohoScopeState, getZohoTransport, invalidateIntegrationSettingsCache, isZohoManagerSyncEnabled } from "./settings";
 import { requiredZohoScopes } from "./zoho";
 
 function status(key: Parameters<typeof getIntegrationSetting>[0]): PublicSettingStatus {
@@ -57,6 +57,8 @@ export function getPublicIntegrationConfiguration(): PublicIntegrationConfigurat
       requiredScopes: [...requiredZohoScopes()],
       scopeStatus,
       canEnableApi: canEnableZohoApi(),
+      managerSyncEnabled: isZohoManagerSyncEnabled(),
+      canEnableManagerSync: canEnableZohoManagerSync(),
       serverOnly: zohoServerOnly,
       serverFallbackWarning: getIntegrationValue("zoho_server_fallback_notice") === "true" && zohoServerCredentialsPresent,
     },

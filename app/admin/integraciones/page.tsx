@@ -23,6 +23,8 @@ const demoConfiguration: PublicIntegrationConfiguration = {
     requiredScopes: [],
     scopeStatus: "not_configured",
     canEnableApi: false,
+    managerSyncEnabled: false,
+    canEnableManagerSync: false,
     serverOnly: false,
     serverFallbackWarning: false,
   },

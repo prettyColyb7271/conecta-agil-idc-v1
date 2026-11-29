@@ -19,6 +19,8 @@ export type PublicIntegrationConfiguration = {
     requiredScopes: string[];
     scopeStatus: "not_configured" | "server_only" | "reported" | "unreported" | "tested";
     canEnableApi: boolean;
+    managerSyncEnabled: boolean;
+    canEnableManagerSync: boolean;
     serverOnly: boolean;
     serverFallbackWarning: boolean;
   };

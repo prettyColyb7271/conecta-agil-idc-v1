@@ -7,11 +7,25 @@ import { verifyRecentMfa } from "@/lib/admin/recent-mfa";
 import { formatoFechaHora } from "@/lib/fechas";
 import { ROLE_LABEL, type Role } from "@/data/mock";
 import { readJson, RequestInputError } from "@/lib/http";
-import { enqueueZohoOutbox } from "@/lib/zoho/outbox";
+import { enqueueZohoOutbox, enqueueZohoUserOutbox } from "@/lib/zoho/outbox";
 import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
+import { canEnableZohoManagerSync, getZohoTransport, isZohoManagerSyncEnabled } from "@/lib/integrations/settings";
 
 const VALID_ROLES = ["cliente", "gestor_tramites_cfe", "coordinador_idc", "admin_seguridad"];
 const VALID_STATUSES = ["pendiente", "activo", "bloqueado", "baja"];
+const ZOHO_SYNC_ERRORS = new Set([
+  "Faltan permisos: reconecta Zoho",
+  "Límite de usuarios del plan alcanzado",
+  "Zoho limitó las peticiones; reintenta más tarde.",
+  "Zoho rechazó la conexión; reconecta Zoho.",
+  "La sincronización de Gestores está desactivada.",
+  "No se pudo sincronizar el Gestor con Zoho Projects.",
+]);
+
+function safeZohoSyncError(value: string | null): string | null {
+  if (!value) return null;
+  return ZOHO_SYNC_ERRORS.has(value) ? value : "No se pudo sincronizar el Gestor con Zoho Projects.";
+}
 
 function csvCell(value: unknown): string {
   let text = String(value ?? "");
@@ -26,6 +40,7 @@ export async function GET(request: Request) {
   if (!user || user.role !== "admin_seguridad") return NextResponse.json({ error: "No autorizado." }, { status: 403 });
   const mfaResponse = mfaRequiredResponse(user);
   if (mfaResponse) return mfaResponse;
+  const zohoSyncEnabled = isZohoManagerSyncEnabled();
   const users = getDatabase().prepare(
     `SELECT u.id, u.email, u.display_name, u.apellidos, u.telefono_contacto, u.role, u.status, u.created_at, u.last_login_at,
             u.must_change_password,
@@ -36,12 +51,16 @@ export async function GET(request: Request) {
                 AND e.status IN ('borrador', 'activo', 'observado')
             ) ELSE 0             END AS responsible_count,
             CASE WHEN u.id = ? THEN 1 ELSE 0 END AS is_self,
-            EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enabled_at IS NOT NULL) AS mfa_enabled
-     FROM users u ORDER BY u.created_at`,
-  ).all(user.id) as Array<{
+            EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enabled_at IS NOT NULL) AS mfa_enabled,
+            CASE WHEN u.role != 'coordinador_idc' OR u.status != 'activo' OR ? = 0 THEN 'no_aplica'
+              ELSE COALESCE(z.status, 'pendiente') END AS zoho_sync_status,
+            CASE WHEN ? = 1 AND u.role = 'coordinador_idc' AND u.status = 'activo' AND z.status = 'error'
+              THEN z.last_error ELSE NULL END AS zoho_sync_last_error
+     FROM users u LEFT JOIN zoho_user_sync z ON z.user_id = u.id ORDER BY u.created_at`,
+  ).all(user.id, zohoSyncEnabled ? 1 : 0, zohoSyncEnabled ? 1 : 0) as Array<{
     id: string; email: string; display_name: string; apellidos: string | null; telefono_contacto: string | null;
     role: string; status: string; created_at: string; last_login_at: string | null; must_change_password: number;
-    responsible_count: number; is_self: number; mfa_enabled: number;
+    responsible_count: number; is_self: number; mfa_enabled: number; zoho_sync_status: string; zoho_sync_last_error: string | null;
   }>;
   const requiredRoles = ["admin_seguridad", ...(process.env.MFA_REQUIRED_ROLES ?? "")
     .split(",")
@@ -117,7 +136,12 @@ export async function GET(request: Request) {
       telefono_contacto: maskContactPhone(account.telefono_contacto),
       is_self: account.is_self === 1,
       mfa_required: requiredRoles.includes(account.role),
+      zoho_sync_status: ["sincronizado", "pendiente", "error", "no_aplica"].includes(account.zoho_sync_status)
+        ? account.zoho_sync_status
+        : "error",
+      zoho_sync_last_error: safeZohoSyncError(account.zoho_sync_last_error),
     })),
+    zohoSyncEnabled,
     summary: {
       active: Number(summary.active ?? 0),
       blocked: Number(summary.blocked ?? 0),
@@ -139,7 +163,7 @@ export async function POST(request: Request) {
     if (mfaResponse) return mfaResponse;
     const body = await readJson<{
       userId?: string;
-      action?: "block" | "unblock" | "revoke" | "create_gestor" | "create_account" | "update_profile" | "reset_password" | "reset_client_password" | "disable_mfa" | "deactivate" | "reactivate";
+      action?: "block" | "unblock" | "revoke" | "create_gestor" | "create_account" | "update_profile" | "reset_password" | "reset_client_password" | "disable_mfa" | "deactivate" | "reactivate" | "sync_zoho";
       role?: string;
       email?: string;
       displayName?: string;
@@ -150,6 +174,7 @@ export async function POST(request: Request) {
       reassignToId?: string;
     }>(request);
     const database = getDatabase();
+    const outboxIds: string[] = [];
     if ((body.role !== undefined && body.action !== "create_account") ||
       (body.email !== undefined && body.action !== "create_account" && body.action !== "create_gestor")) {
       return NextResponse.json({ error: "El rol y el correo no se pueden cambiar desde esta acción." }, { status: 400 });
@@ -227,13 +252,16 @@ export async function POST(request: Request) {
       const now = new Date().toISOString();
       withTransaction(() => {
         database.prepare("INSERT INTO users (id, email, display_name, apellidos, role, status, password_hash, must_change_password, created_at, updated_at) VALUES (?, ?, ?, ?, 'coordinador_idc', 'activo', ?, 1, ?, ?)").run(id, email, displayName, apellidos, hashPassword(crypto.randomBytes(32).toString("base64url")), now, now);
-        auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "alta_gestor_idc", entityType: "user", entityId: id, metadata: { email } });
+        auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "alta_gestor_idc", entityType: "user", entityId: id });
+        const outboxId = enqueueZohoUserOutbox(id, "usuario_zoho_alta", now);
+        if (outboxId) outboxIds.push(outboxId);
       });
+      for (const outboxId of outboxIds) scheduleZohoDelivery(outboxId);
       const setup = createPasswordSetupToken(id, actor.id);
       return NextResponse.json({ user: { id, email: maskContactEmail(email), display_name: displayName, role: "coordinador_idc", status: "activo" }, setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(), expiresAt: setup.expiresAt }, { status: 201 });
     }
     if (!body.userId || !body.action) return NextResponse.json({ error: "Faltan datos." }, { status: 400 });
-    if (!["block", "unblock", "revoke", "update_profile", "reset_password", "reset_client_password", "disable_mfa", "deactivate", "reactivate"].includes(body.action)) {
+    if (!["block", "unblock", "revoke", "update_profile", "reset_password", "reset_client_password", "disable_mfa", "deactivate", "reactivate", "sync_zoho"].includes(body.action)) {
       return NextResponse.json({ error: "La acción de cuenta no es válida." }, { status: 400 });
     }
     const statusAction = body.action === "deactivate" || body.action === "reactivate";
@@ -242,6 +270,33 @@ export async function POST(request: Request) {
       ? database.prepare("SELECT id, role, status FROM users WHERE id = ?").get(body.userId) as { id: string; role: string; status: string } | undefined
       : database.prepare("SELECT id, role, status FROM users WHERE id = ? AND role != 'admin_seguridad'").get(body.userId) as { id: string; role: string; status: string } | undefined;
     if (!target) return NextResponse.json({ error: "Usuario no disponible." }, { status: 404 });
+    if (body.action === "sync_zoho") {
+      if (target.role !== "coordinador_idc" || target.status !== "activo") {
+        return NextResponse.json({ error: "Solo se sincronizan Gestores IDC activos." }, { status: 409 });
+      }
+      if (!isZohoManagerSyncEnabled() || getZohoTransport() !== "api") {
+        return NextResponse.json({ error: "Activa la sincronización de Gestores en Integraciones." }, { status: 409 });
+      }
+      if (!canEnableZohoManagerSync()) {
+        return NextResponse.json({ error: "Faltan permisos: reconecta Zoho" }, { status: 409 });
+      }
+      let outboxId: string | null = null;
+      withTransaction(() => {
+        outboxId = enqueueZohoUserOutbox(target.id, "usuario_zoho_alta");
+        if (outboxId) {
+          auditEvent({
+            actorId: actor.id,
+            actorRole: actor.role,
+            eventType: "sincronizacion_gestor_zoho_solicitada",
+            entityType: "user",
+            entityId: target.id,
+          });
+        }
+      });
+      if (!outboxId) return NextResponse.json({ error: "La sincronización de Gestores está desactivada." }, { status: 409 });
+      scheduleZohoDelivery(outboxId);
+      return NextResponse.json({ ok: true, status: "pendiente" });
+    }
     if (body.action === "update_profile") {
       const mfa = verifyRecentMfa(actor.id, actor.sessionId, body.code);
       if (mfa === "required") return NextResponse.json({ error: "Ingresa un código OneAuth reciente para editar los datos.", mfaRequired: true }, { status: 428 });
@@ -324,7 +379,6 @@ export async function POST(request: Request) {
       }
     }
     let returnValue: { ok: boolean; setupUrl?: string; expiresAt?: string; unassignedCount?: number } | undefined;
-    const outboxIds: string[] = [];
     withTransaction(() => {
       const now = new Date().toISOString();
       if (body.action === "deactivate") {
@@ -350,6 +404,10 @@ export async function POST(request: Request) {
           }
         }
         database.prepare("UPDATE users SET status = 'baja', updated_at = ? WHERE id = ?").run(now, target.id);
+        if (target.role === "coordinador_idc") {
+          const outboxId = enqueueZohoUserOutbox(target.id, "usuario_zoho_baja", now);
+          if (outboxId) outboxIds.push(outboxId);
+        }
         database.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(now, target.id);
         database.prepare("UPDATE password_recovery_codes SET status = 'reemplazado' WHERE user_id = ? AND status = 'activo'").run(target.id);
         database.prepare("UPDATE password_recovery_requests SET status = 'atendida', handled_by = ?, handled_at = ? WHERE lower(email) = lower((SELECT email FROM users WHERE id = ?)) AND status = 'pendiente'").run(actor.id, now, target.id);
@@ -363,6 +421,10 @@ export async function POST(request: Request) {
           if (activeAdmins >= 3) throw new Error("ACTIVE_ADMIN_LIMIT_REACTIVATION");
         }
         database.prepare("UPDATE users SET status = 'activo', updated_at = ? WHERE id = ?").run(now, target.id);
+        if (target.role === "coordinador_idc") {
+          const outboxId = enqueueZohoUserOutbox(target.id, "usuario_zoho_alta", now);
+          if (outboxId) outboxIds.push(outboxId);
+        }
         auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "reactivacion_cuenta", entityType: "user", entityId: target.id });
         returnValue = { ok: true };
       } else if (body.action === "block") {

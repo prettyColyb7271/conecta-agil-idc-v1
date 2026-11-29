@@ -2,7 +2,7 @@ import "server-only";
 
 import crypto from "node:crypto";
 import { getDatabase } from "@/lib/db/sqlite";
-import { getZohoTransport } from "@/lib/integrations/settings";
+import { getZohoTransport, isZohoManagerSyncEnabled } from "@/lib/integrations/settings";
 
 export type ZohoSubtask = {
   code: string;
@@ -18,6 +18,7 @@ export type ZohoGateTask = {
   openedAt: string | null;
   closedAt: string | null;
   responsible: string;
+  responsibleZohoUserId?: string | null;
   subtasks: ZohoSubtask[];
 };
 
@@ -128,16 +129,29 @@ function requirementGate(code: string): number {
 function buildSnapshot(expedienteId: string, eventType: string, createdAt: string): ZohoSnapshot {
   const database = getDatabase();
   const expediente = database.prepare(`
-    SELECT e.folio, u.display_name, u.status AS responsible_status
+    SELECT e.folio, u.display_name, u.status AS responsible_status, z.zoho_user_id
     FROM expedientes e
-    LEFT JOIN users u ON u.id = e.gestor_id
+    LEFT JOIN expediente_assignments ea ON ea.id = (
+      SELECT current_assignment.id FROM expediente_assignments current_assignment
+      WHERE current_assignment.expediente_id = e.id
+        AND current_assignment.assignment_type = 'coordinador_idc'
+        AND current_assignment.ends_at IS NULL
+      ORDER BY current_assignment.starts_at DESC, current_assignment.rowid DESC
+      LIMIT 1
+    )
+    LEFT JOIN users u ON u.id = ea.user_id
+    LEFT JOIN zoho_user_sync z ON z.user_id = u.id AND z.status = 'sincronizado'
     WHERE e.id = ?
-  `).get(expedienteId) as { folio: string; display_name: string | null; responsible_status: string | null } | undefined;
+  `).get(expedienteId) as { folio: string; display_name: string | null; responsible_status: string | null; zoho_user_id: string | null } | undefined;
   if (!expediente) throw new Error("No se encontró el expediente para crear la notificación de Zoho.");
 
   const responsible = expediente.display_name
     ? `${expediente.display_name}${expediente.responsible_status === "bloqueado" ? " (bloqueado)" : ""}`
     : "Sin responsable asignado";
+  const managerSyncEnabled = isZohoManagerSyncEnabled();
+  const responsibleZohoUserId = managerSyncEnabled && expediente.responsible_status === "activo"
+    ? expediente.zoho_user_id
+    : null;
   const gates = database.prepare(`
     SELECT gate_code, status, created_at, closed_at
     FROM gates WHERE expediente_id = ? ORDER BY gate_code
@@ -175,7 +189,7 @@ function buildSnapshot(expedienteId: string, eventType: string, createdAt: strin
       });
     }
 
-    return {
+    const task: ZohoGateTask = {
       gate: gateNumber,
       label: `Gate ${gateNumber}`,
       status: gate ? taskStatus(gate.status) : "Pendiente",
@@ -184,6 +198,8 @@ function buildSnapshot(expedienteId: string, eventType: string, createdAt: strin
       responsible,
       subtasks,
     };
+    if (managerSyncEnabled) task.responsibleZohoUserId = responsibleZohoUserId;
+    return task;
   });
 
   return { version: 1, eventType, folio: expediente.folio, createdAt, responsible, tasks };
@@ -193,10 +209,42 @@ export function enqueueZohoOutbox(expedienteId: string, eventType: string, creat
   const id = crypto.randomUUID();
   const snapshot = buildSnapshot(expedienteId, eventType, createdAt);
   getDatabase().prepare(`
-    INSERT INTO outbox (id, event_type, expediente_id, payload_json, status, attempts, created_at)
-    VALUES (?, ?, ?, ?, 'pendiente', 0, ?)
-  `).run(id, eventType, expedienteId, JSON.stringify(snapshot), createdAt);
+    INSERT INTO outbox (id, event_type, entity_type, entity_id, expediente_id, payload_json, status, attempts, created_at)
+    VALUES (?, ?, 'expediente', ?, ?, ?, 'pendiente', 0, ?)
+  `).run(id, eventType, expedienteId, expedienteId, JSON.stringify(snapshot), createdAt);
   return id;
+}
+
+export function enqueueZohoUserOutbox(
+  userId: string,
+  eventType: "usuario_zoho_alta" | "usuario_zoho_baja",
+  createdAt = new Date().toISOString(),
+): string | null {
+  if (!isZohoManagerSyncEnabled() || getZohoTransport() !== "api") return null;
+  const database = getDatabase();
+  const id = crypto.randomUUID();
+  database.prepare(`
+    INSERT INTO outbox (id, event_type, entity_type, entity_id, expediente_id, payload_json, status, attempts, created_at)
+    VALUES (?, ?, 'usuario', ?, NULL, ?, 'pendiente', 0, ?)
+  `).run(id, eventType, userId, JSON.stringify({ version: 1, userId }), createdAt);
+  database.prepare(`
+    INSERT INTO zoho_user_sync (user_id, status, last_error, updated_at)
+    VALUES (?, 'pendiente', NULL, ?)
+    ON CONFLICT(user_id) DO UPDATE SET status = 'pendiente', last_error = NULL, updated_at = excluded.updated_at
+  `).run(userId, createdAt);
+  return id;
+}
+
+export function enqueueZohoUserActiveExpedientes(userId: string, createdAt = new Date().toISOString()): string[] {
+  if (!isZohoManagerSyncEnabled() || getZohoTransport() !== "api") return [];
+  const expedientes = getDatabase().prepare(`
+    SELECT e.id FROM expedientes e
+    JOIN expediente_assignments ea ON ea.expediente_id = e.id
+    WHERE ea.user_id = ? AND ea.assignment_type = 'coordinador_idc' AND ea.ends_at IS NULL
+      AND e.status IN ('borrador', 'activo', 'observado')
+    ORDER BY e.id
+  `).all(userId) as Array<{ id: string }>;
+  return expedientes.map(({ id }) => enqueueZohoOutbox(id, "reasignacion_responsable", createdAt));
 }
 
 function parseSnapshot(payload: string): ZohoSnapshot {
@@ -258,7 +306,7 @@ function canRetry(status: OutboxStatus, createdAt: string, lastAttemptAt: string
 function readEntries(): OutboxEntryWithTarget[] {
   const rows = getDatabase().prepare(`
     SELECT id, event_type, status, attempts, last_error, last_attempt_at, created_at, payload_json, zoho_id
-    FROM outbox ORDER BY created_at DESC, rowid DESC LIMIT 200
+    FROM outbox WHERE entity_type = 'expediente' ORDER BY created_at DESC, rowid DESC LIMIT 200
   `).all() as Array<{
     id: string; event_type: string; status: OutboxStatus; attempts: number;
     last_error: string | null; last_attempt_at: string | null;

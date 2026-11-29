@@ -4,13 +4,15 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { getDatabase } from "@/lib/db/sqlite";
 import { getLocalDataDir } from "@/lib/adapters/config";
-import type { ZohoSnapshot } from "@/lib/zoho/outbox";
-import { getIntegrationValue, getZohoTransport } from "@/lib/integrations/settings";
+import { enqueueZohoUserActiveExpedientes, type ZohoSnapshot } from "@/lib/zoho/outbox";
+import { canEnableZohoManagerSync, getIntegrationValue, getZohoTransport, hasPlatformZohoManagerSyncConnection, isZohoManagerSyncEnabled } from "@/lib/integrations/settings";
 
 type OutboxRow = {
   id: string;
   event_type: string;
-  expediente_id: string;
+  entity_type: "expediente" | "usuario";
+  entity_id: string;
+  expediente_id: string | null;
   payload_json: string;
   status: "pendiente" | "enviando" | "enviado" | "fallido";
   attempts: number;
@@ -157,6 +159,123 @@ async function zohoRequest(url: string, body: URLSearchParams): Promise<unknown>
   return response.json();
 }
 
+type ZohoProjectUser = { id: string; email: string; active: boolean };
+
+function zohoProjectUsersUrl(): string {
+  const portal = getIntegrationValue("zoho_portal_id")?.trim();
+  const project = getIntegrationValue("zoho_project_id")?.trim();
+  if (!portal || !project || !/^[A-Za-z0-9_-]{1,128}$/.test(portal) || !/^[A-Za-z0-9_-]{1,128}$/.test(project)) {
+    throw new Error("USER_SYNC_CONFIGURATION");
+  }
+  const apiRoot = getIntegrationValue("zoho_projects_api_url")?.trim().replace(/\/+$/, "") ||
+    `https://projectsapi.zoho.${zohoDataCenterDomain()}`;
+  return `${apiRoot}/restapi/portal/${encodeURIComponent(portal)}/projects/${encodeURIComponent(project)}/users/`;
+}
+
+async function zohoUsersRequest(
+  url: string,
+  method: "GET" | "POST" | "DELETE",
+  body?: URLSearchParams,
+): Promise<unknown> {
+  let token = await accessToken();
+  const send = async (value: string) => {
+    try {
+      return await fetch(url, {
+        method,
+        headers: {
+          authorization: `Bearer ${value}`,
+          ...(body ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+        },
+        ...(body ? { body } : {}),
+      });
+    } catch {
+      throw new Error("USER_SYNC_NETWORK");
+    }
+  };
+  let response = await send(token);
+  if (response.status === 401) {
+    token = await accessToken(true, token);
+    response = await send(token);
+  }
+  if (response.status === 429) throw new Error("USER_SYNC_RATE_LIMIT");
+  if (!response.ok) {
+    const responseText = (await response.text()).slice(0, 2000);
+    if (/user[_\s-]*(?:limit|count)|maximum.{0,30}users|plan.{0,30}limit|exceed.{0,30}user/i.test(responseText)) {
+      throw new Error("USER_SYNC_PLAN_LIMIT");
+    }
+    if (response.status === 401 || response.status === 403) throw new Error("USER_SYNC_AUTH");
+    throw new Error("USER_SYNC_REJECTED");
+  }
+  if (method === "DELETE") return null;
+  try {
+    return await response.json();
+  } catch {
+    throw new Error("USER_SYNC_RESPONSE");
+  }
+}
+
+function parseProjectUsers(value: unknown): ZohoProjectUser[] {
+  if (!value || typeof value !== "object" || !Array.isArray((value as { users?: unknown }).users)) {
+    throw new Error("USER_SYNC_RESPONSE");
+  }
+  return ((value as { users: unknown[] }).users).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const record = item as Record<string, unknown>;
+    const idValue = record.id_string ?? record.id;
+    const id = typeof idValue === "number" && Number.isSafeInteger(idValue) ? String(idValue) : idValue;
+    if (typeof id !== "string" || !/^\d{1,32}$/.test(id) || typeof record.email !== "string") return [];
+    return [{ id, email: record.email.toLowerCase(), active: record.active !== false }];
+  });
+}
+
+async function getZohoProjectUser(email: string): Promise<ZohoProjectUser | null> {
+  const users = await zohoUsersRequest(zohoProjectUsersUrl(), "GET");
+  return parseProjectUsers(users).find((user) => user.email === email.toLowerCase() && user.active) ?? null;
+}
+
+function zohoUserId(value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
+  const users = (value as { users?: unknown }).users;
+  if (!Array.isArray(users) || !users[0] || typeof users[0] !== "object") return null;
+  const record = users[0] as Record<string, unknown>;
+  const idValue = record.id_string ?? record.id;
+  const id = typeof idValue === "number" && Number.isSafeInteger(idValue) ? String(idValue) : idValue;
+  return typeof id === "string" && /^\d{1,32}$/.test(id) ? id : null;
+}
+
+async function sendZohoUserEvent(row: OutboxRow): Promise<string> {
+  if (!isZohoManagerSyncEnabled() || getZohoTransport() !== "api") throw new Error("USER_SYNC_DISABLED");
+  try {
+    if (!canEnableZohoManagerSync()) throw new Error("USER_SYNC_SCOPES_MISSING");
+  } catch {
+    throw new Error("USER_SYNC_SCOPES_MISSING");
+  }
+  if (!hasPlatformZohoManagerSyncConnection()) throw new Error("USER_SYNC_CONFIGURATION");
+  const user = getDatabase().prepare(
+    "SELECT email, role, status FROM users WHERE id = ?",
+  ).get(row.entity_id) as { email: string; role: string; status: string } | undefined;
+  if (!user || user.role !== "coordinador_idc") throw new Error("USER_SYNC_NOT_AVAILABLE");
+
+  if (row.event_type === "usuario_zoho_alta") {
+    if (user.status !== "activo") throw new Error("USER_SYNC_NOT_AVAILABLE");
+    const existing = await getZohoProjectUser(user.email);
+    if (existing) return existing.id;
+    const body = new URLSearchParams({ email: user.email, role: "employee" });
+    const result = await zohoUsersRequest(zohoProjectUsersUrl(), "POST", body);
+    const id = zohoUserId(result);
+    if (!id) throw new Error("USER_SYNC_RESPONSE");
+    return id;
+  }
+
+  if (row.event_type !== "usuario_zoho_baja") throw new Error("USER_SYNC_NOT_AVAILABLE");
+  const existing = await getZohoProjectUser(user.email);
+  if (!existing) return JSON.stringify({ removed: true });
+
+  const deleteUrl = `${zohoProjectUsersUrl().replace("/projects/", "/project/")}${encodeURIComponent(existing.id)}/`;
+  await zohoUsersRequest(deleteUrl, "DELETE");
+  return JSON.stringify({ removed: true });
+}
+
 function responseTaskId(value: unknown): string | null {
   if (!value || typeof value !== "object") return null;
   const tasks = (value as { tasks?: unknown }).tasks;
@@ -186,6 +305,7 @@ function taskChanged(previous: ZohoSnapshot["tasks"][number] | undefined, curren
     previous.openedAt !== current.openedAt ||
     previous.closedAt !== current.closedAt ||
     previous.responsible !== current.responsible ||
+    (isZohoManagerSyncEnabled() && previous.responsibleZohoUserId !== current.responsibleZohoUserId) ||
     JSON.stringify(previous.subtasks) !== JSON.stringify(current.subtasks);
 }
 
@@ -214,6 +334,7 @@ function lastKnownApiIds(expedienteId: string): string | null {
 }
 
 async function sendToApi(row: OutboxRow, snapshot: ZohoSnapshot): Promise<string> {
+  if (!row.expediente_id) throw new Error("El envío no tiene un expediente asociado.");
   const portal = getIntegrationValue("zoho_portal_id")?.trim();
   const project = getIntegrationValue("zoho_project_id")?.trim();
   if (!portal || !project) throw new Error("ZOHO_PORTAL_ID y ZOHO_PROJECT_ID son obligatorios para el transporte api.");
@@ -236,6 +357,10 @@ async function sendToApi(row: OutboxRow, snapshot: ZohoSnapshot): Promise<string
       description: description(snapshot, task),
       percent_complete: task.status === "Cerrado" ? "100" : task.status === "Pendiente" ? "0" : "50",
     });
+    if (isZohoManagerSyncEnabled()) {
+      if (task.responsibleZohoUserId) body.set("person_responsible", task.responsibleZohoUserId);
+      else if (taskId) body.set("person_responsible", "0");
+    }
     const url = taskId ? `${root}/${encodeURIComponent(taskId)}/` : `${root}/`;
     const result = await zohoRequest(url, body);
     const returnedId = responseTaskId(result);
@@ -258,7 +383,8 @@ export function getZohoAccessToken(): Promise<string> {
 
 function readRow(id: string): OutboxRow | undefined {
   return getDatabase().prepare(`
-    SELECT id, event_type, expediente_id, payload_json, status, attempts, last_error, last_attempt_at, zoho_id, created_at
+    SELECT id, event_type, entity_type, entity_id, expediente_id, payload_json, status, attempts,
+      last_error, last_attempt_at, zoho_id, created_at
     FROM outbox WHERE id = ?
   `).get(id) as OutboxRow | undefined;
 }
@@ -281,6 +407,14 @@ function pendingRows(expedienteId: string): OrderedOutboxRow[] {
   `).all(expedienteId) as OrderedOutboxRow[];
 }
 
+function pendingUserRows(userId: string): OrderedOutboxRow[] {
+  return getDatabase().prepare(`
+    SELECT id, created_at, rowid FROM outbox
+    WHERE entity_type = 'usuario' AND entity_id = ? AND status = 'pendiente'
+    ORDER BY created_at, rowid
+  `).all(userId) as OrderedOutboxRow[];
+}
+
 function consolidationTarget(zohoId: string | null): string | null {
   if (!zohoId) return null;
   try {
@@ -297,6 +431,15 @@ function latestNonConsolidatedRow(expedienteId: string): LatestOutboxRow | undef
     FROM outbox WHERE expediente_id = ?
     ORDER BY created_at DESC, rowid DESC
   `).all(expedienteId) as LatestOutboxRow[];
+  return rows.find((row) => row.status !== "enviado" || !consolidationTarget(row.zoho_id));
+}
+
+function latestNonConsolidatedUserRow(userId: string): LatestOutboxRow | undefined {
+  const rows = getDatabase().prepare(`
+    SELECT id, status, zoho_id, last_attempt_at, created_at, rowid
+    FROM outbox WHERE entity_type = 'usuario' AND entity_id = ?
+    ORDER BY created_at DESC, rowid DESC
+  `).all(userId) as LatestOutboxRow[];
   return rows.find((row) => row.status !== "enviado" || !consolidationTarget(row.zoho_id));
 }
 
@@ -330,20 +473,70 @@ async function deliver(id: string): Promise<OutboxRow> {
   if (Number(claimed.changes) !== 1) return row;
 
   try {
-    const snapshot = JSON.parse(row.payload_json) as ZohoSnapshot;
     const transport = getZohoTransport();
     let zohoId: string;
-    if (transport === "file") zohoId = await sendToFile(row, snapshot);
-    else if (transport === "api") zohoId = await sendToApi(row, snapshot);
-    else throw new Error("ZOHO_TRANSPORT debe ser file o api.");
-    database.prepare("UPDATE outbox SET status = 'enviado', zoho_id = ?, last_error = NULL WHERE id = ?").run(zohoId, id);
+    if (row.entity_type === "usuario") {
+      if (transport !== "api") throw new Error("USER_SYNC_DISABLED");
+      zohoId = await sendZohoUserEvent(row);
+      const now = new Date().toISOString();
+      database.exec("BEGIN IMMEDIATE");
+      try {
+        database.prepare("UPDATE outbox SET status = 'enviado', zoho_id = ?, last_error = NULL WHERE id = ?").run(zohoId, id);
+        if (row.event_type === "usuario_zoho_alta") {
+          database.prepare(`
+            UPDATE zoho_user_sync SET zoho_user_id = ?, status = 'sincronizado', last_error = NULL,
+              synced_at = ?, updated_at = ? WHERE user_id = ?
+          `).run(zohoId, now, now, row.entity_id);
+        } else {
+          database.prepare(`
+            UPDATE zoho_user_sync SET status = 'no_aplica', last_error = NULL, updated_at = ?
+            WHERE user_id = ?
+          `).run(now, row.entity_id);
+        }
+        database.exec("COMMIT");
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+      if (row.event_type === "usuario_zoho_alta") {
+        for (const taskOutboxId of enqueueZohoUserActiveExpedientes(row.entity_id, now)) {
+          scheduleZohoDelivery(taskOutboxId);
+        }
+      }
+    } else {
+      if (transport === "file") {
+        const snapshot = JSON.parse(row.payload_json) as ZohoSnapshot;
+        zohoId = await sendToFile(row, snapshot);
+      } else if (transport === "api") {
+        const snapshot = JSON.parse(row.payload_json) as ZohoSnapshot;
+        zohoId = await sendToApi(row, snapshot);
+      } else throw new Error("ZOHO_TRANSPORT debe ser file o api.");
+      database.prepare("UPDATE outbox SET status = 'enviado', zoho_id = ?, last_error = NULL WHERE id = ?").run(zohoId, id);
+    }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido al enviar a Zoho.";
+    const message = row.entity_type === "usuario"
+      ? safeUserSyncError(error)
+      : error instanceof Error ? error.message : "Error desconocido al enviar a Zoho.";
     database.prepare("UPDATE outbox SET status = 'fallido', last_error = ? WHERE id = ?").run(message.slice(0, 500), id);
+    if (row.entity_type === "usuario") {
+      database.prepare(`
+        UPDATE zoho_user_sync SET status = 'error', last_error = ?, updated_at = ? WHERE user_id = ?
+      `).run(message, new Date().toISOString(), row.entity_id);
+    }
   }
   row = readRow(id);
   if (!row) throw new Error("El envío de Zoho desapareció después de procesarse.");
   return row;
+}
+
+function safeUserSyncError(error: unknown): string {
+  const code = error instanceof Error ? error.message : "";
+  if (code === "USER_SYNC_SCOPES_MISSING") return "Faltan permisos: reconecta Zoho";
+  if (code === "USER_SYNC_PLAN_LIMIT") return "Límite de usuarios del plan alcanzado";
+  if (code === "USER_SYNC_RATE_LIMIT") return "Zoho limitó las peticiones; reintenta más tarde.";
+  if (code === "USER_SYNC_AUTH") return "Zoho rechazó la conexión; reconecta Zoho.";
+  if (code === "USER_SYNC_DISABLED") return "La sincronización de Gestores está desactivada.";
+  return "No se pudo sincronizar el Gestor con Zoho Projects.";
 }
 
 async function drainExpedienteQueue(expedienteId: string, allowRetryFailed = false): Promise<void> {
@@ -380,6 +573,35 @@ async function drainExpedienteQueue(expedienteId: string, allowRetryFailed = fal
   }
 }
 
+async function drainZohoUserQueue(userId: string, allowRetryFailed = false): Promise<void> {
+  while (true) {
+    if (!isZohoManagerSyncEnabled() || getZohoTransport() !== "api") return;
+    const pending = pendingUserRows(userId);
+    if (pending.length === 0) return;
+
+    const latest = latestNonConsolidatedUserRow(userId);
+    if (!latest) return;
+    if (latest.status === "enviado") {
+      consolidateRows(pending.filter((row) => isOlder(row, latest)), latest.id, latest.last_attempt_at);
+      continue;
+    }
+    if (latest.status === "enviando") {
+      if (!isStaleSending(latest)) return;
+      getDatabase().prepare("UPDATE outbox SET status = 'pendiente', last_error = NULL WHERE id = ?").run(latest.id);
+    } else if (latest.status === "fallido") {
+      if (!allowRetryFailed) return;
+      getDatabase().prepare("UPDATE outbox SET status = 'pendiente', last_error = NULL WHERE id = ?").run(latest.id);
+    }
+
+    const selected = readRow(latest.id);
+    if (!selected || selected.status !== "pendiente") continue;
+    const olderPending = pendingUserRows(userId).filter((row) => isOlder(row, latest));
+    const result = await deliver(latest.id);
+    if (result.status !== "enviado") return;
+    consolidateRows(olderPending, latest.id, result.last_attempt_at);
+  }
+}
+
 function queueExpedienteDelivery(expedienteId: string, allowRetryFailed = false): Promise<void> {
   const previous = deliveryQueues.get(expedienteId) ?? Promise.resolve();
   const next = previous
@@ -395,13 +617,32 @@ function queueExpedienteDelivery(expedienteId: string, allowRetryFailed = false)
   return next;
 }
 
+function queueZohoUserDelivery(userId: string, allowRetryFailed = false): Promise<void> {
+  const key = `usuario:${userId}`;
+  const previous = deliveryQueues.get(key) ?? Promise.resolve();
+  const next = previous
+    .catch(() => {
+      console.error("Falló una cola previa de Zoho.");
+    })
+    .then(() => drainZohoUserQueue(userId, allowRetryFailed));
+  deliveryQueues.set(key, next);
+  const clear = () => {
+    if (deliveryQueues.get(key) === next) deliveryQueues.delete(key);
+  };
+  void next.then(clear, clear);
+  return next;
+}
+
 export function scheduleZohoDelivery(id: string): void {
   const row = readRow(id);
   if (!row) {
     console.error("No se pudo programar el envío a Zoho: la fila no existe.");
     return;
   }
-  void queueExpedienteDelivery(row.expediente_id).catch((error: unknown) => {
+  const queue = row.entity_type === "usuario"
+    ? queueZohoUserDelivery(row.entity_id)
+    : row.expediente_id ? queueExpedienteDelivery(row.expediente_id) : Promise.reject(new Error("La fila de outbox no tiene entidad válida."));
+  void queue.catch((error: unknown) => {
     console.error("No se pudo completar el envío a Zoho.", error);
   });
 }
@@ -417,7 +658,9 @@ export async function retryZohoDelivery(id: string): Promise<OutboxRow> {
   if (row.status === "enviando" && !sendingIsStale) throw new Error("OUTBOX_IN_PROGRESS");
   if (row.status === "pendiente" && !pendingIsStale) throw new Error("OUTBOX_IN_PROGRESS");
   getDatabase().prepare("UPDATE outbox SET status = 'pendiente', last_error = NULL WHERE id = ?").run(id);
-  await queueExpedienteDelivery(row.expediente_id, true);
+  if (row.entity_type === "usuario") await queueZohoUserDelivery(row.entity_id, true);
+  else if (row.expediente_id) await queueExpedienteDelivery(row.expediente_id, true);
+  else throw new Error("El envío no tiene una entidad válida.");
   const result = readRow(id);
   if (!result) throw new Error("El envío de Zoho desapareció después de reintentarse.");
   return result;

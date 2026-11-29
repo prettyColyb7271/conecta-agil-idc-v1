@@ -125,9 +125,9 @@ function populateAllTables() {
     VALUES ('fixture-recovery', 'cliente.demo@example.invalid', 'pendiente', ?)
   `).run(now);
   database.prepare(`
-    INSERT INTO outbox (id, event_type, expediente_id, payload_json, status, created_at)
-    VALUES ('fixture-outbox', 'migration_fixture', ?, '{"source":"fixture"}', 'pendiente', ?)
-  `).run(ids.expediente_id, now);
+    INSERT INTO outbox (id, event_type, entity_type, entity_id, expediente_id, payload_json, status, created_at)
+    VALUES ('fixture-outbox', 'migration_fixture', 'expediente', ?, ?, '{"source":"fixture"}', 'pendiente', ?)
+  `).run(ids.expediente_id, ids.expediente_id, now);
 
   const legacyRows = [
     {
@@ -224,7 +224,7 @@ try {
   database = undefined;
 
   ok("la migración 010 preserva las filas de todas las demás tablas y los campos del evento", preserved && auditFieldsPreserved);
-  ok("la migración 010 aplica las reglas de correo, IP y user-agent; schemaVersion llega a 13", metadataCorrect && schemaVersion === 13 && hasMigration);
+  ok("la migración 010 aplica las reglas de correo, IP y user-agent; schemaVersion llega a 14", metadataCorrect && schemaVersion === 14 && hasMigration);
   ok("la segunda ejecución de db:migrate deja iguales los metadatos minimizados", idempotent);
 } catch (error) {
   console.error("Error en migration-010-with-data:", error instanceof Error ? error.message : "fallo desconocido");

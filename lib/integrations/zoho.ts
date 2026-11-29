@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getIntegrationValue } from "./settings";
-import { ZOHO_SCOPES } from "@/lib/zoho/scopes";
+import { ZOHO_ALL_SCOPES } from "@/lib/zoho/scopes";
 import { clearZohoAccessTokenCache, getZohoAccessToken, zohoDataCenterDomain } from "@/lib/zoho/adapter";
 
 export type ZohoOption = { id: string; name: string };
@@ -74,7 +74,7 @@ export async function exchangeZohoAuthorizationCode(input: {
     throw new Error("Zoho no devolvió un token de renovación.");
   }
   const scopes = typeof result.scope === "string"
-    ? result.scope.split(/[,\s]+/).map((scope) => scope.trim()).filter((scope) => (ZOHO_SCOPES as readonly string[]).includes(scope))
+    ? result.scope.split(/[,\s]+/).map((scope) => scope.trim()).filter((scope) => (ZOHO_ALL_SCOPES as readonly string[]).includes(scope))
     : [];
   return { refreshToken: result.refresh_token, scopes, scopeReported: Object.hasOwn(result, "scope") };
 }
@@ -120,5 +120,5 @@ export function clearZohoConnectionCache(): void {
 }
 
 export function requiredZohoScopes(): readonly string[] {
-  return ZOHO_SCOPES;
+  return ZOHO_ALL_SCOPES;
 }

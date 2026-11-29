@@ -261,7 +261,7 @@ try {
   server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port)], { cwd: root, env, stdio: "ignore" });
   await waitFor(async () => (await fetch(`${base}/api/health`).then((response) => response.ok).catch(() => false)), "No inició el servidor aislado A4.");
   const health = await fetch(`${base}/api/health`).then((response) => response.json());
-  ok("schemaVersion 13 activo en health", health.schemaVersion === 13, String(health.schemaVersion));
+  ok("schemaVersion 14 activo en health", health.schemaVersion === 14, String(health.schemaVersion));
 
   const client = await login("cliente.demo@example.invalid", seeded.password);
   const manager = await login("coordinador.demo@example.invalid", seeded.password);
@@ -365,9 +365,9 @@ try {
   const unreadableCreatedAt = "2026-11-27T12:00:00.000Z";
   database = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
   database.prepare(`
-    INSERT INTO outbox (id, event_type, expediente_id, payload_json, status, attempts, last_error, created_at)
-    VALUES (?, 'diagnostico_ilegible_privado', ?, ?, 'fallido', 1, ?, ?)
-  `).run(unreadableId, mainExpediente.id, "{invalid A4e payload SECRET", "ERROR_PRIVADO_A4E", unreadableCreatedAt);
+    INSERT INTO outbox (id, event_type, entity_type, entity_id, expediente_id, payload_json, status, attempts, last_error, created_at)
+    VALUES (?, 'diagnostico_ilegible_privado', 'expediente', ?, ?, ?, 'fallido', 1, ?, ?)
+  `).run(unreadableId, mainExpediente.id, mainExpediente.id, "{invalid A4e payload SECRET", "ERROR_PRIVADO_A4E", unreadableCreatedAt);
   database.close();
   database = null;
   const unreadableDashboard = must("A4e: GET Integraciones tolera payload inválido", await admin.get("/api/admin/integraciones"), 200);
@@ -426,14 +426,21 @@ try {
   const oldDatabase = new DatabaseSync(migrationCopy);
   const usersBefore = Number(oldDatabase.prepare("SELECT COUNT(*) AS count FROM users").get().count);
   const expedientesBefore = Number(oldDatabase.prepare("SELECT COUNT(*) AS count FROM expedientes").get().count);
-  oldDatabase.exec("DROP TABLE outbox; DELETE FROM schema_migrations WHERE filename = '009_outbox.sql';");
+  oldDatabase.exec(`
+    DROP TABLE zoho_user_sync;
+    DROP TABLE outbox;
+    DELETE FROM schema_migrations WHERE filename IN ('009_outbox.sql', '014_zoho_user_sync_outbox.sql');
+  `);
   oldDatabase.close();
   execFileSync(process.execPath, [tsx, "scripts/db-migrate.ts"], { cwd: root, env: { ...env, LOCAL_DATA_DIR: migrationDir }, stdio: "ignore" });
   const migratedDatabase = new DatabaseSync(migrationCopy, { readOnly: true });
   const version = migratedDatabase.prepare("SELECT filename FROM schema_migrations ORDER BY filename DESC LIMIT 1").get()?.filename;
   const outboxMigration = migratedDatabase.prepare("SELECT filename FROM schema_migrations WHERE filename = '009_outbox.sql'").get();
   const outboxExists = migratedDatabase.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'outbox'").get();
-  ok("db:migrate restaura outbox en una base existente y conserva sus datos (schemaVersion 13)", version === "013_integration_settings.sql" && Boolean(outboxMigration) && Boolean(outboxExists) &&
+  const outboxColumns = migratedDatabase.prepare("PRAGMA table_info(outbox)").all().map((column) => column.name);
+  const userSyncExists = migratedDatabase.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'zoho_user_sync'").get();
+  ok("db:migrate restaura outbox compatible con schema 14 en una base existente", version === "014_zoho_user_sync_outbox.sql" &&
+    Boolean(outboxMigration) && Boolean(outboxExists) && Boolean(userSyncExists) && outboxColumns.includes("entity_type") &&
     Number(migratedDatabase.prepare("SELECT COUNT(*) AS count FROM users").get().count) === usersBefore &&
     Number(migratedDatabase.prepare("SELECT COUNT(*) AS count FROM expedientes").get().count) === expedientesBefore);
   migratedDatabase.close();

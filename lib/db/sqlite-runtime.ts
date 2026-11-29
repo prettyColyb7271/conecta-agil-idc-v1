@@ -45,7 +45,8 @@ export function migrateDatabase(): number {
       if (applied.has(filename)) continue;
       const sql = fs.readFileSync(path.join(migrationsDir, filename), "utf8");
       const checksum = crypto.createHash("sha256").update(sql).digest("hex");
-      if (filename === "012_a8b_contact_recovery_deactivation.sql") {
+      if (filename === "012_a8b_contact_recovery_deactivation.sql" || filename === "014_zoho_user_sync_outbox.sql") {
+        const migrationNumber = filename.startsWith("012_") ? "012" : "014";
         database.exec("COMMIT");
         transactionOpen = false;
         database.exec("PRAGMA foreign_keys = OFF;");
@@ -54,7 +55,10 @@ export function migrateDatabase(): number {
         transactionOpen = true;
         database.exec(sql);
         const violations = database.prepare("PRAGMA foreign_key_check").all();
-        if (violations.length > 0) throw new Error("Migración 012 cancelada: la reconstrucción de users dejó referencias inválidas.");
+        if (violations.length > 0) {
+          const tables = [...new Set(violations.map((violation) => String(violation.table)))].join(", ");
+          throw new Error(`Migración ${migrationNumber} cancelada: referencias inválidas en ${tables}.`);
+        }
         insertMigration.run(filename, checksum, new Date().toISOString());
         database.exec("COMMIT");
         transactionOpen = false;

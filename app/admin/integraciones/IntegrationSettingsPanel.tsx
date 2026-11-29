@@ -143,6 +143,13 @@ export default function IntegrationSettingsPanel({
     if (result) router.refresh();
   }
 
+  async function toggleManagerSync() {
+    const enabled = !configuration.zoho.managerSyncEnabled;
+    if (enabled && !window.confirm("Al activar esta opción, Zoho Projects enviará invitaciones a los correos de Gestores IDC nuevos o reactivados. ¿Continuar?")) return;
+    const result = await post("zoho_manager_sync", { enabled });
+    if (result) router.refresh();
+  }
+
   async function disconnectZoho() {
     const reason = window.prompt("Motivo: rotacion, mantenimiento, cuenta_desconectada u otro");
     if (!reason) return;
@@ -175,7 +182,13 @@ export default function IntegrationSettingsPanel({
   return (
     <Panel title="Conexiones y credenciales">
       {readOnly ? (
-        <MessageBox tone="warning">Modo demostración: configuración local desactivada. No se consultan ni modifican credenciales.</MessageBox>
+        <div className="space-y-4">
+          <MessageBox tone="warning">Modo demostración: configuración local desactivada. No se consultan ni modifican credenciales.</MessageBox>
+          <section className="space-y-2 rounded border border-slate-200 p-4">
+            <h3 className="font-semibold">Sincronizar Gestores IDC con Zoho Projects</h3>
+            <MessageBox tone="info">Disponible en la versión local.</MessageBox>
+          </section>
+        </div>
       ) : (
         <div className="space-y-5">
           {error && <MessageBox tone="error">{error}</MessageBox>}
@@ -272,6 +285,34 @@ export default function IntegrationSettingsPanel({
               </SmallButton>
               <span className="text-xs text-slate-600">El modo API requiere probar el proyecto y confirmar los permisos necesarios.</span>
             </div>
+            <section id="a11-zoho-manager-sync" className="space-y-3 rounded border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Sincronizar Gestores IDC con Zoho Projects</h4>
+                <StatusBadge tone={configuration.zoho.managerSyncEnabled ? "positive" : "info"}>
+                  {configuration.zoho.managerSyncEnabled ? "Activada" : "Apagada"}
+                </StatusBadge>
+              </div>
+              <p className="text-sm text-slate-700">
+                Al activarla, las altas y reactivaciones de Gestores IDC invitan al correo de la cuenta en el proyecto seleccionado. Al dar de baja, se quita al Gestor del proyecto.
+              </p>
+              {!configuration.zoho.canEnableManagerSync && (
+                <MessageBox tone="warning">Faltan permisos: reconecta Zoho</MessageBox>
+              )}
+              {configuration.zoho.transport !== "api" && (
+                <p className="text-sm text-slate-600">Activa primero el transporte API de Zoho.</p>
+              )}
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={configuration.zoho.managerSyncEnabled}
+                  onChange={() => void toggleManagerSync()}
+                  disabled={busy || (!configuration.zoho.managerSyncEnabled && (
+                    !configuration.zoho.canEnableManagerSync || configuration.zoho.transport !== "api"
+                  ))}
+                />
+                Sincronizar Gestores IDC con Zoho Projects
+              </label>
+            </section>
           </section>
 
           <section className="space-y-3 rounded border border-slate-200 p-4">

@@ -3,7 +3,7 @@ import { assertSameOrigin, auditEvent } from "@/lib/auth";
 import { authorizeLocalIntegrationAdmin } from "@/lib/admin/local-integration-auth";
 import { readJson, RequestInputError } from "@/lib/http";
 import { sendResendTestEmail } from "@/lib/email";
-import { canEnableZohoApi, getIntegrationValue, getZohoScopeState, hasServerIntegrationFallback, invalidateIntegrationSettingsCache, setIntegrationSettings, type IntegrationSettingKey } from "@/lib/integrations/settings";
+import { canEnableZohoApi, canEnableZohoManagerSync, getIntegrationValue, getZohoScopeState, hasPlatformZohoManagerSyncConnection, hasServerIntegrationFallback, invalidateIntegrationSettingsCache, isZohoManagerSyncEnabled, setIntegrationSettings, type IntegrationSettingKey } from "@/lib/integrations/settings";
 import { clearZohoConnectionCache, exchangeZohoAuthorizationCode, listZohoPortals, listZohoProjects, requiredZohoScopes, testZohoProject, verifyZohoProject } from "@/lib/integrations/zoho";
 import { ZOHO_SCOPES } from "@/lib/zoho/scopes";
 import { getPublicIntegrationConfiguration } from "@/lib/integrations/public-view";
@@ -79,10 +79,11 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       zoho_project_id: null,
       zoho_portal_name: null,
       zoho_project_name: null,
+      zoho_manager_sync_enabled: "false",
       zoho_server_fallback_notice: null,
     }, user.id);
     clearZohoConnectionCache();
-    recordChange(user, ["zoho_client_id", "zoho_client_secret", "zoho_refresh_token", "zoho_dc", "zoho_scopes", "zoho_server_fallback_notice"], "integracion_actualizada");
+    recordChange(user, ["zoho_client_id", "zoho_client_secret", "zoho_refresh_token", "zoho_dc", "zoho_scopes", "zoho_manager_sync_enabled", "zoho_server_fallback_notice"], "integracion_actualizada");
     return NextResponse.json({
       connected: true,
       scopes: exchange.scopes,
@@ -148,9 +149,32 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
         throw new RequestInputError("Prueba y selecciona un portal y proyecto antes de activar la API.");
       }
     }
-    setIntegrationSettings({ zoho_transport: transport }, user.id);
-    recordChange(user, ["zoho_transport"]);
+    const disableManagerSync = transport === "file" && isZohoManagerSyncEnabled();
+    setIntegrationSettings({
+      zoho_transport: transport,
+      ...(disableManagerSync ? { zoho_manager_sync_enabled: "false" } : {}),
+    }, user.id);
+    recordChange(user, ["zoho_transport", ...(disableManagerSync ? ["zoho_manager_sync_enabled"] : [])]);
     return NextResponse.json({ transport });
+  }
+
+  if (action === "zoho_manager_sync") {
+    if (typeof body.enabled !== "boolean") throw new RequestInputError("El estado de sincronización de Gestores no es válido.");
+    if (body.enabled) {
+      if (!canEnableZohoManagerSync()) throw new RequestInputError("Faltan permisos: reconecta Zoho");
+      if (!hasPlatformZohoManagerSyncConnection()) {
+        throw new RequestInputError("Configura Zoho desde Integraciones antes de sincronizar Gestores.");
+      }
+      if (getIntegrationValue("zoho_transport") !== "api") {
+        throw new RequestInputError("Activa el transporte API de Zoho antes de sincronizar Gestores.");
+      }
+      if (!getIntegrationValue("zoho_portal_id") || !getIntegrationValue("zoho_project_id")) {
+        throw new RequestInputError("Prueba y selecciona un portal y proyecto antes de sincronizar Gestores.");
+      }
+    }
+    setIntegrationSettings({ zoho_manager_sync_enabled: body.enabled ? "true" : "false" }, user.id);
+    recordChange(user, ["zoho_manager_sync_enabled"], "zoho_sincronizacion_gestores_actualizada");
+    return NextResponse.json({ enabled: body.enabled });
   }
 
   if (action === "zoho_disconnect") {
@@ -168,9 +192,10 @@ async function handleAction(user: AuthUser, body: AdminAction): Promise<NextResp
       ...Object.fromEntries(fields.map((field) => [field, null])),
       zoho_server_fallback_notice: serverFallbackPresent ? "true" : null,
       zoho_transport: "file",
+      zoho_manager_sync_enabled: "false",
     } as Partial<Record<IntegrationSettingKey, string | null>>, user.id);
     clearZohoConnectionCache();
-    recordChange(user, [...fields, "zoho_transport", "zoho_server_fallback_notice"], "integracion_desconectada", reason);
+    recordChange(user, [...fields, "zoho_transport", "zoho_manager_sync_enabled", "zoho_server_fallback_notice"], "integracion_desconectada", reason);
     return NextResponse.json({
       disconnected: true,
       serverFallbackPresent,

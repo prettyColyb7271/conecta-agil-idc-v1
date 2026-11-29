@@ -24,6 +24,7 @@ export const TABLE_NAMES = [
   "password_recovery_codes",
   "recovery_rate_limits",
   "outbox",
+  "zoho_user_sync",
   "integration_settings",
 ] as const;
 

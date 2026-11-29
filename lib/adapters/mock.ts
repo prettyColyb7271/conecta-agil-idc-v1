@@ -38,6 +38,7 @@ class MockDatabaseAdapter implements DatabaseAdapter {
       password_recovery_codes: new Map(),
       recovery_rate_limits: new Map(),
       outbox: new Map(),
+      zoho_user_sync: new Map(),
       integration_settings: new Map(),
     };
     this.seedFromMockData();

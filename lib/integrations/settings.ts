@@ -2,7 +2,7 @@ import "server-only";
 
 import { getAppMode } from "@/lib/adapters/config";
 import { getDatabase } from "@/lib/db/sqlite";
-import { ZOHO_SCOPES } from "@/lib/zoho/scopes";
+import { ZOHO_SCOPES, ZOHO_USER_SYNC_SCOPES, ZOHO_ALL_SCOPES } from "@/lib/zoho/scopes";
 import { decryptIntegrationValue, encryptIntegrationValue, integrationEncryptionKeyFromEnvironment, INTEGRATION_SECRET_KEYS } from "./crypto";
 
 export const INTEGRATION_SETTING_KEYS = [
@@ -16,6 +16,7 @@ export const INTEGRATION_SETTING_KEYS = [
   "zoho_project_name",
   "zoho_scopes",
   "zoho_transport",
+  "zoho_manager_sync_enabled",
   "zoho_accounts_url",
   "zoho_projects_api_url",
   "zoho_server_fallback_notice",
@@ -175,7 +176,7 @@ export function getEmailTransport(): "file" | "resend" {
 }
 
 function parseZohoScopeList(value: unknown): string[] {
-  const allowedScopes = new Set<string>(ZOHO_SCOPES);
+  const allowedScopes = new Set<string>(ZOHO_ALL_SCOPES);
   if (!Array.isArray(value) || value.some((scope) => typeof scope !== "string" || !allowedScopes.has(scope))) {
     throw new Error("Los permisos concedidos de Zoho no se pudieron leer; reconecta la integración.");
   }
@@ -185,7 +186,7 @@ function parseZohoScopeList(value: unknown): string[] {
 export function getZohoScopeState(): ZohoScopeState {
   const value = getIntegrationValue("zoho_scopes");
   if (!value) {
-    return { requestedScopes: [...ZOHO_SCOPES], grantedScopes: [], testConfirmedScopes: [], scopeReported: false };
+    return { requestedScopes: [...ZOHO_ALL_SCOPES], grantedScopes: [], testConfirmedScopes: [], scopeReported: false };
   }
   let parsed: unknown;
   try {
@@ -196,7 +197,7 @@ export function getZohoScopeState(): ZohoScopeState {
   if (Array.isArray(parsed)) {
     const grantedScopes = parseZohoScopeList(parsed);
     return {
-      requestedScopes: [...ZOHO_SCOPES],
+      requestedScopes: [...ZOHO_ALL_SCOPES],
       grantedScopes,
       testConfirmedScopes: [],
       scopeReported: grantedScopes.length > 0,
@@ -228,4 +229,28 @@ export function canEnableZohoApi(): boolean {
   }
   const projectReadScopes = [ZOHO_SCOPES[0], ZOHO_SCOPES[1]];
   return projectReadScopes.every((scope) => state.testConfirmedScopes.includes(scope));
+}
+
+export function canEnableZohoManagerSync(): boolean {
+  const state = getZohoScopeState();
+  return state.scopeReported &&
+    ZOHO_USER_SYNC_SCOPES.every((scope) => state.grantedScopes.includes(scope));
+}
+
+export function isZohoManagerSyncEnabled(): boolean {
+  return getIntegrationValue("zoho_manager_sync_enabled") === "true";
+}
+
+export function hasPlatformZohoManagerSyncConnection(): boolean {
+  const keys = [
+    "zoho_client_id",
+    "zoho_client_secret",
+    "zoho_refresh_token",
+    "zoho_dc",
+    "zoho_portal_id",
+    "zoho_project_id",
+    "zoho_scopes",
+    "zoho_transport",
+  ] satisfies IntegrationSettingKey[];
+  return keys.every((key) => getIntegrationSetting(key).source === "platform");
 }
