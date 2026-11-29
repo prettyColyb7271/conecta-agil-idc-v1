@@ -8,6 +8,7 @@ import { ETAPAS, TRAMITE_FV_MT } from "@/lib/etapas";
 import { gateActual, semaforoExpediente } from "@/lib/semaforo";
 import { alertaVigenciaOficio } from "@/lib/vigencia-oficio";
 import { indicadoresMensuales } from "@/lib/indicadores-mensuales";
+import ChatExpediente from "@/components/ChatExpediente";
 
 // Datos de ejemplo y estado en el navegador: se omite la validación instantánea (solo aviso de desarrollo)
 export const instant = false;
@@ -35,7 +36,7 @@ export default async function Page() {
   if (user?.mustChangePassword) redirect("/cambiar-contrasena");
   if (getAppMode() !== "local" || !user) {
     const demo = await import("@/data/mock");
-    return <GestorInicio proyectos={demo.proyectos} pendientes={demo.pendientesGestor} datosDemo={{ tendencia: demo.tendencia }} />;
+    return <><GestorInicio proyectos={demo.proyectos} pendientes={demo.pendientesGestor} datosDemo={{ tendencia: demo.tendencia }} /><ChatExpediente expedienteId="exp-demo" role="coordinador_idc" modoDemo /></>;
   }
 
   // Mismo tablero que la demo, con expedientes y pendientes reales (objetos simples para el cliente).

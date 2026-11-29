@@ -23,6 +23,7 @@ const env = {
 let db;
 let server;
 let browser;
+let serverOutput = "";
 let passed = 0;
 let failed = 0;
 function check(label, condition) {
@@ -63,7 +64,9 @@ try {
   const insertExpediente = db.prepare("INSERT INTO expedientes (id, folio, tramite, nivel_tension, habilitado, cliente_id, gestor_id, created_at, updated_at) VALUES (?, ?, 'interconexion_fv_mt', 'MT', 1, ?, 'g1', ?, ?)");
   insertExpediente.run("exp-a", "FICTICIO-A", "a", now, now);
   insertExpediente.run("exp-b", "FICTICIO-B", "b", now, now);
-  server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port)], { cwd: root, env, stdio: "ignore" });
+  server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  server.stdout.on("data", (chunk) => { serverOutput += chunk.toString(); });
+  server.stderr.on("data", (chunk) => { serverOutput += chunk.toString(); });
   let ready = false;
   for (let attempt = 0; attempt < 100 && server.exitCode === null; attempt += 1) {
     try { if ((await fetch(`${base}/api/health`)).ok) { ready = true; break; } } catch {}
@@ -210,6 +213,12 @@ try {
   const notice = await request(tokens.g2, "exp-b", "POST", { cuerpo: "Aviso ficticio para probar lectura." });
   if (notice.status !== 201) throw new Error("No se pudo preparar el contador del cliente.");
   const segundoCliente = await browser.newContext();
+  await segundoCliente.addInitScript(() => {
+    window.__d1Visibility = "visible";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => window.__d1Visibility });
+    const interval = window.setInterval.bind(window);
+    window.setInterval = (callback, delay, ...args) => interval(callback, delay === 15000 ? 150 : delay, ...args);
+  });
   await segundoCliente.addCookies([{ name: "conecta-session", value: tokens.b, url: base }]);
   const segundoPage = await segundoCliente.newPage();
   await segundoPage.goto(`${base}/portal/formatos`);
@@ -231,7 +240,34 @@ try {
   await segundoPage.locator("#dudas").getByRole("button", { name: "Enviar" }).click();
   const sentSensitive = await sending;
   check("La confirmación sensible permite cancelar o enviar", confirmations === 2 && beforeConfirm === 2 && sentSensitive.status() === 201);
+  const sentBubble = segundoPage.locator("#dudas").getByRole("log").getByText(sensitive, { exact: true }).locator("..");
+  await sentBubble.getByText("Enviado", { exact: true }).waitFor();
+  const managerRead = await request(tokens.g1, "exp-b", "PATCH", { action: "leer" });
+  await sentBubble.getByText("Leído", { exact: true }).waitFor();
+  check("El polling actualiza el estado de lectura de mensajes ya mostrados", managerRead.status === 200);
+  const polls = [];
+  segundoPage.on("request", (item) => {
+    if (item.method() === "GET" && item.url().includes("/api/expedientes/exp-b/mensajes?desde=")) polls.push(item.url());
+  });
+  await segundoPage.evaluate(() => { window.__d1Visibility = "hidden"; document.dispatchEvent(new Event("visibilitychange")); });
+  await segundoPage.waitForTimeout(300);
+  polls.length = 0;
+  await segundoPage.waitForTimeout(500);
+  const paused = polls.length === 0;
+  const resumed = segundoPage.waitForResponse((response) => response.url().includes("/api/expedientes/exp-b/mensajes?desde="));
+  await segundoPage.evaluate(() => { window.__d1Visibility = "visible"; document.dispatchEvent(new Event("visibilitychange")); });
+  await resumed;
+  check("El polling con cursor se pausa en pestaña oculta y se reanuda al volver", paused && polls.length > 0);
   await segundoCliente.close();
+  insertUser.run("correo-invalido", "no-valido", "Cliente ficticio", "cliente", now, now);
+  insertExpediente.run("exp-correo", "FICTICIO-CORREO", "correo-invalido", now, now);
+  const fallidoCorreo = await request(tokens.g2, "exp-correo", "POST", { cuerpo: "D1 CONTENIDO CORREO FALLIDO" });
+  for (let attempt = 0; attempt < 20 && !serverOutput.includes("No fue posible enviar el aviso de mensaje por correo."); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  check("El fallo del correo no impide guardar y se registra sin contenido",
+    fallidoCorreo.status === 201 && Number(db.prepare("SELECT COUNT(*) AS n FROM expediente_mensajes WHERE expediente_id = 'exp-correo'").get().n) === 1 &&
+    serverOutput.includes("No fue posible enviar el aviso de mensaje por correo.") && !serverOutput.includes("D1 CONTENIDO CORREO FALLIDO"));
   if (process.env.CAPTURAS === "1") {
     const output = process.env.CAPTURAS_DIR;
     if (!output) throw new Error("Falta CAPTURAS_DIR para las capturas D1.");

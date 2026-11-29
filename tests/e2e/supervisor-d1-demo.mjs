@@ -1,0 +1,155 @@
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright-core";
+
+const root = path.resolve(process.argv[2] ?? process.cwd());
+if (fs.existsSync(path.join(root, ".env.local"))) throw new Error("La prueba requiere una copia aislada sin .env.local.");
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "conecta-d1-demo-"));
+const port = 3219;
+const base = `http://localhost:${port}`;
+const probeFile = path.join(temp, "sqlite-invocado");
+const preload = path.join(temp, "prohibir-sqlite.cjs");
+fs.writeFileSync(preload, `
+  const sqlite = require("node:sqlite");
+  sqlite.DatabaseSync = new Proxy(sqlite.DatabaseSync, {
+    construct() { require("node:fs").writeFileSync(process.env.D1_SQLITE_PROBE, "abierto"); throw new Error("SQLite prohibido en demo"); }
+  });
+  require("node:module").syncBuiltinESMExports();
+`);
+const env = {
+  ...process.env, APP_MODE: "demo", NEXT_PUBLIC_MODO: "demo", LOCAL_DATA_DIR: path.join(temp, "datos"),
+  LOCALAPPDATA: temp, EMAIL_TRANSPORT: "file", ZOHO_TRANSPORT: "file",
+  RESEND_API_KEY: "", ZOHO_CLIENT_ID: "", ZOHO_CLIENT_SECRET: "", ZOHO_REFRESH_TOKEN: "",
+  D1_SQLITE_PROBE: probeFile, NODE_OPTIONS: `--require="${preload.replace(/\\/g, "\\\\")}"`,
+};
+let server;
+let browser;
+let serverOutput = "";
+let passed = 0;
+let failed = 0;
+function check(label, condition) {
+  if (condition) passed += 1;
+  else failed += 1;
+  console.log(`  ${condition ? "✅" : "❌"} ${label}`);
+}
+
+async function login(page, role) {
+  await page.goto(base);
+  await page.locator("select[name='perfil']").selectOption(role);
+  await page.locator("form button").last().click();
+  await page.waitForURL(role === "cliente" ? "**/portal" : "**/gestor");
+  await page.locator("#dudas").getByRole("log").getByText("¿Qué documento necesito para mi expediente?").waitFor();
+}
+
+try {
+  const sanity = spawnSync(process.execPath, ["-e", "new (require('node:sqlite').DatabaseSync)(':memory:')"], { cwd: root, env, stdio: "ignore" });
+  if (sanity.status === 0 || !fs.existsSync(probeFile)) throw new Error("No se pudo verificar el bloqueo de SQLite.");
+  fs.unlinkSync(probeFile);
+  await new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once("error", () => reject(new Error("Puerto de prueba 3219 no disponible.")));
+    probe.listen(port, "::", () => probe.close(resolve));
+  });
+  server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  server.stdout.on("data", (chunk) => { serverOutput += chunk.toString(); });
+  server.stderr.on("data", (chunk) => { serverOutput += chunk.toString(); });
+  let ready = false;
+  for (let attempt = 0; attempt < 100 && server.exitCode === null; attempt += 1) {
+    try { if ((await fetch(`${base}/api/health`)).ok) { ready = true; break; } } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  if (!ready) throw new Error(`No inició el servidor demo aislado: ${serverOutput.slice(-4000)}`);
+  const statuses = await Promise.all(["GET", "POST", "PATCH"].map(async (method) => (await fetch(`${base}/api/expedientes/exp-demo/mensajes`, {
+    method, headers: { origin: base, "content-type": "application/json" }, ...(method === "GET" ? {} : { body: "{}" }),
+  })).status));
+  check("Las rutas de chat del servidor rechazan demo como las rutas solo-locales", statuses.every((status) => status === 404) &&
+    (await fetch(`${base}/api/mensajes/no-leidos`)).status === 404 &&
+    (await fetch(`${base}/api/auth/login`, { method: "POST" })).status === 404);
+
+  browser = await chromium.launch({ channel: "msedge", headless: true });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const errors = [];
+  const chatRequests = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (request) => { if (new URL(request.url()).pathname.includes("/api/") && new URL(request.url()).pathname.includes("mensajes")) chatRequests.push(request.url()); });
+  await login(page, "cliente");
+  let chat = page.locator("#dudas");
+  check("El panel muestra conversación precargada, aviso y marca Ejemplo",
+    await chat.getByText("Demo: los mensajes se guardan solo en este navegador").isVisible() && await chat.getByText("Ejemplo", { exact: true }).isVisible() &&
+    await chat.getByText("Puedes consultar la sección Documentos. Estamos para ayudarte.").isVisible());
+  await chat.getByRole("textbox", { name: "Mensaje" }).fill("Consulta ficticia para la demostración.");
+  await chat.getByRole("button", { name: "Enviar" }).click();
+  await chat.getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
+  await page.getByRole("button", { name: "Cerrar Sesión" }).click();
+  await login(page, "coordinador_idc");
+  chat = page.locator("#dudas");
+  await chat.getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
+  await chat.getByRole("textbox", { name: "Mensaje" }).fill("Respuesta ficticia del gestor.");
+  await chat.getByRole("button", { name: "Enviar" }).click();
+  await chat.getByRole("log").getByText("Respuesta ficticia del gestor.").waitFor();
+  await page.reload();
+  await page.locator("#dudas").getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
+  await page.getByRole("button", { name: "Cerrar Sesión" }).click();
+  await login(page, "cliente");
+  await page.locator("#dudas").getByRole("log").getByText("Respuesta ficticia del gestor.").waitFor();
+  check("Cliente y gestor comparten la conversación en el mismo navegador y sobrevive a recargar", true);
+  const other = await browser.newContext();
+  const otherPage = await other.newPage();
+  await login(otherPage, "cliente");
+  check("Otro navegador solo ve el ejemplo, no mensajes del primero",
+    await otherPage.locator("#dudas").getByText("Consulta ficticia para la demostración.").count() === 0);
+  await other.close();
+
+  const blocked = await browser.newContext();
+  await blocked.addInitScript(() => {
+    for (const method of ["getItem", "setItem", "removeItem"]) {
+      Storage.prototype[method] = function () { throw new DOMException("Bloqueado", "SecurityError"); };
+    }
+  });
+  const blockedPage = await blocked.newPage();
+  const blockedErrors = [];
+  blockedPage.on("pageerror", (error) => blockedErrors.push(error.message));
+  await login(blockedPage, "cliente");
+  const blockedChat = blockedPage.locator("#dudas");
+  await blockedChat.getByText("Almacenamiento no disponible; conversación de ejemplo en solo lectura.").waitFor();
+  check("Sin almacenamiento se ve el ejemplo en solo lectura y sin errores",
+    await blockedChat.getByRole("textbox", { name: "Mensaje" }).isDisabled() && blockedErrors.length === 0);
+  await blocked.close();
+  const quota = await browser.newContext();
+  await quota.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "conecta-demo-mensajes") throw new DOMException("Sin espacio", "QuotaExceededError");
+      return setItem.call(this, key, value);
+    };
+  });
+  const quotaPage = await quota.newPage();
+  await login(quotaPage, "cliente");
+  const quotaChat = quotaPage.locator("#dudas");
+  await quotaChat.getByRole("textbox", { name: "Mensaje" }).fill("Mensaje ficticio no guardado.");
+  await quotaChat.getByRole("button", { name: "Enviar" }).click();
+  await quotaChat.getByText("Almacenamiento no disponible; conversación de ejemplo en solo lectura.").waitFor();
+  check("Si falla la escritura no aparenta guardar y pasa a solo lectura",
+    await quotaChat.getByRole("log").getByText("Mensaje ficticio no guardado.").count() === 0 &&
+    await quotaChat.getByRole("textbox", { name: "Mensaje" }).isDisabled());
+  await quota.close();
+  check("El navegador demo no llama a la API de mensajes", chatRequests.length === 0 && errors.length === 0);
+  check("SQLite no se abrió y no hubo correos ni avisos reales", !fs.existsSync(probeFile) && !fs.existsSync(path.join(temp, "datos")));
+  await context.close();
+} catch (error) {
+  failed += 1;
+  console.error("  ❌ Error en la prueba aislada demo D1:", error);
+} finally {
+  await browser?.close();
+  if (server && server.exitCode === null) {
+    server.kill();
+    await new Promise((resolve) => server.once("exit", resolve));
+  }
+  fs.rmSync(temp, { recursive: true, force: true });
+}
+console.log(`RESULTADO: ${passed} ✅ / ${failed} ❌`);
+if (failed) process.exitCode = 1;

@@ -1,7 +1,8 @@
 import { assertSameOrigin, auditEvent, getCurrentUser, passwordChangeRequired } from "@/lib/auth";
 import { ValidationError } from "@/lib/data/expedientes";
-import { createMensaje, listMensajes, marcarLeidos, MensajeRateLimitError } from "@/lib/data/mensajes";
+import { createMensaje, listMensajes, listarMensajesLeidos, marcarLeidos, MensajeRateLimitError } from "@/lib/data/mensajes";
 import { readJson, RequestInputError } from "@/lib/http";
+import { getAppMode } from "@/lib/adapters/config";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -16,6 +17,7 @@ function errorResponse(error: unknown): Response {
 }
 
 export async function GET(request: Request, { params }: Params) {
+  if (getAppMode() !== "local") return Response.json({ error: "El chat local no está activo en modo demo." }, { status: 404 });
   try {
     const user = await getCurrentUser();
     const passwordResponse = passwordChangeRequired(user);
@@ -25,13 +27,14 @@ export async function GET(request: Request, { params }: Params) {
     const desde = new URL(request.url).searchParams.get("desde") ?? undefined;
     const mensajes = listMensajes(user, id, desde);
     if (desde === undefined) auditEvent({ actorId: user.id, actorRole: user.role, eventType: "consulta_mensajes", entityType: "expediente", entityId: id, expedienteId: id });
-    return Response.json({ mensajes });
+    return Response.json({ mensajes, leidos: listarMensajesLeidos(user, id) });
   } catch (error) {
     return errorResponse(error);
   }
 }
 
 export async function POST(request: Request, { params }: Params) {
+  if (getAppMode() !== "local") return Response.json({ error: "El chat local no está activo en modo demo." }, { status: 404 });
   try {
     assertSameOrigin(request);
     const user = await getCurrentUser();
@@ -49,6 +52,7 @@ export async function POST(request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
+  if (getAppMode() !== "local") return Response.json({ error: "El chat local no está activo en modo demo." }, { status: 404 });
   try {
     assertSameOrigin(request);
     const user = await getCurrentUser();

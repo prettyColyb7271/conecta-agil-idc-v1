@@ -4,12 +4,14 @@ import { requireRole } from "@/lib/auth";
 import { listarConversaciones } from "@/lib/data/mensajes";
 import { formatoFechaHora } from "@/lib/fechas";
 import { EmptyState, MessageBox, PageHeading, Panel } from "@/components/ui";
+import DemoConversaciones from "./DemoConversaciones";
 
 export const instant = false;
 
 export default async function Page() {
   const user = await requireRole("coordinador_idc");
-  if (getAppMode() !== "local" || !user) return <MessageBox>Mensajes todavía no está disponible en modo demo.</MessageBox>;
+  if (getAppMode() !== "local") return <><PageHeading title="Mensajes" /><DemoConversaciones /></>;
+  if (!user) return <MessageBox tone="error">No fue posible consultar tu sesión.</MessageBox>;
   const conversaciones = listarConversaciones(user);
   return <>
     <PageHeading title="Mensajes" />

@@ -1,7 +1,7 @@
 // Sesión DEMO guardada en el navegador. Se reemplazará por Supabase Auth.
 import { useMemo } from "react";
 import type { Role } from "@/data/mock";
-import { removeStorage, useStoredRaw, writeStorage } from "@/lib/storage";
+import { readStorage, removeStorage, useStoredRaw, writeStorage } from "@/lib/storage";
 
 export type Session = { name: string; role: Role };
 const KEY = "conecta-session";
@@ -15,7 +15,7 @@ function parseSession(raw: string | null | undefined): Session | null {
 }
 
 export function getSession(): Session | null {
-  return parseSession(localStorage.getItem(KEY));
+  return parseSession(readStorage(KEY));
 }
 export function setSession(s: Session) {
   writeStorage(KEY, JSON.stringify(s));

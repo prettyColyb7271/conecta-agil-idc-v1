@@ -137,6 +137,10 @@ try {
     }
     database.prepare("UPDATE expedientes SET folio = 'A13-FOLIO-PRIVADO', data_json = ? WHERE id = ?")
       .run('{"dato":"A13 CONTENIDO PRIVADO"}', seed.id);
+    database.prepare(`INSERT INTO expediente_mensajes
+      (id, expediente_id, autor_id, autor_rol, cuerpo, created_at, leido_cliente_at)
+      VALUES ('d1-admin-privado', ?, ?, 'cliente', 'D1 MENSAJE PRIVADO FICTICIO', ?, ?)`)
+      .run(seed.id, seed.cliente_id, second, second);
     const audit = database.prepare("INSERT INTO audit_events (id, actor_id, actor_role, event_type, entity_type, metadata_json, created_at) VALUES (?, ?, 'cliente', ?, 'auth', '{}', ?)");
     audit.run("a13-login-ok-1", seed.cliente_id, "login_ok", boundaryTime);
     audit.run("a13-login-ok-2", seed.cliente_id, "login_ok", boundaryTime);
@@ -237,7 +241,9 @@ try {
   const adminHtml = await adminPage.content();
   const adminText = await adminPage.locator("main").innerText();
   ok("el inicio del admin no recibe folios, nombres de clientes, contenido ni payload",
-    adminResponse?.status() === 200 && ["A13-FOLIO-PRIVADO", "A13 NOMBRE PRIVADO", "A13 CONTENIDO PRIVADO", "A13 PAYLOAD PRIVADO"].every((value) => !adminHtml.includes(value)));
+    adminResponse?.status() === 200 && ["A13-FOLIO-PRIVADO", "A13 NOMBRE PRIVADO", "A13 CONTENIDO PRIVADO", "A13 PAYLOAD PRIVADO", "D1 MENSAJE PRIVADO FICTICIO"].every((value) => !adminHtml.includes(value)));
+  ok("el admin ve métricas de mensajes pero no el menú de conversación",
+    adminText.includes("Mensajes (14 días)") && await adminPage.locator("aside").getByRole("link", { name: /Mensajes/ }).count() === 0);
   ok("las cuatro tarjetas muestran cuentas, MFA, alertas y fallos reales",
     ["Cuentas activas", "Total: 7 · Bloqueadas: 1", "Cobertura MFA de roles obligatorios", "100%", "Alertas de seguridad en 24 h", "Envíos a Zoho fallidos"]
       .every((value) => adminText.includes(value)) &&

@@ -2,9 +2,9 @@
 
 ## Regresión aislada del código integrado
 
-## Avance parcial D1
+## Actualización D1
 
-En una copia aislada con `npm ci`, la regresión completa pasó **1,133 ✅ / 0 ❌** en 36 suites con conteo; D1 obtuvo **27 ✅ / 0 ❌** y la migración 016 **8 ✅ / 0 ❌**. Se verificaron lint, TypeScript, plantillas y builds local y demo; el build demo no implica que funcione el chat demo, que sigue pendiente. En otra copia, `npm run capturas` verificó 31 PNG: 23 base, dos de A10b, dos de A13 y cuatro de D1. Solo las imágenes nuevas 40–43 se incorporaron a la rama, con datos ficticios.
+En una copia aislada con `npm ci`, la regresión completa pasó **1,137 ✅ / 0 ❌** en 36 suites con conteo; D1 local obtuvo **30 ✅ / 0 ❌** y la migración 016 **8 ✅ / 0 ❌**. Lint, TypeScript, plantillas y builds local y demo pasaron. La prueba demo independiente pasó **8 ✅ / 0 ❌** con SQLite bloqueado; usa almacenamiento aislado por navegador y las rutas de chat del servidor responden 404, excepción autorizada. `npm run capturas` verificó 31 PNG: 23 base, dos de A10b, dos de A13 y cuatro de D1. Solo las imágenes nuevas 40–43 se incorporaron a la rama, con datos ficticios. El paso espera revisión del supervisor.
 
 ## Actualización A12
 

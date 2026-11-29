@@ -56,6 +56,15 @@ export function listMensajes(user: ScopeUser, expedienteId: string, desde?: stri
   return rows.map((row) => ({ ...row, otro_leyo: row.otro_leyo === 1 }));
 }
 
+export function listarMensajesLeidos(user: ScopeUser, expedienteId: string): string[] {
+  visible(user, expedienteId);
+  if (user.role !== "cliente" && user.role !== "coordinador_idc") throw new Error("FORBIDDEN");
+  const campo = user.role === "cliente" ? "leido_idc_at" : "leido_cliente_at";
+  const rows = getDatabase().prepare(`SELECT id FROM expediente_mensajes WHERE expediente_id = ? AND autor_rol = ? AND ${campo} IS NOT NULL`)
+    .all(expedienteId, user.role) as Array<{ id: string }>;
+  return rows.map((row) => row.id);
+}
+
 export async function createMensaje(user: ScopeUser, expedienteId: string, value: unknown, origin: string): Promise<Mensaje> {
   const expediente = visible(user, expedienteId);
   const cuerpo = limpiarCuerpo(value);

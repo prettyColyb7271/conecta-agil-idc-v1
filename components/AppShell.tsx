@@ -105,7 +105,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
             {NAV[role].map((item) => {
               const active = pathname === item.href;
               if (item.label === "Mensajes" && (role === "cliente" || role === "coordinador_idc")) {
-                return localMode ? <MensajesMenu key={item.href} role={role} disabled={navigationDisabled} /> : null;
+                return <MensajesMenu key={item.href} role={role} disabled={navigationDisabled} modoDemo={!localMode} />;
               }
               if (navigationDisabled) {
                 return (
