@@ -7,6 +7,7 @@ import { listExpedientes, listGestorPendientes, type ExpedienteView } from "@/li
 import { ETAPAS, TRAMITE_FV_MT } from "@/lib/etapas";
 import { gateActual, semaforoExpediente } from "@/lib/semaforo";
 import { alertaVigenciaOficio } from "@/lib/vigencia-oficio";
+import { indicadoresMensuales } from "@/lib/indicadores-mensuales";
 
 // Datos de ejemplo y estado en el navegador: se omite la validación instantánea (solo aviso de desarrollo)
 export const instant = false;
@@ -34,7 +35,7 @@ export default async function Page() {
   if (user?.mustChangePassword) redirect("/cambiar-contrasena");
   if (getAppMode() !== "local" || !user) {
     const demo = await import("@/data/mock");
-    return <GestorInicio proyectos={demo.proyectos} pendientes={demo.pendientesGestor} datosDemo={{ metas: demo.metas, tendencia: demo.tendencia }} />;
+    return <GestorInicio proyectos={demo.proyectos} pendientes={demo.pendientesGestor} datosDemo={{ tendencia: demo.tendencia }} />;
   }
 
   // Mismo tablero que la demo, con expedientes y pendientes reales (objetos simples para el cliente).
@@ -69,6 +70,7 @@ export default async function Page() {
     diasAcuse: promedioDias(expedientes, "ingreso_acuse"),
     diasAlta: promedioDias(expedientes, "alta_comercial"),
     rechazosPrimera: expedientes.filter((expediente) => expediente.external_events?.some((item) => item.event_type === "cfe_incompleto")).length,
+    mensuales: indicadoresMensuales(expedientes),
   };
   const pendientes = listGestorPendientes(user, "all").slice(0, 6).map((item, index) => ({
     id: `${item.kind}-${item.expedienteId}-${item.requirementCode ?? index}`,

@@ -67,7 +67,7 @@ export type ExpedienteView = {
   privacy_accepted_version: string | null;
   created_at: string;
   updated_at: string;
-  gates: Array<{ gate_code: string; status: string }>;
+  gates: Array<{ gate_code: string; status: string; closed_at: string | null }>;
   external_events?: Array<{ event_type: string; event_date: string; description: string; document_id: string | null; resultado: string | null; vence_at: string | null; subgate_requerido: number; subgate_document_id: string | null; medio: string | null; solicitud_numero: string | null; sequence: number; requiere_nueva_firma: number }>;
   reproceso_cfe: { fecha: string; mensaje: string; requirementCodes: string[] } | null;
   requirements: Array<{ requirement_code: string; name: string; status: string }>;
@@ -102,7 +102,7 @@ function rowsFor(user: ScopeUser, id?: string) {
 
 function enrich(row: ExpedienteView): ExpedienteView {
   const database = getDatabase();
-  const gates = database.prepare("SELECT gate_code, status FROM gates WHERE expediente_id = ? ORDER BY gate_code").all(row.id) as ExpedienteView["gates"];
+  const gates = database.prepare("SELECT gate_code, status, closed_at FROM gates WHERE expediente_id = ? ORDER BY gate_code").all(row.id) as ExpedienteView["gates"];
   const requirements = database.prepare(`
     SELECT er.requirement_code, rc.name, er.status
     FROM expediente_requirements er JOIN requirement_catalog rc ON rc.code = er.requirement_code

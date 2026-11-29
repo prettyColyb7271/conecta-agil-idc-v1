@@ -99,8 +99,8 @@ try {
   ok("el cliente ve el contexto del contrato y fecha en dd/mm/aaaa", clientPage.text.includes(`El oficio resolutivo de CFE vence en 5 días (${fechaLimite}). Antes de esa fecha hay que firmar el contrato.`));
   ok("el portal local distingue las metas del reto de los resultados del expediente", clientPage.text.includes("Metas del programa") &&
     clientPage.text.includes("Son las metas del reto, no resultados de tu expediente") && clientPage.text.includes("90%") && /\b4\.5\b/.test(clientPage.text));
-  ok("el tablero local muestra indicadores reales, no la línea base ilustrativa", managerPage.text.includes("Indicadores del reto (datos reales)") &&
-    managerPage.text.includes("Expedientes por Gate") && !managerPage.text.includes("Semanas a energización"));
+  ok("el tablero local distingue indicadores reales y metas de línea base", managerPage.text.includes("Indicadores del reto (datos reales)") &&
+    managerPage.text.includes("Expedientes por Gate") && managerPage.text.includes("Metas del reto (línea base → meta)") && managerPage.text.includes("Semanas a energización"));
   ok("los tiempos sin acuse ni alta muestran que aún no hay datos", managerPage.text.includes("Aún no hay datos"));
   const gateRows = await gestor.get(`${endpoint}/gates`);
   const gates = JSON.parse(gateRows.text).gates;

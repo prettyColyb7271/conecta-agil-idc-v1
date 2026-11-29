@@ -156,7 +156,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
           </button>
         </aside>
 
-        <main className="flex-1 space-y-3 p-4 text-[#0d1f33]">{children}</main>
+        <main className="min-w-0 flex-1 space-y-3 p-4 text-[#0d1f33]">{children}</main>
       </div>
     </div>
   );

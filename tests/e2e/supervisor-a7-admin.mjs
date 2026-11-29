@@ -575,6 +575,10 @@ try {
     [demoPortal, demoGestor].every((body) => body.includes("≤ 4.5") && body.includes("≥ 90%") &&
       body.includes("&lt; 5 min") && body.includes("1 día")) &&
     demoPortal.includes("Metas del programa") && !fs.existsSync(path.join(demoDir, "conecta-agil.sqlite")));
+  ok("A13b: la gráfica semanal demo es ilustrativa y no consulta SQLite",
+    demoGestor.includes("Comportamiento de trámites (datos ilustrativos)") &&
+    demoGestor.includes("S1: 3 en tiempo, 2 con riesgo, 2 atrasados; datos ilustrativos") &&
+    !fs.existsSync(path.join(demoDir, "conecta-agil.sqlite")));
   ok("las cinco pantallas demo identifican los datos de ejemplo", demoBodies.every((body) => body.includes("Ejemplo")));
   ok("Inicio demo no muestra el rol histórico inactivo y los datos MFA son coherentes",
     !demoBodies[0].includes("Rol histórico inactivo") &&

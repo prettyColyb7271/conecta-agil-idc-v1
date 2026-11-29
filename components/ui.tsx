@@ -39,6 +39,16 @@ export function MetaCard({ titulo, hoy, meta, color, leyenda = "Hoy → Meta", d
   );
 }
 
+export function KpiCard({ titulo, valor, color, leyenda }: { titulo: string; valor: ReactNode; color: string; leyenda?: ReactNode }) {
+  return (
+    <div className="rounded-xl border-2 bg-white p-3 text-[#0d1f33]" style={{ borderColor: color }}>
+      <p className="text-sm font-bold leading-tight">{titulo}</p>
+      <div className="mt-2 text-2xl font-extrabold" style={{ color }}>{valor}</div>
+      {leyenda && <div className="mt-1 text-xs text-slate-600">{leyenda}</div>}
+    </div>
+  );
+}
+
 export function Panel({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="min-w-0 overflow-hidden rounded-lg border border-[#8fb0d1] shadow-sm">

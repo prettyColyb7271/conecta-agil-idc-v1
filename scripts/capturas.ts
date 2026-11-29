@@ -107,7 +107,18 @@ child.once("exit", (code) => {
         throw new Error(`La captura ${name} no mide 1366×768.`);
       }
     }
-    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b; 25 PNG en total.`);
+    const indicators = spawnSync(process.execPath, ["tests/e2e/supervisor-a13-indicadores.mjs", root], {
+      cwd: root,
+      env,
+      stdio: "inherit",
+    });
+    if (indicators.error || indicators.status !== 0) throw new Error("No se pudo generar la captura ficticia A13b.");
+    const chart = fs.readFileSync(path.join(outputDir, "36-gestor-grafica-mensual.png"));
+    if (chart.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+      chart.readUInt32BE(16) !== 1366 || chart.readUInt32BE(20) !== 768) {
+      throw new Error("La captura 36 no mide 1366×768.");
+    }
+    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b + 1 de A13b; 26 PNG en total.`);
   } catch (error) {
     console.error("La verificación de capturas falló.", error);
     process.exitCode = 1;

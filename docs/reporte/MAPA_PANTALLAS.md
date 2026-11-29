@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe la aplicación hasta A13a en la rama local `paso-a13`, basada en `desarrollo` (`b42f39e`) y pendiente de revisión; no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta A13b en la rama local `paso-a13`, basada en `desarrollo` (`c49ee0a`); A13b está pendiente de revisión y no implica integración ni despliegue. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 ## Figura 3 · Pantallas por perfil
 
@@ -44,7 +44,7 @@ Menú: **Inicio · Proyectos · Usuarios · Mi cuenta · Mi seguridad**.
 
 | Ruta | Qué permite |
 |---|---|
-| `/gestor` | Ver expedientes, pendientes e indicadores calculados con datos locales; abrir el detalle, revisar requisitos y registrar eventos de Gate. |
+| `/gestor` | Ver metas del reto, indicadores calculados con datos locales y una gráfica mensual desplazable de registros, cierres y reportes CFE; abrir el detalle, revisar requisitos y registrar eventos de Gate. En demo la gráfica semanal es ilustrativa. |
 | `/gestor/proyectos` | Crear expediente y asignar Cliente y responsable Gestor IDC. |
 | `/gestor/usuarios` | Revisar solicitudes de acceso y aprobar/rechazar solicitudes de Cliente con motivo. |
 | `/cuenta` | Consultar/actualizar datos de contacto propios. |

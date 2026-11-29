@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Dot, ESTATUS_LABEL, MetaCard, Panel, SmallButton } from "@/components/ui";
+import { Dot, ESTATUS_LABEL, KpiCard, MetaCard, Panel, SmallButton } from "@/components/ui";
 import type { Estatus } from "@/data/mock";
 import { ETAPAS } from "@/lib/etapas";
 import type { AlertaVigenciaOficio } from "@/lib/vigencia-oficio";
 import AlertaVigenciaOficioBanner from "@/components/AlertaVigenciaOficio";
+import GraficaBarras from "@/components/GraficaBarras";
+import { metas } from "@/lib/metas";
+import type { MesIndicadores } from "@/lib/indicadores-mensuales";
 
 export type ProyectoTablero = { folio: string; proyecto: string; cliente: string; tramite: string; estatus: Estatus; gate: number; alertaVigencia?: AlertaVigenciaOficio | null };
 export type PendienteTablero = { id: string; titulo: string; folio: string; urgente: boolean };
@@ -16,9 +19,9 @@ type Indicadores = {
   diasAcuse: number | null;
   diasAlta: number | null;
   rechazosPrimera: number;
+  mensuales: { meses: MesIndicadores[]; yearActual: number; mesActual: number };
 };
 type DatosDemo = {
-  metas: Array<{ titulo: string; hoy: string; meta: string; color: string }>;
   tendencia: Array<{ semana: string; entiempo: number; riesgo: number; atrasado: number }>;
 };
 
@@ -29,83 +32,102 @@ const FILTROS: { id: "todos" | Estatus; label: string }[] = [
   { id: "entiempo", label: "En tiempo" },
 ];
 
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const SERIES_REALES = [
+  { key: "registrados", label: "Registrados", color: "#2563eb" },
+  { key: "cerrados", label: "Cerrados", color: "#10b981" },
+  { key: "incompletos", label: "Incompletos CFE", color: "#f59e0b" },
+];
+const SERIES_DEMO = [
+  { key: "entiempo", label: "En tiempo", color: "#22c55e" },
+  { key: "riesgo", label: "Con riesgo", color: "#fbbf24" },
+  { key: "atrasado", label: "Atrasados", color: "#ef4444" },
+];
+
+function GraficaMensual({ datos }: { datos: Indicadores["mensuales"] }) {
+  const [year, setYear] = useState(datos.yearActual);
+  const [destino, setDestino] = useState(`${datos.yearActual}-${datos.mesActual}`);
+  const years = [...new Set(datos.meses.map((mes) => mes.year))];
+  const grupos = years.map((ano) => ({
+    id: String(ano),
+    label: String(ano),
+    barras: datos.meses.filter((mes) => mes.year === ano).map((mes) => ({
+      id: `${mes.year}-${mes.month}`,
+      label: MESES[mes.month - 1],
+      descripcion: `${MESES[mes.month - 1]} ${mes.year}: ${mes.registrados} registrados, ${mes.cerrados} cerrados, ${mes.incompletos} incompletos CFE`,
+      valores: [mes.registrados, mes.cerrados, mes.incompletos],
+    })),
+  }));
+  const total = datos.meses.filter((mes) => mes.year === year).reduce(
+    (sum, mes) => ({ registrados: sum.registrados + mes.registrados, cerrados: sum.cerrados + mes.cerrados, incompletos: sum.incompletos + mes.incompletos }),
+    { registrados: 0, cerrados: 0, incompletos: 0 },
+  );
+  return (
+    <Panel title="Comportamiento de expedientes por mes (datos reales)">
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+        <label>Año{" "}
+          <select aria-label="Año de la gráfica" value={year} onChange={(event) => {
+            const selected = Number(event.target.value);
+            setYear(selected);
+            setDestino(`${selected}-1`);
+          }} className="rounded border border-[#8fb0d1] bg-white px-2 py-1">
+            {years.map((ano) => <option key={ano} value={ano}>{ano}</option>)}
+          </select>
+        </label>
+        <span>Total de {year}: {total.registrados} registrados · {total.cerrados} cerrados · {total.incompletos} incompletos CFE</span>
+      </div>
+      <p className="mb-2 text-xs">Desliza horizontalmente para recorrer todos los meses.</p>
+      <GraficaBarras series={SERIES_REALES} grupos={grupos} destino={destino} />
+    </Panel>
+  );
+}
+
 // Sin props usa los datos de ejemplo de la demo; en modo local recibe expedientes y pendientes reales.
 export default function GestorInicio({ proyectos, pendientes, datosReales = false, indicadores, datosDemo }: { proyectos: ProyectoTablero[]; pendientes: PendienteTablero[]; datosReales?: boolean; indicadores?: Indicadores; datosDemo?: DatosDemo }) {
   const [filtro, setFiltro] = useState<"todos" | Estatus>("todos");
   const lista = proyectos.filter((p) => filtro === "todos" || p.estatus === filtro);
-  const max = Math.max(0, ...(datosDemo?.tendencia ?? []).map((t) => t.entiempo + t.riesgo + t.atrasado));
 
   return (
     <>
+      <Panel title={datosReales ? "Metas del reto (línea base → meta)" : "Indicadores del reto (línea base y meta)"}>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {metas.map((m) => <MetaCard key={m.titulo} {...m} />)}
+        </div>
+      </Panel>
       {datosReales ? (
         <Panel title="Indicadores del reto (datos reales)">
           {!indicadores || indicadores.totalExpedientes === 0 ? <p className="text-sm">Aún no hay datos.</p> : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <div className="rounded border bg-white p-3 sm:col-span-2 xl:col-span-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-xl border-2 border-[#2563eb] bg-white p-3 sm:col-span-2 xl:col-span-4">
                 <p className="text-sm font-bold">Expedientes por Gate</p>
-                <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                  {indicadores.porGate.map((item) => <li key={item.gate} className="rounded bg-slate-50 p-2 text-xs">
-                    <b>Gate {item.gate} · {item.nombre}</b><span className="ml-2">{item.total}</span>
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {indicadores.porGate.map((item) => <li key={item.gate} className="text-xs">
+                    <div className="flex justify-between gap-2"><b>Gate {item.gate} · {item.nombre}</b><span>{item.total}</span></div>
+                    <div className="mt-1 h-3 overflow-hidden rounded bg-slate-100"><div className="h-full rounded bg-[#2563eb]" style={{ width: `${item.total / indicadores.totalExpedientes * 100}%` }} /></div>
                   </li>)}
                 </ul>
               </div>
-              <div className="rounded border bg-white p-3">
-                <p className="text-sm font-bold">Semáforo de expedientes</p>
-                <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold">
+              <KpiCard titulo="Semáforo de expedientes" valor={indicadores.totalExpedientes} color="#2563eb" leyenda={
+                <div className="flex flex-wrap gap-2 font-bold">
                   {(["entiempo", "riesgo", "atrasado"] as const).map((status) => <span key={status} className="flex items-center gap-1"><Dot tipo={status} />{ESTATUS_LABEL[status]}: {indicadores.semaforo[status]}</span>)}
                 </div>
-              </div>
-              <div className="rounded border bg-white p-3">
-                <p className="text-sm font-bold">Registro hasta acuse</p>
-                <p className="mt-2 text-2xl font-extrabold">{indicadores.diasAcuse === null ? "Aún no hay datos" : `${indicadores.diasAcuse} días promedio`}</p>
-              </div>
-              <div className="rounded border bg-white p-3">
-                <p className="text-sm font-bold">Registro hasta alta</p>
-                <p className="mt-2 text-2xl font-extrabold">{indicadores.diasAlta === null ? "Aún no hay datos" : `${indicadores.diasAlta} días promedio`}</p>
-              </div>
-              <div className="rounded border bg-white p-3">
-                <p className="text-sm font-bold">Rechazos a la primera (CFE incompleto)</p>
-                <p className="mt-2 text-2xl font-extrabold">{indicadores.rechazosPrimera}</p>
-              </div>
+              } />
+              <KpiCard titulo="Registro hasta acuse" color="#7c4dff" valor={indicadores.diasAcuse === null ? "Aún no hay datos" : indicadores.diasAcuse} leyenda={indicadores.diasAcuse === null ? undefined : "días promedio"} />
+              <KpiCard titulo="Registro hasta alta" color="#10b981" valor={indicadores.diasAlta === null ? "Aún no hay datos" : indicadores.diasAlta} leyenda={indicadores.diasAlta === null ? undefined : "días promedio"} />
+              <KpiCard titulo="Rechazos a la primera (CFE incompleto)" color="#f59e0b" valor={indicadores.rechazosPrimera} />
             </div>
           )}
         </Panel>
-      ) : (
-        <Panel title="Indicadores del reto (línea base y meta)">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {(datosDemo?.metas ?? []).map((m) => (
-              <MetaCard key={m.titulo} {...m} />
-            ))}
-          </div>
-        </Panel>
-      )}
+      ) : null}
+
+      {datosReales && indicadores && <GraficaMensual datos={indicadores.mensuales} />}
 
       {!datosReales && <div className="grid gap-3 lg:grid-cols-2">
         <Panel title="Comportamiento de trámites (datos ilustrativos)">
-          <div
-            role="img"
-            aria-label="Gráfica de barras por semana con trámites en tiempo, con riesgo y atrasados. Los atrasados bajan de 2 en la semana 1 a 0 en la semana 6. Datos ilustrativos."
-            className="flex h-40 items-end gap-3"
-          >
-            {(datosDemo?.tendencia ?? []).map((t) => {
-              const total = t.entiempo + t.riesgo + t.atrasado;
-              return (
-                <div key={t.semana} className="flex h-full flex-1 flex-col justify-end">
-                  <div className="flex flex-col-reverse overflow-hidden rounded-t" style={{ height: `${(total / max) * 100}%` }}>
-                    <div className="bg-green-500" style={{ flex: t.entiempo }} />
-                    <div className="bg-amber-400" style={{ flex: t.riesgo }} />
-                    <div className="bg-red-500" style={{ flex: t.atrasado }} />
-                  </div>
-                  <span className="mt-1 text-center text-xs font-bold">{t.semana}</span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold">
-            <span className="flex items-center gap-1"><Dot tipo="entiempo" /> En tiempo</span>
-            <span className="flex items-center gap-1"><Dot tipo="riesgo" /> Con riesgo</span>
-            <span className="flex items-center gap-1"><Dot tipo="atrasado" /> Atrasados</span>
-          </div>
+          <GraficaBarras series={SERIES_DEMO} grupos={[{ id: "demo", label: "Semanas", barras: (datosDemo?.tendencia ?? []).map((t) => ({
+            id: t.semana, label: t.semana, descripcion: `${t.semana}: ${t.entiempo} en tiempo, ${t.riesgo} con riesgo, ${t.atrasado} atrasados; datos ilustrativos`,
+            valores: [t.entiempo, t.riesgo, t.atrasado],
+          })) }]} />
         </Panel>
 
         <Panel title="Pendientes prioritarios">
