@@ -283,6 +283,9 @@ try {
     return { row, file, json: JSON.parse(fs.readFileSync(file, "utf8")) };
   });
   const finalSnapshot = JSON.parse(mainRows.at(-1).payload_json);
+  ok("R10 y R11 pertenecen al Gate 4, no al Gate 3", ["R10", "R11"].every((code) =>
+    finalSnapshot.tasks[3].subtasks.some((task) => task.code === code) &&
+    !finalSnapshot.tasks[2].subtasks.some((task) => task.code === code)));
   ok("G0→G7 genera 8 tareas Gate 1–Gate 8 y cada envío queda como JSON", mainRows.length > 20 && mainFiles.every(({ row, file, json }) => row.status === "enviado" && row.zoho_id === `file:${row.id}` && fs.existsSync(file) && json.payload.tasks.length === 8));
   ok("el snapshot final muestra los ocho Gates cerrados y subtareas", finalSnapshot.tasks.map((task) => task.label).join(",") === "Gate 1,Gate 2,Gate 3,Gate 4,Gate 5,Gate 6,Gate 7,Gate 8" &&
     finalSnapshot.tasks.every((task) => task.status === "Cerrado" && Array.isArray(task.subtasks)) &&

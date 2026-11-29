@@ -382,6 +382,38 @@ try {
     state.requests.filter((item) => item.kind === "create" && item.folio === primary.folio).length === 8 &&
     JSON.parse(secondRows.at(-1).zoho_id).gates["1"] === firstIds["1"]);
 
+  const legacy = await createExpediente(manager, sample, responsible.id);
+  await waitForExpediente(legacy.id, "enviado");
+  const legacyRow = rowsForExpediente(legacy.id).at(-1);
+  const legacyIds = JSON.parse(legacyRow.zoho_id).gates;
+  const legacySnapshot = JSON.parse(legacyRow.payload_json);
+  const moved = legacySnapshot.tasks[3].subtasks.filter((item) => ["R10", "R11"].includes(item.code));
+  if (moved.length !== 2) throw new Error("Faltan R10 o R11 en el snapshot de prueba.");
+  legacySnapshot.tasks[3].subtasks = legacySnapshot.tasks[3].subtasks.filter((item) => !["R10", "R11"].includes(item.code));
+  legacySnapshot.tasks[2].subtasks.push(...moved);
+  const legacyDb = new DatabaseSync(path.join(dataDir, "conecta-agil.sqlite"));
+  try {
+    legacyDb.prepare("UPDATE outbox SET payload_json = ? WHERE id = ?").run(JSON.stringify(legacySnapshot), legacyRow.id);
+  } finally {
+    legacyDb.close();
+  }
+  for (const gate of [3, 4]) {
+    state.tasks.get(legacyIds[String(gate)]).description = snapshotTaskDescription(legacySnapshot, legacySnapshot.tasks[gate - 1]);
+  }
+  const beforeLegacyUpdate = state.requests.length;
+  await uploadR06(client, legacy.id);
+  await waitForExpediente(legacy.id, "enviado");
+  const legacyUpdates = state.requests.slice(beforeLegacyUpdate).filter((item) => item.folio === legacy.folio);
+  const updatedLegacySnapshot = JSON.parse(rowsForExpediente(legacy.id).at(-1).payload_json);
+  ok("el siguiente evento mueve R10 y R11 del Gate 3 al 4 sin duplicar tareas",
+    [3, 4].every((gate) => legacyUpdates.some((item) => item.kind === "update" && item.taskId === legacyIds[String(gate)])) &&
+    legacyUpdates.every((item) => item.kind === "update") &&
+    state.requests.filter((item) => item.kind === "create" && item.folio === legacy.folio).length === 8 &&
+    ["R10", "R11"].every((code) =>
+      updatedLegacySnapshot.tasks[3].subtasks.some((item) => item.code === code) &&
+      !updatedLegacySnapshot.tasks[2].subtasks.some((item) => item.code === code)) &&
+    simulatorMatchesSnapshot(legacy.folio, updatedLegacySnapshot));
+
   admin = await login("seguridad.demo@example.invalid", seeded.password);
   const setup = must("iniciar MFA admin ficticio", await admin.post("/api/auth/mfa", { action: "begin" }), 200);
   must("confirmar MFA admin ficticio", await admin.post("/api/auth/mfa", { action: "confirm", code: totp(setup.secret) }), 200);

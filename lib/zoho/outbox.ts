@@ -123,7 +123,7 @@ function taskStatus(status: string): string {
 function requirementGate(code: string): number {
   if (code.startsWith("U")) return 7;
   const number = Number(code.slice(1));
-  return number >= 10 ? 3 : 2;
+  return number >= 10 ? 4 : 2;
 }
 
 function buildSnapshot(expedienteId: string, eventType: string, createdAt: string): ZohoSnapshot {
