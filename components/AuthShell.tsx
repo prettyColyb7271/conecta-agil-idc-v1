@@ -15,7 +15,7 @@ export const inputCls =
 export const inputLgCls = 
   "w-full rounded-md border border-[#1b3d66] bg-white px-3 py-3 text-center text-base text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400";
 
-export default function AuthShell({ children, logo = "/logo_blanco_1.png" }: { children: ReactNode; logo?: string }) {
+export default function AuthShell({ children, logo = "/logo_blanco.png" }: { children: ReactNode; logo?: string }) {
   const { dark, lang, t, apply } = usePrefs();
   const [open, setOpen] = useState(false);
   const [dDark, setDDark] = useState(dark);
