@@ -4,6 +4,8 @@ import { assertSameOrigin, auditEvent, getCurrentUser, passwordChangeRequired, w
 import { getDatabase } from "@/lib/db/sqlite";
 import { readJson, RequestInputError } from "@/lib/http";
 import { sendEmail } from "@/lib/email";
+import { enqueueZohoCrmOutbox } from "@/lib/zoho/outbox";
+import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
       "SELECT id, user_id, email, display_name, requested_role FROM account_requests WHERE id = ? AND status = 'pendiente'",
     ).get(body.requestId) as { id: string; user_id: string; email: string; display_name: string; requested_role: string } | undefined;
     if (!accountRequest) return NextResponse.json({ error: "Solicitud no disponible." }, { status: 404 });
+    let outboxId: string | null = null;
     withTransaction(() => {
       const now = new Date().toISOString();
       if (body.action === "approve") {
@@ -41,12 +44,14 @@ export async function POST(request: Request) {
           "INSERT INTO notifications (id, user_id, type, priority, title, body, created_at) VALUES (?, ?, 'account_approved', 'normal', ?, ?, ?)",
         ).run(crypto.randomUUID(), accountRequest.user_id, "Cuenta aprobada", "Tu cuenta fue aprobada por el coordinador IDC.", now);
         auditEvent({ actorId: user.id, actorRole: user.role, eventType: "aprobacion", entityType: "account_request", entityId: accountRequest.id });
+        outboxId = enqueueZohoCrmOutbox(accountRequest.user_id, "contacto_crm_alta", now);
       } else {
         database.prepare("UPDATE users SET status = 'pendiente', updated_at = ? WHERE id = ?").run(now, accountRequest.user_id);
         database.prepare("UPDATE account_requests SET status = 'rechazada', reviewed_by = ?, reviewed_at = ?, reason = ? WHERE id = ?").run(user.id, now, body.reason!.trim(), accountRequest.id);
         auditEvent({ actorId: user.id, actorRole: user.role, eventType: "rechazo", entityType: "account_request", entityId: accountRequest.id, metadata: { reason: body.reason!.trim() } });
       }
     });
+    if (outboxId) scheduleZohoDelivery(outboxId);
     await sendEmail({
       to: accountRequest.email,
       subject: body.action === "approve" ? "Tu cuenta fue aprobada — Conecta Ágil IDC" : "Actualización de tu solicitud — Conecta Ágil IDC",

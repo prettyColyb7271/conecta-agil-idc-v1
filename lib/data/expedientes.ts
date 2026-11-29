@@ -3,7 +3,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { getDatabase } from "@/lib/db/sqlite";
 import { auditEvent, withTransaction, type AuthUser } from "@/lib/auth";
-import { enqueueZohoOutbox } from "@/lib/zoho/outbox";
+import { enqueueZohoCrmOutbox, enqueueZohoOutbox } from "@/lib/zoho/outbox";
 import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
 import { AVISO_VERSION } from "@/lib/privacidad";
 
@@ -302,8 +302,13 @@ export function acceptPrivacy(user: ScopeUser, id: string, version: string) {
   if (!version?.trim()) throw new ValidationError("La versión del aviso es obligatoria.");
   if (version !== AVISO_VERSION) throw new ValidationError("La versión enviada del aviso ya no está vigente.");
   const now = new Date().toISOString();
-  getDatabase().prepare("UPDATE expedientes SET privacy_accepted_at = ?, privacy_accepted_version = ?, privacy_accepted_by = ?, updated_at = ? WHERE id = ?").run(now, AVISO_VERSION, user.id, now, id);
-  auditEvent({ actorId: user.id, actorRole: user.role, eventType: "aceptacion_aviso_privacidad", entityType: "expediente", entityId: id, expedienteId: id, metadata: { privacy_version: AVISO_VERSION } });
+  let outboxId: string | null = null;
+  withTransaction(() => {
+    getDatabase().prepare("UPDATE expedientes SET privacy_accepted_at = ?, privacy_accepted_version = ?, privacy_accepted_by = ?, updated_at = ? WHERE id = ?").run(now, AVISO_VERSION, user.id, now, id);
+    auditEvent({ actorId: user.id, actorRole: user.role, eventType: "aceptacion_aviso_privacidad", entityType: "expediente", entityId: id, expedienteId: id, metadata: { privacy_version: AVISO_VERSION } });
+    outboxId = enqueueZohoCrmOutbox(user.id, "contacto_crm_alta", now);
+  });
+  if (outboxId) scheduleZohoDelivery(outboxId);
   return { acceptedAt: now, version: AVISO_VERSION };
 }
 
@@ -314,6 +319,7 @@ export function createExpediente(user: ScopeUser, input: ExpedienteInput) {
   const database = getDatabase();
   const now = new Date().toISOString();
   let outboxId = "";
+  let crmOutboxId: string | null = null;
   const expediente = withTransaction(() => {
     const client = database.prepare("SELECT id, display_name FROM users WHERE id = ? AND role = 'cliente' AND status = 'activo'").get(input.clienteId) as { id: string; display_name: string } | undefined;
     if (!client) throw new Error("CLIENT_NOT_FOUND");
@@ -341,9 +347,11 @@ export function createExpediente(user: ScopeUser, input: ExpedienteInput) {
     auditEvent({ actorId: user.id, actorRole: user.role, eventType: "alta_expediente", entityType: "expediente", entityId: id, expedienteId: id, metadata: { folio, cliente_id: input.clienteId, tramite: input.tramite, nivel_tension: input.nivelTension } });
     auditEvent({ actorId: user.id, actorRole: user.role, eventType: "asignacion_responsable_idc", entityType: "expediente_assignment", entityId: id, expedienteId: id, metadata: { responsable_id: responsibleId } });
     outboxId = enqueueZohoOutbox(id, "alta_expediente", now);
+    crmOutboxId = enqueueZohoCrmOutbox(input.clienteId, "contacto_crm_actualizacion", now);
     return getExpediente(user, id);
   });
   scheduleZohoDelivery(outboxId);
+  if (crmOutboxId) scheduleZohoDelivery(crmOutboxId);
   return expediente;
 }
 

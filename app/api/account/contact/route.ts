@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { assertSameOrigin, auditEvent, getCurrentUser, passwordChangeRequired } from "@/lib/auth";
+import { assertSameOrigin, auditEvent, getCurrentUser, passwordChangeRequired, withTransaction } from "@/lib/auth";
 import { getDatabase } from "@/lib/db/sqlite";
 import { readJson, RequestInputError } from "@/lib/http";
+import { enqueueZohoCrmOutbox } from "@/lib/zoho/outbox";
+import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
 
 function canManageContact(role: string): boolean {
   return role === "cliente" || role === "coordinador_idc";
@@ -32,8 +34,13 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "El teléfono debe tener 10 dígitos." }, { status: 400 });
     }
     const value = telefono || null;
-    getDatabase().prepare("UPDATE users SET telefono_contacto = ?, updated_at = ? WHERE id = ?").run(value, new Date().toISOString(), user.id);
-    auditEvent({ actorId: user.id, actorRole: user.role, eventType: "dato_contacto_actualizado", entityType: "user", entityId: user.id, metadata: { field: "telefono_contacto" } });
+    let outboxId: string | null = null;
+    withTransaction(() => {
+      getDatabase().prepare("UPDATE users SET telefono_contacto = ?, updated_at = ? WHERE id = ?").run(value, new Date().toISOString(), user.id);
+      auditEvent({ actorId: user.id, actorRole: user.role, eventType: "dato_contacto_actualizado", entityType: "user", entityId: user.id, metadata: { field: "telefono_contacto" } });
+      if (user.role === "cliente") outboxId = enqueueZohoCrmOutbox(user.id, "contacto_crm_actualizacion");
+    });
+    if (outboxId) scheduleZohoDelivery(outboxId);
     return NextResponse.json({ telefono: value });
   } catch (error) {
     if (error instanceof Response) return error;

@@ -2,7 +2,8 @@ import "server-only";
 
 import crypto from "node:crypto";
 import { getDatabase } from "@/lib/db/sqlite";
-import { getZohoTransport, isZohoManagerSyncEnabled } from "@/lib/integrations/settings";
+import { getZohoTransport, isZohoCrmSyncEnabled, isZohoManagerSyncEnabled } from "@/lib/integrations/settings";
+import { AVISO_VERSION } from "@/lib/privacidad";
 
 export type ZohoSubtask = {
   code: string;
@@ -229,6 +230,43 @@ export function enqueueZohoUserOutbox(
   `).run(id, eventType, userId, JSON.stringify({ version: 1, userId }), createdAt);
   database.prepare(`
     INSERT INTO zoho_user_sync (user_id, status, last_error, updated_at)
+    VALUES (?, 'pendiente', NULL, ?)
+    ON CONFLICT(user_id) DO UPDATE SET status = 'pendiente', last_error = NULL, updated_at = excluded.updated_at
+  `).run(userId, createdAt);
+  return id;
+}
+
+export function hasCurrentClientConsent(userId: string): boolean {
+  const result = getDatabase().prepare(`
+    SELECT EXISTS (
+      SELECT 1 FROM account_requests WHERE user_id = ? AND privacy_notice_version = ?
+      UNION ALL
+      SELECT 1 FROM expedientes WHERE cliente_id = ? AND privacy_accepted_by = ? AND privacy_accepted_version = ?
+    ) AS accepted
+  `).get(userId, AVISO_VERSION, userId, userId, AVISO_VERSION) as { accepted: number };
+  return result.accepted === 1;
+}
+
+export function enqueueZohoCrmOutbox(
+  userId: string,
+  eventType: "contacto_crm_alta" | "contacto_crm_actualizacion" | "contacto_crm_baja",
+  createdAt = new Date().toISOString(),
+): string | null {
+  if (!isZohoCrmSyncEnabled() || getZohoTransport() !== "api") return null;
+  const database = getDatabase();
+  const user = database.prepare("SELECT role, status FROM users WHERE id = ?").get(userId) as
+    { role: string; status: string } | undefined;
+  if (!user || user.role !== "cliente") return null;
+  if (eventType === "contacto_crm_baja") {
+    if (user.status !== "baja") return null;
+  } else if (user.status !== "activo" || !hasCurrentClientConsent(userId)) return null;
+  const id = crypto.randomUUID();
+  database.prepare(`
+    INSERT INTO outbox (id, event_type, entity_type, entity_id, expediente_id, payload_json, status, attempts, created_at)
+    VALUES (?, ?, 'usuario', ?, NULL, ?, 'pendiente', 0, ?)
+  `).run(id, eventType, userId, JSON.stringify({ version: 1, userId }), createdAt);
+  database.prepare(`
+    INSERT INTO zoho_crm_contact_sync (user_id, status, last_error, updated_at)
     VALUES (?, 'pendiente', NULL, ?)
     ON CONFLICT(user_id) DO UPDATE SET status = 'pendiente', last_error = NULL, updated_at = excluded.updated_at
   `).run(userId, createdAt);
