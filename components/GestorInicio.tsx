@@ -11,7 +11,7 @@ import { metas } from "@/lib/metas";
 import type { MesIndicadores } from "@/lib/indicadores-mensuales";
 
 export type ProyectoTablero = { folio: string; proyecto: string; cliente: string; tramite: string; estatus: Estatus; gate: number; alertaVigencia?: AlertaVigenciaOficio | null };
-export type PendienteTablero = { id: string; titulo: string; folio: string; urgente: boolean };
+export type PendienteTablero = { id: string; titulo: string; folio: string; urgente: boolean; vencido?: boolean; diasRestantes?: number };
 type Indicadores = {
   totalExpedientes: number;
   porGate: Array<{ gate: number; nombre: string; total: number }>;
@@ -83,9 +83,13 @@ function GraficaMensual({ datos }: { datos: Indicadores["mensuales"] }) {
 }
 
 // Sin props usa los datos de ejemplo de la demo; en modo local recibe expedientes y pendientes reales.
-export default function GestorInicio({ proyectos, pendientes, datosReales = false, indicadores, datosDemo }: { proyectos: ProyectoTablero[]; pendientes: PendienteTablero[]; datosReales?: boolean; indicadores?: Indicadores; datosDemo?: DatosDemo }) {
+export default function GestorInicio({ proyectos, pendientes, datosReales = false, indicadores, datosDemo, plazoConfigurado = 22, gatesVencidos = 0 }: { proyectos: ProyectoTablero[]; pendientes: PendienteTablero[]; datosReales?: boolean; indicadores?: Indicadores; datosDemo?: DatosDemo; plazoConfigurado?: number; gatesVencidos?: number }) {
   const [filtro, setFiltro] = useState<"todos" | Estatus>("todos");
   const lista = proyectos.filter((p) => filtro === "todos" || p.estatus === filtro);
+  const pendientesOrdenados = [...pendientes].sort((a, b) => {
+    if (Boolean(a.vencido) !== Boolean(b.vencido)) return a.vencido ? -1 : 1;
+    return (a.diasRestantes ?? 0) - (b.diasRestantes ?? 0);
+  });
 
   return (
     <>
@@ -93,6 +97,7 @@ export default function GestorInicio({ proyectos, pendientes, datosReales = fals
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {metas.map((m) => <MetaCard key={m.titulo} {...m} />)}
         </div>
+        <p className="mt-2 text-xs font-semibold text-slate-700">Plazo configurado: {(plazoConfigurado / 5).toFixed(1)} semanas ({plazoConfigurado} días hábiles)</p>
       </Panel>
       {datosReales ? (
         <Panel title="Indicadores del reto (datos reales)">
@@ -112,6 +117,7 @@ export default function GestorInicio({ proyectos, pendientes, datosReales = fals
                   {(["entiempo", "riesgo", "atrasado"] as const).map((status) => <span key={status} className="flex items-center gap-1"><Dot tipo={status} />{ESTATUS_LABEL[status]}: {indicadores.semaforo[status]}</span>)}
                 </div>
               } />
+              <KpiCard titulo="Gates vencidos" valor={gatesVencidos} color={gatesVencidos > 0 ? "#dc2626" : "#10b981"} leyenda={gatesVencidos > 0 ? "Requieren atención" : "Sin vencimientos"} />
               <KpiCard titulo="Registro hasta acuse" color="#7c4dff" valor={indicadores.diasAcuse === null ? "Aún no hay datos" : indicadores.diasAcuse} leyenda={indicadores.diasAcuse === null ? undefined : "días promedio"} />
               <KpiCard titulo="Registro hasta alta" color="#10b981" valor={indicadores.diasAlta === null ? "Aún no hay datos" : indicadores.diasAlta} leyenda={indicadores.diasAlta === null ? undefined : "días promedio"} />
               <KpiCard titulo="Rechazos a la primera (CFE incompleto)" color="#f59e0b" valor={indicadores.rechazosPrimera} />
@@ -133,7 +139,7 @@ export default function GestorInicio({ proyectos, pendientes, datosReales = fals
         <Panel title="Pendientes prioritarios">
           {pendientes.length === 0 && <p className="text-sm">No hay pendientes prioritarios.</p>}
           <ul className="space-y-2">
-            {pendientes.map((p) => (
+            {pendientesOrdenados.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3">
                 <span>
                   <span className="block text-sm font-bold">{p.titulo}</span>

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { getAppMode } from "@/lib/adapters/config";
 import LocalGestorReview from "@/components/LocalGestorReview";
+import { diasInhabilesConfigurados, totalPlazosConfigurados } from "@/lib/plazos-db";
 import { listExpedientes, listGestorPendientes, type ExpedienteView } from "@/lib/data/expedientes";
 import { ETAPAS, TRAMITE_FV_MT } from "@/lib/etapas";
 import { gateActual, semaforoExpediente } from "@/lib/semaforo";
@@ -40,10 +41,11 @@ export default async function Page() {
 
   // Mismo tablero que la demo, con expedientes y pendientes reales (objetos simples para el cliente).
   const expedientes = listExpedientes(user);
+  const inhabiles = diasInhabilesConfigurados();
   const proyectos = expedientes.map((expediente) => {
     const data = JSON.parse(expediente.data_json) as { solicitante?: { nombre_razon_social?: string }; central?: { capacidad_bruta_kw?: number } };
     const kw = data.central?.capacidad_bruta_kw;
-    const semaforo = semaforoExpediente(expediente.gates, expediente.requirements);
+    const semaforo = semaforoExpediente(expediente.gates, expediente.requirements, new Date(), inhabiles);
     return {
       folio: expediente.folio,
       proyecto: kw ? `Central FV ${kw} kW` : "Central FV",
@@ -77,10 +79,14 @@ export default async function Page() {
     titulo: item.label,
     folio: item.folio,
     urgente: item.kind === "observado" || item.kind === "sin_responsable",
+    vencido: false,
+    diasRestantes: 0,
   }));
+  const gatesVencidos = proyectos.filter((item) => item.estatus === "atrasado").length;
+  const plazoConfigurado = totalPlazosConfigurados();
   return (
     <>
-      <GestorInicio proyectos={proyectos} pendientes={pendientes} datosReales indicadores={indicadores} />
+      <GestorInicio proyectos={proyectos} pendientes={pendientes} datosReales indicadores={indicadores} gatesVencidos={gatesVencidos} plazoConfigurado={plazoConfigurado} />
       <LocalGestorReview usuarioId={user.id} />
     </>
   );

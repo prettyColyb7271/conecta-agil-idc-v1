@@ -13,14 +13,15 @@ import { traducirGateMensaje } from "@/lib/gate-display";
 import { formatoFecha } from "@/lib/fechas";
 import { AVISO_RESUMEN, AVISO_VERSION } from "@/lib/privacidad";
 import OptionalMfaPrompt from "@/components/OptionalMfaPrompt";
+import { plazoGate, totalExpediente } from "@/lib/plazos";
 
 type Props = {
   expediente: {
-    id: string; folio: string; tramite: string; status: string;
+    id: string; folio: string; tramite: string; status: string; created_at?: string;
     privacy_accepted_at: string | null;
     privacy_accepted_version: string | null;
     reproceso_cfe: { fecha: string; mensaje: string; requirementCodes: string[] } | null;
-    gates: Array<{ gate_code: string; status: string }>;
+    gates: Array<{ gate_code: string; status: string; inicio_at?: string | null; plazo_dias_habiles?: number | null }>;
     external_events?: Array<{ event_type: string; event_date: string; sequence: number; resultado: string | null; vence_at: string | null }>;
     requirements: Array<{ requirement_code: string; name: string; status: string }>;
   } | null;
@@ -79,6 +80,19 @@ export default function LocalPortal({ expediente, review }: Props) {
       .map((item) => ({ id: `doc-${item.requirement_code}`, titulo: `Subir ${item.name}`, archivo: item.requirement_code, urgente: false, href: "/portal/formatos" })),
   ];
   const semaforo = semaforoExpediente(expediente.gates, expediente.requirements);
+  const actualNumber = gateActual(expediente.gates);
+  const gateActualData = expediente.gates.find((gate) => gate.gate_code === `G${actualNumber - 1}`);
+  const plazoActual = gateActualData ? plazoGate(gateActualData, new Date()) : null;
+  const g0 = expediente.gates.find((gate) => gate.gate_code === "G0");
+  const sumaPlazos = expediente.gates.reduce((sum, gate) => sum + (gate.plazo_dias_habiles ?? 0), 0) || 22;
+  const avance = totalExpediente(g0?.inicio_at ?? expediente.created_at ?? null, new Date(), sumaPlazos);
+  const responsableTurno = expediente.reproceso_cfe
+    ? "Cliente"
+    : actualNumber >= 4 && actualNumber <= 5
+      ? "CFE"
+      : actualNumber === 7
+        ? "UIIE"
+        : "IDC";
   const tramite = expediente.tramite === TRAMITE_FV_MT ? TRAMITE_FV_MT_LABEL : expediente.tramite;
   const alerta = alertaVigenciaOficio(expediente.gates, expediente.external_events ?? []);
   const extra = (
@@ -114,8 +128,19 @@ export default function LocalPortal({ expediente, review }: Props) {
       tramite={tramite}
       notificaciones={notificaciones}
       pendientes={pendientes}
-      procesos={[{ id: "fv", nombre: "Interconexión FV en MT", archivo: expediente.folio, estatus: semaforo.estatus, detalle: semaforo.detalle, gate: gateActual(expediente.gates) }]}
+      procesos={[{
+        id: "fv",
+        nombre: "Interconexión FV en MT",
+        archivo: expediente.folio,
+        estatus: semaforo.estatus,
+        detalle: semaforo.detalle,
+        gate: actualNumber,
+        fechaObjetivo: plazoActual?.vence ? formatoFecha(plazoActual.vence) : null,
+        avanceTotal: `Día ${avance.transcurridos} de ${avance.dias} días hábiles`,
+        responsableTurno,
+      }]}
       modoDemo={false}
+      plazoConfigurado={sumaPlazos}
       extra={extra}
     />
   );

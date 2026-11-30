@@ -10,6 +10,7 @@ import { etiquetaGate, traducirGateMensaje } from "@/lib/gate-display";
 import { alertaVigenciaOficio } from "@/lib/vigencia-oficio";
 import AlertaVigenciaOficioBanner from "@/components/AlertaVigenciaOficio";
 import { formatoFecha } from "@/lib/fechas";
+import { plazoGate } from "@/lib/plazos";
 
 type Requirement = {
   requirement_code: string;
@@ -26,7 +27,7 @@ type Requirement = {
   observations: Array<{ visibility: string; body: string; created_at?: string }>;
 };
 type Pending = { kind: string; expedienteId: string; folio: string; requirementCode?: string; label: string };
-type Gate = { gate_code: string; status: string };
+type Gate = { gate_code: string; status: string; inicio_at?: string | null; plazo_dias_habiles?: number | null };
 type Expediente = { id: string; folio: string; cliente_nombre: string };
 type Template = { id: string; code: string; version: number; sha256: string; active: number };
 type Format = { document_id: string; document_type: string; status: string; version_id: string; version_number: number; original_filename: string };
@@ -493,6 +494,8 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
             {ETAPAS.map((etapa, index) => {
               const status = statusGate(etapa.code);
               const activo = gateSel === etapa.code;
+              const gate = gates.find((item) => item.gate_code === etapa.code);
+              const plazo = status === "abierto" && gate ? plazoGate(gate, new Date()) : null;
               return (
                 <li key={etapa.code}>
                   <button
@@ -505,6 +508,9 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
                     </span>
                     <span className="mt-1 text-xs font-bold">Gate {index + 1}</span>
                     <span className="text-[11px] leading-tight">{etapa.nombre}</span>
+                    {plazo?.vence && <span className="mt-1 text-[10px] leading-tight">
+                      Día {plazo.transcurridos} de {plazo.dias} · vence {formatoFecha(plazo.vence)}
+                    </span>}
                   </button>
                 </li>
               );

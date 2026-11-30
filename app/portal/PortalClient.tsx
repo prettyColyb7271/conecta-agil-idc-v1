@@ -8,7 +8,7 @@ import { ETAPAS } from "@/lib/etapas";
 import { metas } from "@/lib/metas";
 
 export type Aviso = { id: string; titulo: string; archivo: string; urgente: boolean; hora?: string; href?: string };
-export type Proceso = { id: string; nombre: string; archivo: string; estatus: Estatus; detalle: string; gate: number };
+export type Proceso = { id: string; nombre: string; archivo: string; estatus: Estatus; detalle: string; gate: number; fechaObjetivo?: string | null; avanceTotal?: string; responsableTurno?: string };
 
 type Props = {
   folio?: string;
@@ -17,17 +17,19 @@ type Props = {
   pendientes?: Aviso[];
   procesos?: Proceso[];
   modoDemo?: boolean;
+  plazoConfigurado?: number;
   // Contenido extra bajo el encabezado (por ejemplo, el aviso de privacidad en modo local).
   extra?: ReactNode;
 };
 
-export function MetasPrograma({ modoDemo }: { modoDemo: boolean }) {
+export function MetasPrograma({ modoDemo, plazoConfigurado = 22 }: { modoDemo: boolean; plazoConfigurado?: number }) {
   return (
     <div className="space-y-2">
       <SectionTitle>Metas del programa</SectionTitle>
       <div className="grid gap-3 sm:grid-cols-3">
         {metas.slice(0, 3).map((meta) => <MetaCard key={meta.titulo} {...meta} />)}
       </div>
+      <p className="text-xs font-semibold text-slate-700">Plazo configurado: {(plazoConfigurado / 5).toFixed(1)} semanas ({plazoConfigurado} días hábiles)</p>
       {!modoDemo && <p className="text-xs text-[#0d1f33]">Son las metas del reto, no resultados de tu expediente</p>}
     </div>
   );
@@ -40,6 +42,7 @@ export default function PortalInicio({
   pendientes = pendientesDemo,
   procesos = procesosDemo,
   modoDemo = true,
+  plazoConfigurado = 22,
   extra,
 }: Props) {
   const router = useRouter();
@@ -58,7 +61,7 @@ export default function PortalInicio({
           <p className="text-sm">{tramite}</p>
         </Panel>
 
-        <MetasPrograma modoDemo={modoDemo} />
+        <MetasPrograma modoDemo={modoDemo} plazoConfigurado={plazoConfigurado} />
       </div>
 
       {extra}
@@ -131,6 +134,9 @@ export default function PortalInicio({
                   </span>
                 </span>
                 <span className="font-bold">Gate {p.gate} · {ETAPAS[p.gate - 1]?.nombre ?? "Etapa"}</span>
+                {(p.fechaObjetivo || modoDemo) && <span className="block text-xs">Fecha objetivo: {p.fechaObjetivo ?? "04/12/2026"}</span>}
+                {(p.avanceTotal || modoDemo) && <span className="block text-xs font-bold">{p.avanceTotal ?? "Día 9 de 22 días hábiles"}</span>}
+                {p.estatus === "atrasado" && p.responsableTurno && <span className="block text-xs font-bold text-red-700">Le toca a: {p.responsableTurno}</span>}
                 <SmallButton active={sel === p.id} onClick={() => setSel(p.id)}>Más detalles</SmallButton>
               </div>
             ))}
@@ -153,6 +159,7 @@ export default function PortalInicio({
                   />
                   <span className="mt-1 text-xs font-bold">Gate {g.n}</span>
                   <span className="text-[11px] leading-tight">{g.nombre}</span>
+                  {g.n === proceso.gate && <span className="mt-1 text-[10px] leading-tight">Fecha objetivo: {proceso.fechaObjetivo ?? "04/12/2026"}</span>}
                 </li>
               ))}
             </ol>

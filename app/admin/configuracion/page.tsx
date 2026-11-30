@@ -2,6 +2,8 @@ import { requireRole } from "@/lib/auth";
 import { getAdminConfiguration } from "@/lib/admin/configuration";
 import { MessageBox, PageHeading, Panel } from "@/components/ui";
 import { formatoFechaHora } from "@/lib/fechas";
+import PlazosGateConfig from "@/components/PlazosGateConfig";
+import { getAppMode } from "@/lib/adapters/config";
 
 export const instant = false;
 
@@ -43,6 +45,7 @@ export default async function ConfiguracionPage() {
   return (
     <div className="space-y-4">
       <PageHeading title="Configuración" />
+      <PlazosGateConfig modoDemo={getAppMode() === "demo"} />
       <Panel title="Estado del sistema">
         <div className="space-y-2">
           <section>
