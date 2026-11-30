@@ -365,8 +365,12 @@ export function createExpediente(user: ScopeUser, input: ExpedienteInput) {
     const requirements = database.prepare("SELECT code FROM requirement_catalog WHERE group_code = 'R' ORDER BY code").all() as Array<{ code: string }>;
     const insertRequirement = database.prepare("INSERT INTO expediente_requirements (id, expediente_id, requirement_code, status, updated_at) VALUES (?, ?, ?, 'requerido', ?)");
     for (const requirement of requirements) insertRequirement.run(crypto.randomUUID(), id, requirement.code, now);
-    const insertGate = database.prepare("INSERT INTO gates (id, expediente_id, gate_code, status, created_at) VALUES (?, ?, ?, ?, ?)");
-    for (let index = 0; index <= 7; index += 1) insertGate.run(crypto.randomUUID(), id, `G${index}`, index === 0 ? "abierto" : "bloqueado", now);
+    const plazoG0 = database.prepare("SELECT dias_habiles FROM gate_plazos WHERE gate_code = 'G0'").get() as { dias_habiles: number } | undefined;
+    const insertGate = database.prepare("INSERT INTO gates (id, expediente_id, gate_code, status, created_at, inicio_at, plazo_dias_habiles) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    for (let index = 0; index <= 7; index += 1) {
+      const abierto = index === 0;
+      insertGate.run(crypto.randomUUID(), id, `G${index}`, abierto ? "abierto" : "bloqueado", now, abierto ? now : null, abierto ? plazoG0?.dias_habiles ?? null : null);
+    }
     database.prepare("INSERT INTO notifications (id, user_id, expediente_id, type, priority, title, body, created_at) VALUES (?, ?, ?, 'expediente_creado', 'normal', ?, ?, ?)").run(crypto.randomUUID(), input.clienteId, id, "Expediente creado", `Tu expediente ${folio} fue creado por IDC.`, now);
     auditEvent({ actorId: user.id, actorRole: user.role, eventType: "alta_expediente", entityType: "expediente", entityId: id, expedienteId: id, metadata: { folio, cliente_id: input.clienteId, tramite: input.tramite, nivel_tension: input.nivelTension } });
     auditEvent({ actorId: user.id, actorRole: user.role, eventType: "asignacion_responsable_idc", entityType: "expediente_assignment", entityId: id, expedienteId: id, metadata: { responsable_id: responsibleId } });

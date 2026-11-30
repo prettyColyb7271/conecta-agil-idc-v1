@@ -69,8 +69,10 @@ try {
   const code = `
     import { esDiaHabil, sumarDiasHabiles, diasHabilesTranscurridos, plazoGate } from "./lib/plazos.ts";
     import { semaforoExpediente } from "./lib/semaforo.ts";
+    import { formatoFecha } from "./lib/fechas.ts";
     const gate = (inicio, dias, hoy, inhabiles = []) => plazoGate({ inicio_at: inicio, plazo_dias_habiles: dias }, hoy, inhabiles);
     console.log(JSON.stringify({
+      fecha: formatoFecha("2026-01-01"),
       monday: sumarDiasHabiles("2026-11-27", 1, []),
       holiday: esDiaHabil("2026-11-16", ["2026-11-16"]),
       night: diasHabilesTranscurridos("2026-11-30T23:30:00-07:00", "2026-11-30T23:30:00-07:00", []),
@@ -81,6 +83,7 @@ try {
       observed: semaforoExpediente([{gate_code:"G1",status:"abierto",inicio_at:"2026-12-01",plazo_dias_habiles:3}], [{requirement_code:"R01",status:"observado"}], "2026-12-02", [])
     }));`;
   const pure = JSON.parse(execFileSync(process.execPath, [tsx, "-e", code], { cwd: root, env, encoding: "utf8" }).trim());
+  check("Días inhábiles se muestran dd/mm/aaaa con formatoFecha", pure.fecha === "01/01/2026" && /formatoFecha\(item\.fecha\)/.test(fs.readFileSync(path.join(root, "components", "PlazosGateConfig.tsx"), "utf8")));
   check("Viernes a lunes suma un día hábil", pure.monday === "2026-11-30");
   check("El festivo sembrado no cuenta", pure.holiday === false);
   check("23:30 en Hermosillo pertenece al mismo día", pure.night === 1);
@@ -161,6 +164,32 @@ try {
   check("Portal local muestra fecha objetivo con festivo y total configurado",
     portal.status === 200 && portalText.includes("20/11/2026") &&
     /Día \d+ de 22 días hábiles/.test(portalText) && portalText.includes("4.4 semanas"));
+  const clienteId = db.prepare("SELECT id FROM users WHERE email = 'cliente.demo@example.invalid'").get().id;
+  const alta = await manager.post("/api/expedientes", { clienteId, habilitado: true });
+  const nuevoId = alta.json?.expediente?.id;
+  const nuevoGates = nuevoId ? db.prepare("SELECT gate_code, status, inicio_at, plazo_dias_habiles FROM gates WHERE expediente_id = ? ORDER BY gate_code").all(nuevoId) : [];
+  const nuevoG0 = nuevoGates.find((g) => g.gate_code === "G0");
+  const plazoG0 = db.prepare("SELECT dias_habiles FROM gate_plazos WHERE gate_code = 'G0'").get().dias_habiles;
+  const nuevoCreado = nuevoId ? db.prepare("SELECT created_at FROM expedientes WHERE id = ?").get(nuevoId).created_at : "";
+  check("Alta por la API del gestor abre G0 con inicio del alta y plazo configurado",
+    alta.status === 201 && nuevoG0?.status === "abierto" && nuevoG0.inicio_at === nuevoCreado && nuevoG0.plazo_dias_habiles === plazoG0 &&
+    nuevoGates.filter((g) => g.gate_code !== "G0").every((g) => g.status === "bloqueado" && g.inicio_at === null && g.plazo_dias_habiles === null));
+  const semaforoCode = `
+    import { plazoGate, sumarDiasHabiles } from "./lib/plazos.ts";
+    import { semaforoExpediente } from "./lib/semaforo.ts";
+    const gate = JSON.parse(process.argv[1]);
+    const gates = [{ gate_code: "G0", status: "abierto", inicio_at: gate.inicio_at, plazo_dias_habiles: gate.plazo_dias_habiles }];
+    const vence = plazoGate(gates[0], gate.inicio_at, []).vence;
+    const siguiente = sumarDiasHabiles(vence, 1, []);
+    console.log(JSON.stringify({
+      enTiempo: semaforoExpediente(gates, [], new Date(new Date(gate.inicio_at).getTime() - 86400000), []),
+      venceHoy: semaforoExpediente(gates, [], vence, []),
+      atrasado: semaforoExpediente(gates, [], siguiente, []),
+    }));`;
+  const sem = nuevoG0 ? JSON.parse(execFileSync(process.execPath, [tsx, "-e", semaforoCode, JSON.stringify(nuevoG0)], { cwd: root, env, encoding: "utf8" }).trim()) : {};
+  check("Semáforo del expediente nuevo pasa a «Vence hoy» y luego a atrasado al avanzar hoy",
+    sem.venceHoy?.detalle === "Vence hoy" && sem.venceHoy?.estatus === "riesgo" &&
+    sem.atrasado?.estatus === "atrasado" && /1 día hábil de atraso/.test(sem.atrasado?.detalle ?? ""));
   const page = await admin.get("/admin/configuracion");
   const clientName = db.prepare("SELECT display_name FROM users WHERE email = 'cliente.demo@example.invalid'").get().display_name;
   check("Configuración admin no expone folio ni nombre del cliente ficticio", page.status === 200 && !page.text.includes(exp.folio) && !page.text.includes(clientName));

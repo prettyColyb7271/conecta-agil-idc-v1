@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MessageBox, Panel, SmallButton } from "@/components/ui";
 import { ETAPAS } from "@/lib/etapas";
+import { formatoFecha } from "@/lib/fechas";
 
 type Plazo = { gate_code: string; dias_habiles: number; motivo?: string };
 type DiaInhabil = { fecha: string; motivo: string | null };
@@ -136,7 +137,7 @@ export default function PlazosGateConfig({ modoDemo }: { modoDemo: boolean }) {
           {inhabiles.length === 0 && <p>No hay días inhábiles adicionales registrados.</p>}
           {inhabiles.map((item) => (
             <div key={item.fecha} className="flex items-center justify-between gap-3 rounded border border-slate-300 bg-white px-2 py-1">
-              <span><b>{item.fecha}</b>{item.motivo ? ` · ${item.motivo}` : ""}</span>
+              <span><b>{formatoFecha(item.fecha)}</b>{item.motivo ? ` · ${item.motivo}` : ""}</span>
               {!modoDemo && <SmallButton onClick={() => void quitarInhabil(item.fecha)}>Quitar</SmallButton>}
             </div>
           ))}
