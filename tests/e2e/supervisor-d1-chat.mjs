@@ -47,6 +47,18 @@ async function requestConversaciones(user, filtro, q = "") {
   });
   return { status: response.status, body: await response.json() };
 }
+async function hasConversationGutters(dialog) {
+  return dialog.evaluate((windowElement) => {
+    const windowBounds = windowElement.getBoundingClientRect();
+    const bubble = windowElement.querySelector('[role="log"] > div > div');
+    const textarea = windowElement.querySelector("textarea");
+    if (!bubble || !textarea) return false;
+    return [bubble, textarea].every((element) => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.left - windowBounds.left >= 10 && windowBounds.right - bounds.right >= 10;
+    });
+  });
+}
 
 try {
   await new Promise((resolve, reject) => {
@@ -262,14 +274,23 @@ try {
   clientDialog = clientePage.getByRole("dialog", { name: "Mensajes" });
   await clientDialog.getByRole("button", { name: /FICTICIO-A/ }).click();
   await clientDialog.getByRole("log").getByText("<script>alert(1)</script>", { exact: true }).waitFor();
+  const clientConversationHasGutters = await hasConversationGutters(clientDialog);
   check("El historial conserva altura en la ventana flotante",
     await clientDialog.getByRole("log").evaluate((element) => element.getBoundingClientRect().height >= 80));
   check("La conversación del flotante muestra script como texto y la advertencia",
     !dialog && await clientePage.locator("script").filter({ hasText: "alert(1)" }).count() === 0 &&
     await clientDialog.getByText("No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.").isVisible() &&
     await clientDialog.getByText("Tu Gestor IDC: Usuario g1").isVisible());
-  const faq = clientDialog.locator("details");
-  check("Las preguntas frecuentes están plegadas en el flotante", await faq.count() > 0 && !(await faq.first().evaluate((item) => item.open)));
+  const faq = clientDialog.locator("details[data-faq-section]");
+  const faqStartsClosed = await faq.count() === 1 && !(await faq.evaluate((item) => item.open));
+  await faq.getByText("Preguntas frecuentes", { exact: true }).click();
+  const faqQuestions = faq.locator("[data-faq-question]");
+  const allQuestionsHaveFoldedAnswers = await faqQuestions.count() === 6 &&
+    await faqQuestions.evaluateAll((items) => items.every((item) =>
+      !item.open && Boolean(item.querySelector("summary")) && Boolean(item.querySelector("p"))));
+  await faqQuestions.first().locator("summary").click();
+  check("Las seis preguntas frecuentes empiezan plegadas y cada respuesta se puede desplegar",
+    faqStartsClosed && allQuestionsHaveFoldedAnswers && await faqQuestions.first().locator("p").isVisible());
   await clientePage.getByRole("link", { name: /Formatos CFE/ }).click();
   await clientePage.waitForURL("**/portal/formatos");
   check("El chat conserva apertura y expediente al cambiar de pantalla", await clientDialog.isVisible() &&
@@ -393,9 +414,12 @@ try {
     await gestorPage.evaluate(() => window.__contadorIntervals === 1) && managerPageRequests.length > 1);
   await managerChat.getByRole("button", { name: /FICTICIO-A/ }).click();
   await managerChat.getByRole("log").getByText("<script>alert(1)</script>", { exact: true }).waitFor();
+  const managerConversationHasGutters = await hasConversationGutters(managerChat);
   check("El gestor tiene respuesta rápida, enlace Ver expediente y aviso fijo",
     await managerChat.getByText("No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.").isVisible() &&
     await managerChat.getByLabel("Respuesta rápida").isVisible() && await managerChat.getByRole("link", { name: "Ver expediente" }).isVisible());
+  check("La burbuja y el campo conservan 10 px de margen en ambos perfiles",
+    clientConversationHasGutters && managerConversationHasGutters);
   await managerChat.getByLabel("Respuesta rápida").selectOption({ index: 1 });
   check("La respuesta rápida inserta texto sin enviarlo",
     (await managerChat.getByRole("textbox", { name: "Mensaje" }).inputValue()).length > 0 &&
@@ -557,6 +581,9 @@ try {
     });
     if (mobileSize.width !== 390 || mobileSize.height !== 844 || mobileSize.scrollWidth > 390) {
       throw new Error(`La ventana móvil no ocupa la pantalla sin scroll horizontal: ${JSON.stringify(mobileSize)}`);
+    }
+    if (!await hasConversationGutters(captureClientChat)) {
+      throw new Error("La burbuja y el campo del chat móvil deben conservar margen interior.");
     }
     await capturePage.screenshot({ path: path.join(output, "43-d1-chat-cliente-movil.png") });
     await captureManagerList.getByRole("button", { name: "Cerrar mensajes" }).click();

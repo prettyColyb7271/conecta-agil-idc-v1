@@ -8,7 +8,7 @@ En una copia aislada con `npm ci`, la regresión completa pasó **1,137 ✅ / 0 
 
 ## Actualización D1b
 
-En la rama local `paso-d1b`, basada en `2122e37`, lint, TypeScript, plantillas y los builds de producción local y demo pasaron. La regresión aislada completa obtuvo **1,167 ✅ / 0 ❌**, sumando únicamente suites con contador; `supervisor-d1-chat` obtuvo **60 ✅ / 0 ❌**. El build demo y la suite `supervisor-d1-demo`, ejecutada por separado, pasaron; esta última obtuvo **9 ✅ / 0 ❌**. La corrida completa de capturas pasó: 257 comprobaciones base, 15 A10b, 33 A13 y 60 D1b; verificó 32 imágenes. Las imágenes 40–44 usan datos ficticios; la 43 mide 390 × 844. Sin push, merge, despliegue, migración real ni acciones sobre `:3140` o `.env.local`. Pendiente de revisión del supervisor.
+Tras los ajustes visuales solicitados por el supervisor, lint, TypeScript, plantillas y los builds de producción local y demo pasaron. La regresión aislada completa obtuvo **1,177 ✅ / 0 ❌** en 37 suites con conteo; `supervisor-d1-chat` obtuvo **61 ✅ / 0 ❌** y `supervisor-d1-demo` **9 ✅ / 0 ❌**. La suite del chat, en modo de captura, verificó el margen lateral de 10 px en escritorio y móvil, que las FAQ comiencen plegadas y las seis preguntas con respuestas plegables. Se renovaron las capturas 40, 42 y 43; la 43 mide 390 × 844. Sin push, merge, despliegue, migración real ni acciones sobre `:3140` o `.env.local`. Pendiente de revisión del supervisor.
 
 ## Actualización A12
 

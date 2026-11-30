@@ -2,7 +2,7 @@
 
 ## Estado
 
-Implementación local en la rama `paso-d1b`, basada en `2122e37`. Pendiente de revisión del supervisor. El hash del commit de este paso se registrará en la fila 12a del tablero al cerrar el trabajo. No hubo push, merge ni despliegue.
+Implementación local en La rama `paso-d1b`, basada en `2122e37`, contiene la implementación inicial (`dfd1985`) y los ajustes visuales solicitados por el supervisor el 29 nov. La revisión queda pendiente de aprobación. El hash de los ajustes se registra en la fila 12a del tablero al cerrar el trabajo. No hubo push, merge ni despliegue.
 
 ## Cambios
 
@@ -10,9 +10,11 @@ Implementación local en la rama `paso-d1b`, basada en `2122e37`. Pendiente de r
 - El Cliente puede entrar directamente a su único expediente o elegir entre sus expedientes; el Gestor IDC puede buscar conversaciones por cliente o folio, filtrar «Mis clientes»/«Todos» y ver los tiempos de espera sin contenido de mensajes.
 - Se agregó `GET /api/mensajes/conversaciones`, restringida a Gestor IDC, con búsqueda SQL parametrizada y respuestas sin cuerpos de mensajes.
 - Se reutilizó el flujo de conversación del D1. Se conserva la lectura, el límite de envío y la confirmación de datos sensibles.
+- La conversación flotante ahora tiene 10 px de margen lateral interior en el historial y en el pie, tanto en Cliente como en Gestor IDC.
+- Las preguntas frecuentes del Cliente se agrupan en un solo `<details>` plegado dentro del área desplazable; al abrirlo aparecen las seis preguntas y cada respuesta conserva su propio desplegable.
 - Se quitaron los paneles «Dudas» del inicio del Cliente y de la revisión del Gestor. Se conserva la vista completa de mensajes y «Ir» en pendientes abre la conversación flotante seleccionada.
 - La demo conserva mensajes de ejemplo en el almacenamiento del navegador y no abre SQLite.
-- Las imágenes 40–43 muestran el chat abierto en escritorio, la lista del Gestor, la conversación con respuesta rápida y el chat del Cliente a pantalla completa en móvil (390 × 844). La imagen 44 muestra el botón cerrado con contador. Se revisó que las capturas históricas fuera del alcance no quedaran modificadas.
+- Se renovaron las capturas 40, 42 y 43 para mostrar el margen actualizado y las FAQ agrupadas; la 43 es móvil a 390 × 844. Se conservaron las capturas 41 y 44 ya aprobadas. Se revisó que las capturas históricas fuera del alcance no quedaran modificadas.
 
 ## Archivos
 
@@ -28,13 +30,13 @@ Implementación local en la rama `paso-d1b`, basada en `2122e37`. Pendiente de r
 - `npx --no-install tsc --noEmit`: ✅
 - `npm run plantillas:check`: ✅
 - Builds de producción local y demo: ✅
-- `npm run test:e2e:isolated`: **1,167 ✅ / 0 ❌**, sumando únicamente las líneas de suites con conteo.
-- `supervisor-d1-chat`: **60 ✅ / 0 ❌**.
+- `npm run test:e2e:isolated`: **1,177 ✅ / 0 ❌**, en 37 suites con conteo.
+- `supervisor-d1-chat`: **61 ✅ / 0 ❌**; comprueba el margen en ambos perfiles, el estado plegado de la sección FAQ y que sus seis preguntas/respuestas sean desplegables.
 - `supervisor-d1-demo`: **9 ✅ / 0 ❌**, ejecución independiente.
-- `npm run capturas`: **257 ✅ / 0 ❌** base, **15 ✅ / 0 ❌** A10b, **33 ✅ / 0 ❌** A13 y **60 ✅ / 0 ❌** D1b; verificó 32 imágenes PNG en total.
+- `supervisor-d1-chat` en modo de captura: **61 ✅ / 0 ❌**; se regeneraron las imágenes D1b y se verificó el margen en la captura móvil.
 - `git diff --check`: ✅
 
-Las capturas 40–44 miden 1366 × 768, excepto la captura móvil 43 de 390 × 844.
+Las capturas 40 y 42 miden 1366 × 768; la 43 mide 390 × 844.
 
 ## Pendientes y límites
 

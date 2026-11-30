@@ -29,6 +29,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
   const consultando = useRef(false);
   const activo = useRef(true);
   const logRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const url = `/api/expedientes/${encodeURIComponent(expedienteId)}/mensajes`;
 
   const cargar = useCallback(async () => {
@@ -98,8 +99,9 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
   }, [cargar, modoDemo]);
 
   useEffect(() => {
-    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [mensajes]);
+    const scrollable = compacto ? scrollRef.current : logRef.current;
+    if (scrollable) scrollable.scrollTop = scrollable.scrollHeight;
+  }, [compacto, mensajes]);
 
   async function enviar() {
     if (enviando || soloLectura || !texto.trim()) return;
@@ -135,49 +137,76 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
     }
   }
 
-  const contenido = (
-    <div className={compacto ? "flex min-h-0 flex-1 flex-col gap-2" : "space-y-2"}>
-        {modoDemo && <p className="text-sm font-bold">Demo: los mensajes se guardan solo en este navegador</p>}
-        {modoDemo && soloLectura && <MessageBox>Almacenamiento no disponible; conversación de ejemplo en solo lectura.</MessageBox>}
-        {role === "cliente" && <div className={compacto ? "max-h-28 shrink-0 space-y-2 overflow-y-auto" : "space-y-2"}>{preguntas.map((item) => (
-          <details key={item.pregunta} className="rounded bg-white p-2 text-sm">
+  const preguntasFrecuentes = role !== "cliente" ? null : compacto ? (
+    <details data-faq-section className="shrink-0 rounded bg-white p-2 text-sm">
+      <summary className="cursor-pointer font-bold">Preguntas frecuentes</summary>
+      <div className="mt-2 space-y-2">
+        {preguntas.map((item) => (
+          <details key={item.pregunta} data-faq-question className="rounded bg-white p-2 text-sm">
             <summary className="cursor-pointer font-bold">{sinMarca(item.pregunta)}</summary>
             <p className="mt-1">{sinMarca(item.respuesta)}</p>
           </details>
-        ))}</div>}
-        <div ref={logRef} role="log" aria-live="polite" aria-label="Mensajes del expediente"
-          className={`min-h-0 space-y-2 overflow-y-auto ${compacto ? "flex-1" : "max-h-96"}`}>
-          {mensajes.map((mensaje) => (
-            <div key={mensaje.id} className={`flex ${mensaje.autor_rol === role ? "justify-end" : "justify-start"}`}>
-              <div className="max-w-[85%] rounded bg-white p-2 text-sm">
-                <p className="text-xs font-bold">{mensaje.autor_rol === "cliente" ? "Cliente" : "IDC"} · {mensaje.autor_nombre} · {formatoFechaHora(mensaje.created_at)}</p>
-                <p className="whitespace-pre-wrap break-words">{mensaje.cuerpo}</p>
-                {mensaje.autor_rol === role && <p className="text-xs">{mensaje.otro_leyo ? "Leído" : "Enviado"}</p>}
-            </div>
-            </div>
-          ))}
-        </div>
-        <p className="text-sm font-bold">No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.</p>
-        {role === "coordinador_idc" && <label className="block text-sm font-bold">Respuesta rápida
-          <select className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" defaultValue="" onChange={(event) => { if (event.target.value) setTexto(event.target.value); event.target.value = ""; }}>
-            <option value="">Selecciona una respuesta</option>
-            {preguntas.map((item) => <option key={item.pregunta} value={sinMarca(item.respuesta)}>{sinMarca(item.pregunta)}</option>)}
-          </select>
-        </label>}
-        <form className={compacto ? "shrink-0 space-y-2 border-t border-[#8fb0d1] pt-2" : "space-y-2"}
-          onSubmit={(event) => { event.preventDefault(); void enviar(); }}>
-          <label className="block text-sm font-bold">Mensaje
-            <textarea value={texto} maxLength={2000} disabled={soloLectura}
-              onChange={(event) => setTexto(event.target.value)}
-              onKeyDown={(event) => { if (event.ctrlKey && event.key === "Enter") { event.preventDefault(); void enviar(); } }}
-              rows={3} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" />
-          </label>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs">{[...texto].length} / 2000</p>
-            <SmallButton type="submit" disabled={soloLectura || enviando || !texto.trim()}>{enviando ? "Enviando…" : "Enviar"}</SmallButton>
+        ))}
+      </div>
+    </details>
+  ) : (
+    <div className="space-y-2">
+      {preguntas.map((item) => (
+        <details key={item.pregunta} className="rounded bg-white p-2 text-sm">
+          <summary className="cursor-pointer font-bold">{sinMarca(item.pregunta)}</summary>
+          <p className="mt-1">{sinMarca(item.respuesta)}</p>
+        </details>
+      ))}
+    </div>
+  );
+  const registroMensajes = (
+    <div ref={logRef} role="log" aria-live="polite" aria-label="Mensajes del expediente"
+      className={`space-y-2 ${compacto ? "" : "max-h-96 overflow-y-auto"}`}>
+      {mensajes.map((mensaje) => (
+        <div key={mensaje.id} className={`flex ${mensaje.autor_rol === role ? "justify-end" : "justify-start"}`}>
+          <div className="max-w-[85%] rounded bg-white p-2 text-sm">
+            <p className="text-xs font-bold">{mensaje.autor_rol === "cliente" ? "Cliente" : "IDC"} · {mensaje.autor_nombre} · {formatoFechaHora(mensaje.created_at)}</p>
+            <p className="whitespace-pre-wrap break-words">{mensaje.cuerpo}</p>
+            {mensaje.autor_rol === role && <p className="text-xs">{mensaje.otro_leyo ? "Leído" : "Enviado"}</p>}
           </div>
-          {error && <MessageBox tone="error">{error}</MessageBox>}
-        </form>
+        </div>
+      ))}
+    </div>
+  );
+  const zonaConversacion = (
+    <>
+      {modoDemo && <p className="text-sm font-bold">Demo: los mensajes se guardan solo en este navegador</p>}
+      {modoDemo && soloLectura && <MessageBox>Almacenamiento no disponible; conversación de ejemplo en solo lectura.</MessageBox>}
+      {preguntasFrecuentes}
+      {registroMensajes}
+    </>
+  );
+  const contenido = (
+    <div className={compacto ? "flex min-h-0 flex-1 flex-col gap-2 p-2.5" : "space-y-2"}>
+      {compacto
+        ? <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto">{zonaConversacion}</div>
+        : zonaConversacion}
+      <p className="text-sm font-bold">No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.</p>
+      {role === "coordinador_idc" && <label className="block text-sm font-bold">Respuesta rápida
+        <select className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" defaultValue="" onChange={(event) => { if (event.target.value) setTexto(event.target.value); event.target.value = ""; }}>
+          <option value="">Selecciona una respuesta</option>
+          {preguntas.map((item) => <option key={item.pregunta} value={sinMarca(item.respuesta)}>{sinMarca(item.pregunta)}</option>)}
+        </select>
+      </label>}
+      <form className={compacto ? "shrink-0 space-y-2 border-t border-[#8fb0d1] pt-2" : "space-y-2"}
+        onSubmit={(event) => { event.preventDefault(); void enviar(); }}>
+        <label className="block text-sm font-bold">Mensaje
+          <textarea value={texto} maxLength={2000} disabled={soloLectura}
+            onChange={(event) => setTexto(event.target.value)}
+            onKeyDown={(event) => { if (event.ctrlKey && event.key === "Enter") { event.preventDefault(); void enviar(); } }}
+            rows={3} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" />
+        </label>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs">{[...texto].length} / 2000</p>
+          <SmallButton type="submit" disabled={soloLectura || enviando || !texto.trim()}>{enviando ? "Enviando…" : "Enviar"}</SmallButton>
+        </div>
+        {error && <MessageBox tone="error">{error}</MessageBox>}
+      </form>
     </div>
   );
   if (compacto) return contenido;
