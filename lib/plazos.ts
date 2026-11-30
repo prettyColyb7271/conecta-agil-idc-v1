@@ -62,7 +62,7 @@ export function plazoGate(
     return { dias, transcurridos: 0, vence: null, estado: "entiempo" };
   }
   const transcurridos = diasHabilesTranscurridos(gate.inicio_at, hoy, inhabiles);
-  const vence = sumarDiasHabiles(gate.inicio_at, dias - 1, inhabiles);
+  const vence = sumarDiasHabiles(gate.inicio_at, esDiaHabil(gate.inicio_at, inhabiles) ? dias - 1 : dias, inhabiles);
   const estado: EstadoPlazo = transcurridos > dias ? "atrasado" : transcurridos === dias ? "riesgo" : "entiempo";
   return { dias, transcurridos, vence, estado };
 }

@@ -47,7 +47,7 @@ try {
     ZOHO_PROJECT_ID: "",
     ZOHO_DC: "com",
   };
-  const ports = [Number(port), 3194, 3195, 3196, 3197, 3198, 3201, 3202, 3203, 3204, 3205, 3206, 3207, 3208, 3209, 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3217, 3218, 3220];
+  const ports = [Number(port), 3194, 3195, 3196, 3197, 3198, 3201, 3202, 3203, 3204, 3205, 3206, 3207, 3208, 3209, 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3217, 3218, 3220, 3221];
   if (!Number.isInteger(ports[0]) || ports[0] < 1 || ports[0] > 65535 || ports[0] === 3140 || new Set(ports).size !== ports.length) {
     throw new Error("ISOLATED_PORT debe ser un puerto libre distinto de 3140 y de los usados por las suites.");
   }
@@ -97,6 +97,7 @@ try {
   }
 
   const suites = [
+    ["supervisor-b3-plazos", ["tests/e2e/supervisor-b3-plazos.mjs", root], false],
     ["supervisor-pasos-1-4", ["tests/e2e/supervisor-pasos-1-4.mjs"], true],
     ["supervisor-documentos", ["tests/e2e/supervisor-documentos.mjs", root], false],
     ["supervisor-paso6", ["tests/e2e/supervisor-paso6.mjs"], true],
@@ -125,7 +126,6 @@ try {
     ["supervisor-a5-zoho", ["tests/e2e/supervisor-a5-zoho.mjs", root], false],
     ["supervisor-a12-zoho-crm", ["tests/e2e/supervisor-a12-zoho-crm.mjs", root], false],
     ["supervisor-a11-zoho-usuarios", ["tests/e2e/supervisor-a11-zoho-usuarios.mjs", root], false],
-      ["supervisor-b3-plazos", ["tests/e2e/supervisor-b3-plazos.mjs", root], true],
   ];
   for (const [name, args, needsSharedServer] of suites) {
     if (needsSharedServer && !ready) skip(name, "servidor compartido no disponible");

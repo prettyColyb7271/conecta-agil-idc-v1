@@ -26,17 +26,19 @@ type Props = {
     requirements: Array<{ requirement_code: string; name: string; status: string }>;
   } | null;
   review: RequisitoCliente[];
+  plazoConfigurado: number;
+  inhabiles: string[];
 };
 
 // Inicio del cliente en modo local: mismo diseño que la demo, con datos reales del expediente.
-export default function LocalPortal({ expediente, review }: Props) {
+export default function LocalPortal({ expediente, review, plazoConfigurado, inhabiles }: Props) {
   const [avisoLeido, setAvisoLeido] = useState(false);
   const [aceptandoAviso, setAceptandoAviso] = useState(false);
   const [errorAviso, setErrorAviso] = useState("");
   if (!expediente) return (
     <>
       <Panel title="Mi expediente"><p className="text-sm">Aún no tienes expediente asignado.</p></Panel>
-      <MetasPrograma modoDemo={false} />
+      <MetasPrograma modoDemo={false} plazoConfigurado={plazoConfigurado} />
     </>
   );
   const current = expediente;
@@ -79,13 +81,12 @@ export default function LocalPortal({ expediente, review }: Props) {
       .filter((item) => puedeSubir(item) && ["requerido", "en_captura", "invalidado_por_cambio", "vencido"].includes(item.status))
       .map((item) => ({ id: `doc-${item.requirement_code}`, titulo: `Subir ${item.name}`, archivo: item.requirement_code, urgente: false, href: "/portal/formatos" })),
   ];
-  const semaforo = semaforoExpediente(expediente.gates, expediente.requirements);
+  const semaforo = semaforoExpediente(expediente.gates, expediente.requirements, new Date(), inhabiles);
   const actualNumber = gateActual(expediente.gates);
   const gateActualData = expediente.gates.find((gate) => gate.gate_code === `G${actualNumber - 1}`);
-  const plazoActual = gateActualData ? plazoGate(gateActualData, new Date()) : null;
+  const plazoActual = gateActualData ? plazoGate(gateActualData, new Date(), inhabiles) : null;
   const g0 = expediente.gates.find((gate) => gate.gate_code === "G0");
-  const sumaPlazos = expediente.gates.reduce((sum, gate) => sum + (gate.plazo_dias_habiles ?? 0), 0) || 22;
-  const avance = totalExpediente(g0?.inicio_at ?? expediente.created_at ?? null, new Date(), sumaPlazos);
+  const avance = totalExpediente(g0?.inicio_at ?? expediente.created_at ?? null, new Date(), plazoConfigurado, inhabiles);
   const responsableTurno = expediente.reproceso_cfe
     ? "Cliente"
     : actualNumber >= 4 && actualNumber <= 5
@@ -140,7 +141,7 @@ export default function LocalPortal({ expediente, review }: Props) {
         responsableTurno,
       }]}
       modoDemo={false}
-      plazoConfigurado={sumaPlazos}
+      plazoConfigurado={plazoConfigurado}
       extra={extra}
     />
   );

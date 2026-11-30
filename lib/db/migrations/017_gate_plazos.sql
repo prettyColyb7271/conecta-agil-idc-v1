@@ -53,10 +53,10 @@ ALTER TABLE gates ADD COLUMN plazo_dias_habiles INTEGER;
 
 UPDATE gates
 SET inicio_at = CASE
+  WHEN reopened_at IS NOT NULL THEN reopened_at
   WHEN gate_code = 'G0' THEN (
     SELECT created_at FROM expedientes WHERE expedientes.id = gates.expediente_id
   )
-  WHEN reopened_at IS NOT NULL THEN reopened_at
   ELSE (
     SELECT closed_at FROM gates AS anterior
     WHERE anterior.expediente_id = gates.expediente_id

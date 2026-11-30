@@ -82,6 +82,10 @@ try {
   page.on("request", (request) => { if (new URL(request.url()).pathname.includes("/api/") && new URL(request.url()).pathname.includes("mensajes")) chatRequests.push(request.url()); });
   page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/notifications") notificationRequests.push(request.url()); });
   await login(page, "cliente");
+  check("Portal demo muestra plazos de ejemplo sin abrir SQLite",
+    await page.getByText("Plazo configurado: 4.4 semanas (22 días hábiles)").isVisible() &&
+    await page.getByText("Día 9 de 22 días hábiles").count() > 0 &&
+    await page.getByText("Fecha objetivo: 04/12/2026").count() > 0 && !fs.existsSync(probeFile));
   await page.getByRole("button", { name: "Notificaciones, 2 sin leer" }).click();
   const notificationPanel = page.locator("#toolbar-notifications-dropdown");
   await notificationPanel.getByText("Documento por revisar").waitFor();
@@ -103,6 +107,8 @@ try {
   await chat.getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
   await page.getByRole("button", { name: "Cerrar Sesión" }).click();
   await login(page, "coordinador_idc");
+  check("Gestor demo muestra plazo configurado sin abrir SQLite",
+    await page.getByText("Plazo configurado: 4.4 semanas (22 días hábiles)").isVisible() && !fs.existsSync(probeFile));
   await page.getByRole("button", { name: "Notificaciones, 2 sin leer" }).click();
   const managerNotificationPanel = page.locator("#toolbar-notifications-dropdown");
   await managerNotificationPanel.getByText("Mensaje nuevo", { exact: true }).waitFor();
