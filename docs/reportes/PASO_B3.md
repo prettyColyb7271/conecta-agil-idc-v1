@@ -14,7 +14,7 @@ Después: el peor resultado gana entre observaciones, requisitos faltantes y el 
 
 - B3a: datos, migración y cálculo — `8c29019`
 - B3b: API administrativa y pantallas — `81aa143`
-- B3c: pruebas y cierre documental
+- B3c: pruebas y cierre documental — `4b7a87c`
 
 ## Archivos principales
 
