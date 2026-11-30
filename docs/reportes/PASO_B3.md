@@ -2,7 +2,7 @@
 
 ## Estado
 
-Implementación local y cerrada en la rama aislada `paso-b3-plazos-gates`, basada en `desarrollo` (`9398efe`). No hubo push, merge ni despliegue.
+Implementación local en revisión en la rama `paso-b3-plazos-gates`, basada en `desarrollo` (`9398efe`). B3 no está aprobado. No hubo push, merge ni despliegue.
 
 ## Cambio de regla de negocio
 
@@ -15,6 +15,8 @@ Después: el peor resultado gana entre observaciones, requisitos faltantes y el 
 - B3a: datos, migración y cálculo — `8c29019`
 - B3b: API administrativa y pantallas — `81aa143`
 - B3c: pruebas y cierre documental — `4b7a87c`
+- Registro anterior de cierre — `db3a2bd`
+- Corrección de plazos y pruebas reales — `369ed93`
 
 ## Archivos principales
 
@@ -46,7 +48,7 @@ Se calculan por regla: enero, mayo, septiembre y diciembre fijos; primer lunes d
 
 ## Backfill de Gates
 
-- G0 usa `created_at` del expediente.
+- G0 usa `created_at` del expediente, salvo si fue reabierto.
 - G1–G7 usan `closed_at` del Gate anterior.
 - Si existe reapertura, el inicio usa `reopened_at`.
 - Un Gate abierto recibe el plazo vigente de `gate_plazos`.
@@ -54,14 +56,20 @@ Se calculan por regla: enero, mayo, septiembre y diciembre fijos; primer lunes d
 
 ## Validación
 
-- `npm run lint`: ✅
-- `npx --no-install tsc --noEmit`: ✅
-- `npm run plantillas:check`: ✅
-- Build local: ✅
-- Build demo: ✅
-- Regresión aislada completa: ✅; ver las cifras detalladas en `docs/reporte/PRUEBAS_RESUMEN.md`.
-- Migración 017: ✅ 4 comprobaciones.
-- Suite B3: ✅ 15 comprobaciones.
+Los resultados anteriores de B3 no son válidos: se contabilizaron como exitosas comprobaciones que no ejecutaban los flujos indicados y la migración no partía del esquema 016.
+
+En una copia limpia sin `.env.local`, con `npm ci`, transportes de archivo y datos ficticios:
+
+- Lint, TypeScript, revisión de plantillas y builds local y demo: exit 0.
+- Regresión completa: **1,237 ✅ / 0 ❌**, suma de 40 suites con conteo; las suites sin conteo también terminaron con exit 0.
+- Suite B3: **17 ✅ / 0 ❌**. Comprueba los rechazos HTTP de Gestor y Cliente autenticados, MFA expirado, total 23 sin cambios, auditoría y apertura/reapertura por la API real. Incluye inicio en sábado, domingo y festivo, y el portal local con total y festivo configurados.
+- Migración 017: **10 ✅ / 0 ❌**. Crea usuarios, expedientes y Gates bajo el esquema 016; aplica 017, conserva las filas y comprueba fechas deducibles, reaperturas, fechas desconocidas y plazos.
+- Demo D1/B3: **17 ✅ / 0 ❌**. El proceso demo bloquea la apertura de SQLite mediante un interceptor cuya eficacia se comprueba previamente; se recorren las pantallas demo de Cliente y Gestor con sus plazos.
+- `corrida-ui-g0-g7`: **228 ✅ / 0 ❌**.
+
+Una primera regresión terminó con B3 **8 ✅ / 1 ❌** porque otra suite había sustituido el build local por el demo. Se cambió el orden para ejecutar B3 con el build local y se repitió la regresión completa; las cifras finales son las anteriores.
+
+El portal local ahora usa el total configurado y los días inhábiles configurados, en lugar de sumar únicamente los plazos de Gates ya iniciados. Las fechas objetivo para inicios inhábiles cuentan desde el primer día hábil.
 
 Las pruebas usan datos ficticios y `LOCAL_DATA_DIR` temporal. No se consultó `.env.local`; el servidor real `:3140`, la base real y los servicios externos no participaron.
 

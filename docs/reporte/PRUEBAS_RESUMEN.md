@@ -2,7 +2,7 @@
 
 ## Actualización B3
 
-Validación completa en la copia aislada de `paso-b3-plazos-gates`, basada en `desarrollo` (`9398efe`). Lint, TypeScript, plantillas y builds local/demo pasan. La migración 017 suma los ocho plazos en 22 días hábiles y la regresión completa terminó en **verde**. La suite `supervisor-b3-plazos` obtuvo **15 ✅ / 0 ❌**. La suite incluye días hábiles, festivos, 23:30 de Hermosillo, semáforo por plazo, validación 22/23, Gates en curso y reapertura.
+La cifra anterior de B3 se invalida: incluía comprobaciones simuladas y una prueba de migración que no partía del esquema 016. En una copia limpia de la corrección `369ed93` con `npm ci`, lint, TypeScript, plantillas y builds local/demo pasaron. La regresión completa terminó con **1,237 ✅ / 0 ❌** en 40 suites con conteo; B3 obtuvo **17 ✅ / 0 ❌**, migración 017 **10 ✅ / 0 ❌**, demo con SQLite bloqueado **17 ✅ / 0 ❌** y la corrida G0–G7 **228 ✅ / 0 ❌**. Una primera corrida falló en B3 por el orden de los builds y se repitió completa tras corregirlo. Capturas 49–52 pendientes; B3 sigue pendiente de revisión.
 
 No se ejecutó `:3140`, no se migró la base real, no se leyó `.env.local`, no hubo llamadas reales a Zoho/Resend, push, merge ni despliegue.
 
