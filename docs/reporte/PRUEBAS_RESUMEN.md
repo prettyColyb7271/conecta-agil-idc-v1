@@ -2,6 +2,10 @@
 
 ## Regresión aislada del código integrado
 
+## Actualización D1c
+
+Validación completa en una copia aislada de la rama `paso-d1c`, basada en `desarrollo` (`a39b536`), con `npm ci`: lint, TypeScript, revisión de plantillas, builds de producción local y demo, y regresión completa pasaron. La regresión sumó **1,208 ✅ / 0 ❌** en 38 suites con conteo; D1c obtuvo **25 ✅ / 0 ❌** y la suite demo **15 ✅ / 0 ❌**. La suite D1c en modo captura obtuvo **27 ✅ / 0 ❌**. `npm run capturas` verificó 36 PNG; se renovaron las capturas existentes donde aparece la barra superior y se añadieron las imágenes 45–48. Las pruebas usaron datos ficticios; no se tocó `:3140`, la base real ni `.env.local`, y no hubo push, merge ni despliegue. Pendiente de revisión del supervisor.
+
 ## Actualización D1
 
 En una copia aislada con `npm ci`, la regresión completa pasó **1,137 ✅ / 0 ❌** en 36 suites con conteo; D1 local obtuvo **30 ✅ / 0 ❌** y la migración 016 **8 ✅ / 0 ❌**. Lint, TypeScript, plantillas y builds local y demo pasaron. La prueba demo independiente pasó **8 ✅ / 0 ❌** con SQLite bloqueado; usa almacenamiento aislado por navegador y las rutas de chat del servidor responden 404, excepción autorizada. `npm run capturas` verificó 31 PNG: 23 base, dos de A10b, dos de A13 y cuatro de D1. Solo las imágenes nuevas 40–43 se incorporaron a la rama, con datos ficticios. El paso espera revisión del supervisor.

@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe la aplicación hasta A12 y el avance parcial de D1 en la rama local `paso-d1`, pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta D1b y el avance de D1c en la rama local `paso-d1c`, basada en `a39b536` y pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 ## Figura 3 · Pantallas por perfil
 
@@ -24,6 +24,8 @@ Fuente editable: [`diagramas/figura3-pantallas-por-perfil.mmd`](diagramas/figura
 | `/seguridad` | **Mi seguridad** para Cliente, Gestor IDC y administrador: vinculación y estado de MFA. |
 
 El menú del Cliente también incluye un enlace al aviso de privacidad. El registro no habilita una cuenta automáticamente; la solicitud se revisa en la instancia local.
+
+En las pantallas autenticadas, la barra superior D1c presenta notificaciones, mensajes y ayuda cuando corresponden al perfil, además del menú de cuenta con iniciales. Conserva la fecha y dirección existentes y permanece en modo claro. Las imágenes 45–48 muestran los estados por perfil y en celular.
 
 ## Cliente
 
@@ -80,4 +82,4 @@ La matriz de roles y los permisos están implementados en el servidor. No hay bo
 
 El registro en Vercel funciona como pantalla de la demo, pero el API de registro responde 404 en `APP_MODE=demo`; no crea cuentas persistentes. Por lo tanto, el administrador no puede asignar allí un rol a una cuenta recién registrada. La creación y aprobación de cuentas requieren una instancia local que use base persistente.
 
-El chat demo es ilustrativo: usa solo el almacenamiento de cada navegador, con conversaciones precargadas compartidas entre los perfiles seleccionados en ese navegador. El Gestor IDC ve tres clientes ficticios; el Cliente solo ve su expediente de ejemplo. No utiliza las rutas de chat del servidor, SQLite ni correos reales; el selector de perfil no proporciona seguridad. Si el almacenamiento falla, muestra el ejemplo en solo lectura. Las capturas 40–44 corresponden al modo local en una copia aislada.
+El chat demo es ilustrativo: usa solo el almacenamiento de cada navegador, con conversaciones precargadas compartidas entre los perfiles seleccionados en ese navegador. El Gestor IDC ve tres clientes ficticios; el Cliente solo ve su expediente de ejemplo. No utiliza las rutas de chat del servidor, SQLite ni correos reales; el selector de perfil no proporciona seguridad. Si el almacenamiento falla, muestra el ejemplo en solo lectura. Las capturas 40–44 corresponden al chat D1b y las 45–48 a la barra D1c, verificadas en una copia aislada.
