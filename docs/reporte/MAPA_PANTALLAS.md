@@ -70,6 +70,7 @@ Menú final: **Inicio · Cuentas · Recuperación de acceso · Seguridad e incid
 | `/admin/integraciones` | Configurar Zoho Projects y Resend, probar conexión, cambiar transporte y habilitar opcionalmente la sincronización de Gestores en Projects y clientes en CRM. Los interruptores requieren MFA reciente y sus permisos respectivos; CRM requiere además aprobación del aviso. En demo es solo lectura. Las imágenes 38 y 39 muestran el interruptor CRM y el estado por cliente con datos ficticios. |
 | `/admin/almacenamiento` | Consultar espacio y metadatos por folio, revisar integridad y crear/verificar respaldos manuales. No muestra rutas de documentos ni contenido; el admin puede editar el destino de respaldos. No ofrece restauración web; migrar a nube aparece desactivado como **Próximamente**. |
 | `/admin/configuracion` | Consultar estado del servidor y metadatos de configuración; es de solo lectura. |
+| `/admin/configuracion` | También administra «Plazos por Gate» y «Días inhábiles». El total máximo es 22 días hábiles y los cambios requieren MFA reciente. |
 | `/seguridad` | **Mi seguridad** del administrador, incluido MFA obligatorio cuando así lo indique la configuración. |
 
 La matriz de roles y los permisos están implementados en el servidor. No hay botón para cambiar roles: se da de baja la cuenta y se crea otra con el rol correcto, conservando el historial. Crear o reactivar un administrador y editar datos requiere OneAuth reciente; se permiten hasta tres administradores activos. No hay acceso administrativo al contenido documental.

@@ -1,5 +1,11 @@
 # 10. Resumen de pruebas
 
+## Actualización B3
+
+Validación completa en la copia aislada de `paso-b3-plazos-gates`, basada en `desarrollo` (`9398efe`). Lint, TypeScript, plantillas y builds local/demo pasan. La migración 017 suma los ocho plazos en 22 días hábiles y la regresión completa terminó en **verde**. La suite `supervisor-b3-plazos` obtuvo **15 ✅ / 0 ❌**. La suite incluye días hábiles, festivos, 23:30 de Hermosillo, semáforo por plazo, validación 22/23, Gates en curso y reapertura.
+
+No se ejecutó `:3140`, no se migró la base real, no se leyó `.env.local`, no hubo llamadas reales a Zoho/Resend, push, merge ni despliegue.
+
 ## Regresión aislada del código integrado
 
 ## Actualización D1c

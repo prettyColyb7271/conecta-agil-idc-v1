@@ -67,6 +67,7 @@ try {
   await run("migration-014-with-data", ["tests/e2e/migration-014-with-data.mjs", root]);
   await run("migration-015-with-data", ["tests/e2e/migration-015-with-data.mjs", root]);
   await run("migration-016-with-data", ["tests/e2e/migration-016-with-data.mjs", root]);
+  await run("migration-017-with-data", ["tests/e2e/migration-017-with-data.mjs", root]);
   await run("supervisor-d1-chat", ["tests/e2e/supervisor-d1-chat.mjs", root]);
   await run("supervisor-d1c-barra", ["tests/e2e/supervisor-d1c-barra.mjs", root]);
   await run("supervisor-a0-runner", ["tests/e2e/supervisor-a0-runner.mjs"]);
@@ -124,6 +125,7 @@ try {
     ["supervisor-a5-zoho", ["tests/e2e/supervisor-a5-zoho.mjs", root], false],
     ["supervisor-a12-zoho-crm", ["tests/e2e/supervisor-a12-zoho-crm.mjs", root], false],
     ["supervisor-a11-zoho-usuarios", ["tests/e2e/supervisor-a11-zoho-usuarios.mjs", root], false],
+      ["supervisor-b3-plazos", ["tests/e2e/supervisor-b3-plazos.mjs", root], true],
   ];
   for (const [name, args, needsSharedServer] of suites) {
     if (needsSharedServer && !ready) skip(name, "servidor compartido no disponible");
