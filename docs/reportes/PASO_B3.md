@@ -71,12 +71,28 @@ Una primera regresión terminó con B3 **8 ✅ / 1 ❌** porque otra suite habí
 
 El portal local ahora usa el total configurado y los días inhábiles configurados, en lugar de sumar únicamente los plazos de Gates ya iniciados. Las fechas objetivo para inicios inhábiles cuentan desde el primer día hábil.
 
-Las pruebas usan datos ficticios y `LOCAL_DATA_DIR` temporal. No se consultó `.env.local`; el servidor real `:3140`, la base real y los servicios externos no participaron.
+Las pruebas usan datos ficticios y `LOCAL_DATA_DIR` temporal. No se consultó el `.env.local` real: la suite A10 crea y lee un archivo ficticio en un directorio temporal para probar la rotación. El servidor real `:3140`, la base real y los servicios externos no participaron.
+
+### Revalidación de cierre visual
+
+Se preparó otra copia aislada sin `.env.local` y se instaló con `npm ci --offline`. Lint, TypeScript, revisión de plantillas y build local terminaron con exit 0.
+
+La primera regresión completa produjo **1,236 ✅ / 1 ❌** en 40 suites con conteo. Falló en D1c la comparación «El globo y el botón flotante comparten el contador»; la suite D1c obtuvo **24 ✅ / 1 ❌**. Repetida por separado con build local, D1c obtuvo **25 ✅ / 0 ❌**, sin cambios de código. B3 obtuvo **17 ✅ / 0 ❌**, la migración **10 ✅ / 0 ❌**, la corrida G0–G7 **228 ✅ / 0 ❌** y la suite demo con SQLite bloqueado **17 ✅ / 0 ❌**.
+
+Una segunda regresión completa, sin modificar código, terminó con **1,237 ✅ / 0 ❌** en 40 suites con conteo; D1c obtuvo **25 ✅ / 0 ❌**. Las suites sin conteo y el build demo terminaron con exit 0. La causa del primer fallo D1c no quedó determinada.
+
+## Capturas de cierre
+
+Se generaron y revisaron las cuatro capturas en una instancia local aislada, con cuentas y expediente ficticios. El ejemplo muestra un Gate 2 abierto con plazo de cinco días, fecha objetivo 24/11/2026 y un Gate vencido. Las cuatro imágenes son PNG de 1366 × 900; se verificaron los textos y la visibilidad de los paneles, sin mostrar códigos MFA.
+
+- [49 · Plazos del admin y total](../reporte/capturas/49-b3-admin-plazos.png).
+- [50 · Gate actual y día de plazo](../reporte/capturas/50-b3-gestor-gate.png).
+- [51 · Fecha objetivo y avance del cliente](../reporte/capturas/51-b3-cliente-fecha.png).
+- [52 · Gates vencidos del gestor](../reporte/capturas/52-b3-gestor-vencidos.png).
 
 ## Pendientes
 
 - Confirmar con IDC los plazos propuestos.
-- Generar y verificar las capturas 49–52 desde una corrida visual.
 - Esperar «Aprobado por supervisor: Paso B3».
 - Integración: no hacer antes del 3 de diciembre.
 - Sin push ni merge.

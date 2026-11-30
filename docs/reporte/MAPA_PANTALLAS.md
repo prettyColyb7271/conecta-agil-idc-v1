@@ -4,7 +4,7 @@
 
 Este mapa describe la aplicación hasta D1b y el avance de D1c en la rama local `paso-d1c`, basada en `a39b536` y pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
-En la rama local B3, pendiente de revisión, se agregan plazos al portal, al inicio y revisión del Gestor y a la configuración del admin. Las capturas 49–52 están pendientes de generar y verificar con datos ficticios.
+En la rama local B3, pendiente de revisión, se agregan plazos al portal, al inicio y revisión del Gestor y a la configuración del admin. Las capturas 49–52 muestran estas pantallas con datos ficticios.
 
 ## Figura 3 · Pantallas por perfil
 

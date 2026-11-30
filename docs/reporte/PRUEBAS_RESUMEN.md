@@ -2,9 +2,11 @@
 
 ## Actualización B3
 
-La cifra anterior de B3 se invalida: incluía comprobaciones simuladas y una prueba de migración que no partía del esquema 016. En una copia limpia de la corrección `369ed93` con `npm ci`, lint, TypeScript, plantillas y builds local/demo pasaron. La regresión completa terminó con **1,237 ✅ / 0 ❌** en 40 suites con conteo; B3 obtuvo **17 ✅ / 0 ❌**, migración 017 **10 ✅ / 0 ❌**, demo con SQLite bloqueado **17 ✅ / 0 ❌** y la corrida G0–G7 **228 ✅ / 0 ❌**. Una primera corrida falló en B3 por el orden de los builds y se repitió completa tras corregirlo. Capturas 49–52 pendientes; B3 sigue pendiente de revisión.
+La cifra anterior de B3 se invalida: incluía comprobaciones simuladas y una prueba de migración que no partía del esquema 016. En una copia limpia de la corrección `369ed93` con `npm ci`, lint, TypeScript, plantillas y builds local/demo pasaron. La regresión completa terminó con **1,237 ✅ / 0 ❌** en 40 suites con conteo; B3 obtuvo **17 ✅ / 0 ❌**, migración 017 **10 ✅ / 0 ❌**, demo con SQLite bloqueado **17 ✅ / 0 ❌** y la corrida G0–G7 **228 ✅ / 0 ❌**. Una primera corrida falló en B3 por el orden de los builds y se repitió completa tras corregirlo. Las capturas 49–52 ya están generadas con datos ficticios; B3 sigue pendiente de revisión.
 
-No se ejecutó `:3140`, no se migró la base real, no se leyó `.env.local`, no hubo llamadas reales a Zoho/Resend, push, merge ni despliegue.
+En la revalidación del cierre visual, con `npm ci --offline` y copia sin `.env.local`, la primera regresión obtuvo **1,236 ✅ / 1 ❌**: falló una comparación de contadores D1c. D1c aislada pasó **25 ✅ / 0 ❌** y una segunda regresión completa, sin cambios de código, obtuvo **1,237 ✅ / 0 ❌**; no se determinó la causa del fallo inicial. Lint, TypeScript, plantillas y builds local/demo también pasaron.
+
+No se ejecutó `:3140`, no se migró la base real, no se leyó el `.env.local` real, no hubo llamadas reales a Zoho/Resend, push, merge ni despliegue.
 
 ## Regresión aislada del código integrado
 
