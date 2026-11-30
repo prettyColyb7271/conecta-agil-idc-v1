@@ -28,6 +28,8 @@ export const TABLE_NAMES = [
   "zoho_user_sync",
   "zoho_crm_contact_sync",
   "integration_settings",
+  "gate_plazos",
+  "dias_inhabiles",
 ] as const;
 
 export type TableName = (typeof TABLE_NAMES)[number];

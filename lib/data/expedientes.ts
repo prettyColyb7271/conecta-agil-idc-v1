@@ -68,7 +68,7 @@ export type ExpedienteView = {
   privacy_accepted_version: string | null;
   created_at: string;
   updated_at: string;
-  gates: Array<{ gate_code: string; status: string; closed_at: string | null }>;
+  gates: Array<{ gate_code: string; status: string; closed_at: string | null; inicio_at?: string | null; plazo_dias_habiles?: number | null }>;
   external_events?: Array<{ event_type: string; event_date: string; description: string; document_id: string | null; resultado: string | null; vence_at: string | null; subgate_requerido: number; subgate_document_id: string | null; medio: string | null; solicitud_numero: string | null; sequence: number; requiere_nueva_firma: number }>;
   reproceso_cfe: { fecha: string; mensaje: string; requirementCodes: string[] } | null;
   requirements: Array<{ requirement_code: string; name: string; status: string }>;
@@ -103,7 +103,7 @@ function rowsFor(user: ScopeUser, id?: string) {
 
 function enrich(row: ExpedienteView): ExpedienteView {
   const database = getDatabase();
-  const gates = database.prepare("SELECT gate_code, status, closed_at FROM gates WHERE expediente_id = ? ORDER BY gate_code").all(row.id) as ExpedienteView["gates"];
+  const gates = database.prepare("SELECT gate_code, status, closed_at, inicio_at, plazo_dias_habiles FROM gates WHERE expediente_id = ? ORDER BY gate_code").all(row.id) as ExpedienteView["gates"];
   const requirements = database.prepare(`
     SELECT er.requirement_code, rc.name, er.status
     FROM expediente_requirements er JOIN requirement_catalog rc ON rc.code = er.requirement_code
@@ -294,7 +294,16 @@ function saveExpedienteData(user: ScopeUser, id: string, data: ExpedienteData, a
       getDatabase().prepare("UPDATE expediente_requirements SET status = 'requerido', document_id = NULL, version_id = NULL, updated_at = ? WHERE id = ?").run(now, format.id);
       getDatabase().prepare("UPDATE documents SET status = 'invalidado_por_cambio', updated_at = ? WHERE id = ?").run(now, format.document_id);
       getDatabase().prepare("UPDATE document_versions SET change_reason = 'invalidado_por_cambio' WHERE document_id = ? AND change_reason IS NULL").run(format.document_id);
-      getDatabase().prepare("UPDATE gates SET status = CASE WHEN gate_code = 'G2' THEN 'abierto' ELSE 'bloqueado' END, reopened_at = CASE WHEN gate_code = 'G2' THEN ? ELSE reopened_at END, reopen_reason = CASE WHEN gate_code = 'G2' THEN 'Cambio material posterior a la generación de F-01' ELSE reopen_reason END WHERE expediente_id = ? AND gate_code >= 'G2'").run(now, id);
+      getDatabase().prepare(`
+        UPDATE gates
+        SET status = CASE WHEN gate_code = 'G2' THEN 'abierto' ELSE 'bloqueado' END,
+            reopened_at = CASE WHEN gate_code = 'G2' THEN ? ELSE reopened_at END,
+            reopen_reason = CASE WHEN gate_code = 'G2' THEN 'Cambio material posterior a la generación de F-01' ELSE reopen_reason END,
+            inicio_at = CASE WHEN gate_code = 'G2' THEN ? ELSE inicio_at END,
+            plazo_dias_habiles = CASE WHEN gate_code = 'G2'
+              THEN (SELECT dias_habiles FROM gate_plazos WHERE gate_code = 'G2') ELSE NULL END
+        WHERE expediente_id = ? AND gate_code >= 'G2'
+      `).run(now, now, id);
       auditEvent({ actorId: user.id, actorRole: user.role, eventType: "invalidacion_formato_por_cambio", entityType: "document", entityId: format.document_id, expedienteId: id, metadata: { requirement_code: format.requirement_code, reason: "cambio_datos_materiales" } });
     }
   }

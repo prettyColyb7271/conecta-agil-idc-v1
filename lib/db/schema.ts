@@ -12,7 +12,7 @@ export const TABLE_COLUMNS: Record<TableName, readonly string[]> = {
   documents: ["id", "expediente_id", "requirement_id", "document_type", "source", "sensitivity", "status", "created_by", "created_at", "updated_at"],
   document_versions: ["id", "document_id", "version_number", "storage_key", "original_filename", "mime_type", "size_bytes", "sha256", "author_id", "origin", "template_version", "change_reason", "derived_from_version_id", "source_version_id", "created_at"],
   observations: ["id", "expediente_id", "requirement_id", "document_version_id", "author_id", "visibility", "body", "status", "resolved_by", "resolved_at", "created_at"],
-  gates: ["id", "expediente_id", "gate_code", "status", "document_id", "closed_by", "closed_at", "reopened_at", "reopen_reason", "created_at"],
+  gates: ["id", "expediente_id", "gate_code", "status", "document_id", "closed_by", "closed_at", "reopened_at", "reopen_reason", "created_at", "inicio_at", "plazo_dias_habiles"],
   external_events: ["id", "expediente_id", "event_type", "event_date", "description", "document_id", "created_by", "created_at", "medio", "solicitud_numero", "vigencia_meses", "vence_at", "resultado", "subgate_requerido", "subgate_document_id", "reinicio_at", "metadata_json"],
   notifications: ["id", "user_id", "expediente_id", "type", "priority", "title", "body", "read_at", "created_at"],
   audit_events: ["id", "actor_id", "actor_role", "expediente_id", "event_type", "entity_type", "entity_id", "metadata_json", "created_at"],
@@ -28,6 +28,8 @@ export const TABLE_COLUMNS: Record<TableName, readonly string[]> = {
   zoho_user_sync: ["user_id", "zoho_user_id", "status", "last_error", "synced_at", "updated_at"],
   zoho_crm_contact_sync: ["user_id", "zoho_contact_id", "status", "last_error", "synced_at", "updated_at"],
   integration_settings: ["key", "value", "updated_by", "updated_at"],
+  gate_plazos: ["gate_code", "dias_habiles", "updated_by", "updated_at"],
+  dias_inhabiles: ["fecha", "motivo", "updated_by", "updated_at"],
 };
 
 export const TABLE_PRIMARY_KEYS: Record<TableName, string> = {
@@ -58,6 +60,8 @@ export const TABLE_PRIMARY_KEYS: Record<TableName, string> = {
   zoho_user_sync: "user_id",
   zoho_crm_contact_sync: "user_id",
   integration_settings: "key",
+  gate_plazos: "gate_code",
+  dias_inhabiles: "fecha",
 };
 
 export function assertTableName(table: string): asserts table is TableName {

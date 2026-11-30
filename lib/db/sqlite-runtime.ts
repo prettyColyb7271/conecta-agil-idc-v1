@@ -45,6 +45,15 @@ export function migrateDatabase(): number {
       if (applied.has(filename)) continue;
       const sql = fs.readFileSync(path.join(migrationsDir, filename), "utf8");
       const checksum = crypto.createHash("sha256").update(sql).digest("hex");
+      if (filename === "017_gate_plazos.sql") {
+        const tables = new Set(database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => String(row.name)));
+        if (!tables.has("gates")) {
+          const sqlSinGates = sql.split("ALTER TABLE gates ADD COLUMN inicio_at TEXT;")[0];
+          database.exec(sqlSinGates);
+          insertMigration.run(filename, checksum, new Date().toISOString());
+          continue;
+        }
+      }
       if (filename === "012_a8b_contact_recovery_deactivation.sql" || filename === "014_zoho_user_sync_outbox.sql") {
         const migrationNumber = filename.startsWith("012_") ? "012" : "014";
         database.exec("COMMIT");

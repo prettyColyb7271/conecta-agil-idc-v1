@@ -150,11 +150,20 @@ export function seedDatabase(): { users: number; requirements: number; expedient
     requirementInsert.run(crypto.randomUUID(), expedienteId, code, now);
   }
 
-  const gateInsert = database.prepare(
-    "INSERT OR IGNORE INTO gates (id, expediente_id, gate_code, status, created_at) VALUES (?, ?, ?, ?, ?)",
-  );
+  const gateInsert = database.prepare(`
+    INSERT OR IGNORE INTO gates (id, expediente_id, gate_code, status, created_at, inicio_at, plazo_dias_habiles)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
   for (let index = 0; index <= 7; index += 1) {
-    gateInsert.run(crypto.randomUUID(), expedienteId, `G${index}`, index === 0 ? "abierto" : "bloqueado", now);
+    gateInsert.run(
+      crypto.randomUUID(),
+      expedienteId,
+      `G${index}`,
+      index === 0 ? "abierto" : "bloqueado",
+      now,
+      index === 0 ? now : null,
+      index === 0 ? 1 : null,
+    );
   }
 
   return {

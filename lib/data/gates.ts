@@ -39,7 +39,7 @@ function assertExpediente(user: AuthUser, id: string): void {
 
 function gateRows(id: string) {
   return getDatabase().prepare(`
-    SELECT gate_code, status, document_id, closed_by, closed_at, reopened_at, reopen_reason
+    SELECT gate_code, status, document_id, closed_by, closed_at, reopened_at, reopen_reason, inicio_at, plazo_dias_habiles
     FROM gates WHERE expediente_id = ? ORDER BY gate_code
   `).all(id).map((row) => {
     const item = row as { gate_code: string; status: string };
@@ -213,7 +213,12 @@ export function addExternalEvent(user: AuthUser, expedienteId: string, input: { 
   withTransaction(() => {
     if (input.eventType === "cfe_incompleto") {
       insertEvent();
-      getDatabase().prepare("UPDATE gates SET status = 'abierto', closed_by = NULL, closed_at = NULL, reopened_at = ?, reopen_reason = ? WHERE expediente_id = ? AND gate_code = 'G1'").run(now, input.description.trim(), expedienteId);
+      getDatabase().prepare(`
+        UPDATE gates
+        SET status = 'abierto', closed_by = NULL, closed_at = NULL, reopened_at = ?,
+            reopen_reason = ?, inicio_at = ?, plazo_dias_habiles = (SELECT dias_habiles FROM gate_plazos WHERE gate_code = 'G1')
+        WHERE expediente_id = ? AND gate_code = 'G1'
+      `).run(now, input.description.trim(), now, expedienteId);
       getDatabase().prepare("UPDATE gates SET status = 'bloqueado' WHERE expediente_id = ? AND gate_code >= 'G2'").run(expedienteId);
       const update = getDatabase().prepare("UPDATE expediente_requirements SET status = 'observado', observed_reason = ?, validated_by = NULL, validated_at = NULL, workflow_status = NULL, updated_at = ? WHERE expediente_id = ? AND requirement_code = ?");
       const find = getDatabase().prepare("SELECT id FROM expediente_requirements WHERE expediente_id = ? AND requirement_code = ?");
@@ -260,7 +265,14 @@ export function transitionGate(user: AuthUser, expedienteId: string, gateCode: s
     const now = new Date().toISOString();
     withTransaction(() => {
       database.prepare("UPDATE gates SET status = 'cerrado', closed_by = ?, closed_at = ?, reopened_at = NULL, reopen_reason = NULL WHERE expediente_id = ? AND gate_code = ?").run(user.id, now, expedienteId, gate);
-      database.prepare("UPDATE gates SET status = 'abierto' WHERE expediente_id = ? AND gate_code = ? AND status = 'bloqueado'").run(expedienteId, GATES[GATES.indexOf(gate) + 1] ?? "");
+      const siguiente = GATES[GATES.indexOf(gate) + 1];
+      if (siguiente) {
+        database.prepare(`
+          UPDATE gates
+          SET status = 'abierto', inicio_at = ?, plazo_dias_habiles = (SELECT dias_habiles FROM gate_plazos WHERE gate_code = ?)
+          WHERE expediente_id = ? AND gate_code = ? AND status = 'bloqueado'
+        `).run(now, siguiente, expedienteId, siguiente);
+      }
       if (gate === "G5") initializeUiieRequirements(expedienteId);
       if (gate === "G7") database.prepare("UPDATE expedientes SET status = 'cerrado', updated_at = ? WHERE id = ?").run(now, expedienteId);
       auditEvent({ actorId: user.id, actorRole: user.role, eventType: "cierre_gate", entityType: "gate", entityId: gate, expedienteId, metadata: { gate_code: gate } });
@@ -272,7 +284,12 @@ export function transitionGate(user: AuthUser, expedienteId: string, gateCode: s
     if (gate === "G1" && requirementCodes.length === 0) throw new GateValidationError("Indica qué requisitos regresan a observación al reabrir G1.");
     const now = new Date().toISOString();
     withTransaction(() => {
-      database.prepare("UPDATE gates SET status = 'abierto', reopened_at = ?, reopen_reason = ?, closed_by = NULL, closed_at = NULL WHERE expediente_id = ? AND gate_code = ?").run(now, reason.trim(), expedienteId, gate);
+      database.prepare(`
+        UPDATE gates
+        SET status = 'abierto', reopened_at = ?, reopen_reason = ?, closed_by = NULL, closed_at = NULL,
+            inicio_at = ?, plazo_dias_habiles = (SELECT dias_habiles FROM gate_plazos WHERE gate_code = ?)
+        WHERE expediente_id = ? AND gate_code = ?
+      `).run(now, reason.trim(), now, gate, expedienteId, gate);
       database.prepare("UPDATE gates SET status = 'bloqueado' WHERE expediente_id = ? AND gate_code > ?").run(expedienteId, gate);
       if (gate === "G1") {
         const update = database.prepare("UPDATE expediente_requirements SET status = 'observado', observed_reason = ?, updated_at = ? WHERE expediente_id = ? AND requirement_code = ?");

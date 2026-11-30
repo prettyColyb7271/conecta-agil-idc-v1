@@ -42,6 +42,17 @@ class MockDatabaseAdapter implements DatabaseAdapter {
       zoho_user_sync: new Map(),
       zoho_crm_contact_sync: new Map(),
       integration_settings: new Map(),
+      gate_plazos: new Map([
+        ["G0", { gate_code: "G0", dias_habiles: 1 }],
+        ["G1", { gate_code: "G1", dias_habiles: 5 }],
+        ["G2", { gate_code: "G2", dias_habiles: 2 }],
+        ["G3", { gate_code: "G3", dias_habiles: 2 }],
+        ["G4", { gate_code: "G4", dias_habiles: 6 }],
+        ["G5", { gate_code: "G5", dias_habiles: 2 }],
+        ["G6", { gate_code: "G6", dias_habiles: 2 }],
+        ["G7", { gate_code: "G7", dias_habiles: 2 }],
+      ]),
+      dias_inhabiles: new Map(),
     };
     this.seedFromMockData();
   }
