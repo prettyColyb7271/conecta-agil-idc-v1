@@ -386,6 +386,7 @@ try {
   if (captureRequest.status !== 200) throw new Error("No se generó la solicitud ficticia para la captura.");
   await page.locator("li").filter({ hasText: "ca•••@e•••.invalid" }).getByRole("button", { name: "Generar código" }).click();
   await page.getByText(/Entrega este código una sola vez/).waitFor({ state: "visible", timeout: 5000 });
+  await page.getByLabel("Código de recuperación").evaluate((element) => { element.textContent = "CÓDIGO OCULTO"; });
   await page.screenshot({ path: path.join(captureDir, "a8b-recuperacion-codigo.png") });
   ok("captura ficticia del código de recuperación generada", Boolean(captureItem?.id) && fs.existsSync(path.join(captureDir, "a8b-recuperacion-codigo.png")));
 

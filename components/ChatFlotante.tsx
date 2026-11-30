@@ -98,19 +98,25 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
     return () => window.clearTimeout(timer);
   }, [hydrated, pathname, role]);
 
-  const abrirConversacion = useCallback((event: Event) => {
+  const abrirMensajes = useCallback((event: Event) => {
     const detail = (event as CustomEvent<{ expedienteId?: string }>).detail;
-    if (!detail?.expedienteId || role !== "coordinador_idc") return;
-    setConversationId(detail.expedienteId);
-    setView("conversacion");
+    if (role === "coordinador_idc") {
+      if (detail?.expedienteId) {
+        setConversationId(detail.expedienteId);
+        setView("conversacion");
+      } else {
+        setConversationId(null);
+        setView("lista");
+      }
+    }
     setOpen(true);
     setError("");
   }, [role]);
 
   useEffect(() => {
-    window.addEventListener("conecta-abrir-mensajes", abrirConversacion);
-    return () => window.removeEventListener("conecta-abrir-mensajes", abrirConversacion);
-  }, [abrirConversacion]);
+    window.addEventListener("conecta-abrir-mensajes", abrirMensajes);
+    return () => window.removeEventListener("conecta-abrir-mensajes", abrirMensajes);
+  }, [abrirMensajes]);
 
   useEffect(() => {
     if (!hydrated || !open) return;

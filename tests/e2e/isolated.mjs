@@ -47,7 +47,7 @@ try {
     ZOHO_PROJECT_ID: "",
     ZOHO_DC: "com",
   };
-  const ports = [Number(port), 3194, 3195, 3196, 3197, 3198, 3201, 3202, 3203, 3204, 3205, 3206, 3207, 3208, 3209, 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3217, 3218];
+  const ports = [Number(port), 3194, 3195, 3196, 3197, 3198, 3201, 3202, 3203, 3204, 3205, 3206, 3207, 3208, 3209, 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3217, 3218, 3220];
   if (!Number.isInteger(ports[0]) || ports[0] < 1 || ports[0] > 65535 || ports[0] === 3140 || new Set(ports).size !== ports.length) {
     throw new Error("ISOLATED_PORT debe ser un puerto libre distinto de 3140 y de los usados por las suites.");
   }
@@ -68,6 +68,7 @@ try {
   await run("migration-015-with-data", ["tests/e2e/migration-015-with-data.mjs", root]);
   await run("migration-016-with-data", ["tests/e2e/migration-016-with-data.mjs", root]);
   await run("supervisor-d1-chat", ["tests/e2e/supervisor-d1-chat.mjs", root]);
+  await run("supervisor-d1c-barra", ["tests/e2e/supervisor-d1c-barra.mjs", root]);
   await run("supervisor-a0-runner", ["tests/e2e/supervisor-a0-runner.mjs"]);
   const migrated = await run("db-migrate", [tsx, "scripts/db-migrate.ts"]);
   let seeded = false;

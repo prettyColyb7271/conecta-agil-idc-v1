@@ -40,8 +40,10 @@ async function login(page, role) {
   await page.goto(base);
   await page.locator("select[name='perfil']").selectOption(role);
   await page.locator("form button").last().click();
-  await page.waitForURL(role === "cliente" ? "**/portal" : "**/gestor");
-  await page.getByRole("button", { name: /Abrir mensajes/ }).waitFor();
+  const route = role === "cliente" ? "**/portal" : role === "coordinador_idc" ? "**/gestor" : "**/admin";
+  await page.waitForURL(route);
+  if (role === "cliente" || role === "coordinador_idc") await page.getByRole("button", { name: /Abrir mensajes/ }).waitFor();
+  else await page.getByRole("button", { name: /^Notificaciones,/ }).waitFor();
 }
 
 try {
@@ -75,9 +77,21 @@ try {
   const page = await context.newPage();
   const errors = [];
   const chatRequests = [];
+  const notificationRequests = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("request", (request) => { if (new URL(request.url()).pathname.includes("/api/") && new URL(request.url()).pathname.includes("mensajes")) chatRequests.push(request.url()); });
+  page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/notifications") notificationRequests.push(request.url()); });
   await login(page, "cliente");
+  await page.getByRole("button", { name: "Notificaciones, 2 sin leer" }).click();
+  const notificationPanel = page.locator("#toolbar-notifications-dropdown");
+  await notificationPanel.getByText("Documento por revisar").waitFor();
+  check("La campana demo muestra avisos de ejemplo con contador ficticio",
+    await notificationPanel.getByText("Ejemplo", { exact: true }).count() === 3 &&
+    await notificationPanel.getByText("Mensaje nuevo", { exact: true }).isVisible());
+  check("La barra demo no consulta notificaciones del servidor ni muestra tema o idioma",
+    notificationRequests.length === 0 &&
+    await page.locator('header button[aria-label*="modo oscuro" i], header button[aria-label*="modo claro" i], header button[aria-label*="inglés" i], header button[aria-label*="english" i]').count() === 0);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Abrir mensajes/ }).click();
   let chat = page.getByRole("dialog", { name: "Mensajes" });
   await chat.getByRole("log").getByText("¿Qué documento necesito para mi expediente?").waitFor();
@@ -89,6 +103,12 @@ try {
   await chat.getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
   await page.getByRole("button", { name: "Cerrar Sesión" }).click();
   await login(page, "coordinador_idc");
+  await page.getByRole("button", { name: "Notificaciones, 2 sin leer" }).click();
+  const managerNotificationPanel = page.locator("#toolbar-notifications-dropdown");
+  await managerNotificationPanel.getByText("Mensaje nuevo", { exact: true }).waitFor();
+  check("La campana del Gestor demo muestra avisos ficticios marcados Ejemplo",
+    await managerNotificationPanel.getByText("Ejemplo", { exact: true }).count() === 3);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Abrir mensajes/ }).click();
   chat = page.getByRole("dialog", { name: "Mensajes" });
   await chat.getByRole("button", { name: /IDC-FICTICIO-0001/ }).waitFor();
@@ -109,6 +129,22 @@ try {
   chat = page.getByRole("dialog", { name: "Mensajes" });
   await chat.getByRole("log").getByText("Respuesta ficticia del gestor.").waitFor();
   check("Cliente y gestor comparten la conversación en el mismo navegador y sobrevive a recargar", true);
+  await page.getByRole("button", { name: "Cerrar Sesión" }).click();
+  await login(page, "admin_seguridad");
+  check("Admin demo ve campana e iniciales, sin globo ni ayuda",
+    await page.locator("header button").count() === 2 &&
+    await page.locator('header button[aria-label="Ayuda"], header button[aria-label^="Mensajes,"]').count() === 0);
+  await page.getByRole("button", { name: "Notificaciones, 3 sin leer" }).click();
+  const adminNotificationPanel = page.locator("#toolbar-notifications-dropdown");
+  await adminNotificationPanel.getByRole("link", { name: /solicitud de recuperación pendiente/ }).waitFor();
+  check("La demo admin marca los avisos y la recuperación como Ejemplo sin SQLite",
+    await adminNotificationPanel.getByText("Ejemplo", { exact: true }).count() === 4 &&
+    notificationRequests.length === 0);
+  await page.getByRole("button", { name: "Cerrar Sesión" }).click();
+  await login(page, "cliente");
+  check("El globo demo conserva el contador compartido con el botón flotante",
+    (await page.getByRole("button", { name: /^Mensajes,/ }).getAttribute("aria-label"))?.match(/Mensajes, (\d+) sin leer/)?.[1] ===
+    (await page.getByRole("button", { name: /^Abrir mensajes,/ }).getAttribute("aria-label"))?.match(/Abrir mensajes, (\d+) sin leer/)?.[1]);
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await login(otherPage, "cliente");

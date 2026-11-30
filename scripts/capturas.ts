@@ -144,7 +144,27 @@ child.once("exit", (code) => {
         throw new Error(`La captura ${name} no mide ${width}×${height}.`);
       }
     }
-    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b + 2 de A13 + 5 de D1b; 32 PNG en total.`);
+    const toolbar = spawnSync(process.execPath, ["tests/e2e/supervisor-d1c-barra.mjs", root], {
+      cwd: root,
+      env,
+      stdio: "inherit",
+    });
+    if (toolbar.error || toolbar.status !== 0) throw new Error("No se pudieron generar las capturas ficticias D1c.");
+    const toolbarNames = [
+      "45-d1c-barra-gestor-notificaciones.png",
+      "46-d1c-barra-cliente-cuenta.png",
+      "47-d1c-barra-admin.png",
+      "48-d1c-barra-movil.png",
+    ];
+    for (const [index, name] of toolbarNames.entries()) {
+      const image = fs.readFileSync(path.join(outputDir, name));
+      const [width, height] = index === 3 ? [390, 844] : [1366, 768];
+      if (image.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+        image.readUInt32BE(16) !== width || image.readUInt32BE(20) !== height) {
+        throw new Error(`La captura ${name} no mide ${width}×${height}.`);
+      }
+    }
+    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b + 2 de A13 + 5 de D1b + 4 de D1c; 36 PNG en total.`);
   } catch (error) {
     console.error("La verificación de capturas falló.", error);
     process.exitCode = 1;

@@ -1,42 +1,107 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { RefObject, useEffect, useState } from "react";
+import type { Role } from "@/data/mock";
 
 type Notification = { id: string; title: string; body: string; read_at: string | null };
 type NotificationResponse = { notifications?: Notification[]; pendingRecoveryCount?: number };
 
-export default function NotificationsBell({ localMode }: { localMode: boolean }) {
+const DEMO_NOTIFICATIONS: Notification[] = [
+  { id: "demo-notification-1", title: "Documento por revisar", body: "IDC-DEMO-0001 · R03 pendiente de validar.", read_at: null },
+  { id: "demo-notification-2", title: "Mensaje nuevo", body: "Tienes un mensaje nuevo en tu expediente IDC-DEMO-0001.", read_at: null },
+  { id: "demo-notification-3", title: "Aviso del expediente", body: "Consulta los avisos de tu expediente ficticio.", read_at: "2026-11-29T00:00:00.000Z" },
+];
+
+export default function NotificationsBell({
+  localMode,
+  role,
+  disabled,
+  open,
+  buttonRef,
+  onToggle,
+}: {
+  localMode: boolean;
+  role: Role;
+  disabled: boolean;
+  open: boolean;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onToggle: () => void;
+}) {
   const [items, setItems] = useState<Notification[]>([]);
   const [pendingRecoveryCount, setPendingRecoveryCount] = useState(0);
+  const [error, setError] = useState("");
+
   useEffect(() => {
-    if (!localMode) return;
-    void fetch("/api/notifications").then((response) => response.ok ? response.json() as Promise<NotificationResponse> : null).then((body) => {
-      if (body) {
-        setItems(body.notifications ?? []);
-        setPendingRecoveryCount(body.pendingRecoveryCount ?? 0);
+    if (!localMode || disabled) return;
+    let active = true;
+    async function loadNotifications() {
+      try {
+        const response = await fetch("/api/notifications");
+        if (!response.ok) throw new Error("No fue posible consultar las notificaciones.");
+        const body = await response.json() as NotificationResponse;
+        if (!Array.isArray(body.notifications) || typeof body.pendingRecoveryCount !== "number") {
+          throw new Error("La respuesta de notificaciones no es válida.");
+        }
+        if (!active) return;
+        setItems(body.notifications);
+        setPendingRecoveryCount(role === "admin_seguridad" ? body.pendingRecoveryCount : 0);
+        setError("");
+      } catch {
+        if (active) setError("No fue posible consultar las notificaciones.");
       }
-    });
-  }, [localMode]);
-  if (!localMode) return null;
-  const unread = items.filter((item) => !item.read_at);
+    }
+    void loadNotifications();
+    return () => { active = false; };
+  }, [disabled, localMode, role]);
+
+  const displayedItems = localMode ? items : DEMO_NOTIFICATIONS;
+  const displayedRecoveryCount = localMode
+    ? pendingRecoveryCount
+    : role === "admin_seguridad" ? 1 : 0;
+  const unreadCount = displayedItems.filter((item) => !item.read_at).length + displayedRecoveryCount;
+
   return (
-    <details className="relative text-left">
-      <summary className="cursor-pointer list-none rounded border border-white/60 px-3 py-1 text-sm">
-        Notificaciones {unread.length > 0 && <span className="ml-1 rounded-full bg-[#10c98a] px-1.5 text-[#0d1f33]">{unread.length}</span>}
-      </summary>
-      <div className="absolute right-0 z-10 mt-2 w-72 rounded border border-[#8da9c5] bg-white p-2 text-[#0d1f33] shadow-lg">
-        {pendingRecoveryCount > 0 && (
-          <Link href="/admin/recuperacion" className="block border-b border-slate-200 py-2 text-xs font-bold text-amber-900">
-            {pendingRecoveryCount} {pendingRecoveryCount === 1 ? "solicitud de recuperación pendiente" : "solicitudes de recuperación pendientes"}
-          </Link>
-        )}
-        {items.length === 0 && pendingRecoveryCount === 0 ? <p className="text-xs">No hay notificaciones.</p> : items.map((item) => (
-          <div key={item.id} className="border-b border-slate-200 py-2 text-xs last:border-0">
-            <p className="font-bold">{item.title}</p><p>{item.body}</p>
-          </div>
-        ))}
-      </div>
-    </details>
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls="toolbar-notifications-dropdown"
+        aria-label={`Notificaciones, ${unreadCount} sin leer`}
+        title={error || (disabled ? "Primero vincula OneAuth" : "Notificaciones")}
+        onClick={onToggle}
+        className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
+          <path d="M10 20a2 2 0 0 0 4 0" />
+        </svg>
+        {unreadCount > 0 && <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[#0d1f33] bg-[#10c98a] px-1 text-[10px] font-bold text-[#0d1f33]">{unreadCount}</span>}
+      </button>
+      {open && (
+        <div id="toolbar-notifications-dropdown" className="fixed inset-x-2 top-14 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-lg border border-[#dbe3ec] bg-white p-2 text-sm text-[#0d1f33] shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72">
+          <h2 className="border-b border-[#dbe3ec] px-2 py-2 font-bold">Notificaciones</h2>
+          {displayedRecoveryCount > 0 && (
+            <Link href="/admin/recuperacion" className="block border-b border-[#dbe3ec] px-2 py-2 font-semibold text-amber-900 hover:bg-[#5885b1]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1b3d66]">
+              {displayedRecoveryCount} {displayedRecoveryCount === 1 ? "solicitud de recuperación pendiente" : "solicitudes de recuperación pendientes"}
+              {!localMode && <span className="ml-1 text-xs font-normal">Ejemplo</span>}
+            </Link>
+          )}
+          {error && <p role="alert" className="border-b border-[#dbe3ec] px-2 py-2 text-xs">{error}</p>}
+          {displayedItems.length === 0 && displayedRecoveryCount === 0
+            ? <p className="px-2 py-2 text-xs">No hay notificaciones.</p>
+            : displayedItems.map((item) => (
+              <div key={item.id} className="border-b border-[#dbe3ec] px-2 py-2 last:border-0">
+                {!localMode && <span className="mb-1 block text-[10px] text-[#3d5670]">Ejemplo</span>}
+                <p className="font-bold">{item.title}</p>
+                <p className="text-xs">{item.body}</p>
+              </div>
+            ))}
+        </div>
+      )}
+    </>
   );
 }
