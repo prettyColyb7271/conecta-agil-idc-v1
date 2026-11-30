@@ -97,7 +97,7 @@ export async function createMensaje(user: ScopeUser, expedienteId: string, value
         database.prepare("INSERT INTO notifications (id, user_id, expediente_id, type, priority, title, body, created_at) VALUES (?, ?, ?, 'mensaje', 'normal', 'Mensaje nuevo', ?, ?)")
           .run(crypto.randomUUID(), destinatarioId, expedienteId, texto, now.toISOString());
         if (!ultimoAviso) {
-          const ruta = user.role === "cliente" ? `/gestor?expediente=${encodeURIComponent(expedienteId)}#dudas` : `/portal/mensajes?expediente=${encodeURIComponent(expedienteId)}`;
+          const ruta = user.role === "cliente" ? `/gestor?expediente=${encodeURIComponent(expedienteId)}` : `/portal/mensajes?expediente=${encodeURIComponent(expedienteId)}`;
           correo = { email: destinatario.email, texto, enlace: new URL(ruta, origin).toString() };
         }
       }
@@ -128,21 +128,47 @@ export function marcarLeidos(user: ScopeUser, expedienteId: string): void {
   }
 }
 
-export function listarConversaciones(user: ScopeUser) {
+export function listarConversaciones(user: ScopeUser, filtro?: "mios" | "todos", q = "") {
   if (user.role !== "coordinador_idc") throw new Error("FORBIDDEN");
+  const consulta = q.trim();
+  const filtroSql = filtro === "mios"
+    ? "e.gestor_id = ?"
+    : filtro === "todos" && consulta
+      ? "1 = 1"
+      : "EXISTS (SELECT 1 FROM expediente_mensajes m WHERE m.expediente_id = e.id)";
+  const busquedaSql = consulta
+    ? "AND (cu.display_name LIKE ? ESCAPE '!' OR e.folio LIKE ? ESCAPE '!')"
+    : "";
+  const comodinesEscapados = consulta.replace(/[!%_]/g, "!$&");
+  const parametros: Array<string> = [];
+  if (filtro === "mios") parametros.push(user.id);
+  if (consulta) parametros.push(`%${comodinesEscapados}%`, `%${comodinesEscapados}%`);
   const rows = getDatabase().prepare(`
-    SELECT e.id, e.folio, u.display_name AS cliente,
+    SELECT e.id, e.folio, cu.display_name AS cliente, e.gestor_id,
       (SELECT m.created_at FROM expediente_mensajes m WHERE m.expediente_id = e.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS ultimo_at,
       (SELECT m.autor_rol FROM expediente_mensajes m WHERE m.expediente_id = e.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS ultimo_rol,
       (SELECT COUNT(*) FROM expediente_mensajes m WHERE m.expediente_id = e.id AND m.autor_rol = 'cliente' AND m.leido_idc_at IS NULL) AS no_leidos,
       (SELECT MIN(m.created_at) FROM expediente_mensajes m WHERE m.expediente_id = e.id AND m.autor_rol = 'cliente'
         AND m.created_at > COALESCE((SELECT MAX(r.created_at) FROM expediente_mensajes r WHERE r.expediente_id = e.id AND r.autor_rol = 'coordinador_idc'), '')) AS espera_desde
-    FROM expedientes e JOIN users u ON u.id = e.cliente_id
-    WHERE EXISTS (SELECT 1 FROM expediente_mensajes m WHERE m.expediente_id = e.id)
-    ORDER BY espera_desde IS NULL, espera_desde, ultimo_at DESC
-  `).all() as Array<{ id: string; folio: string; cliente: string; ultimo_at: string; ultimo_rol: "cliente" | "coordinador_idc"; no_leidos: number; espera_desde: string | null }>;
+    FROM expedientes e JOIN users cu ON cu.id = e.cliente_id
+    WHERE ${filtroSql} ${busquedaSql}
+    ORDER BY espera_desde IS NULL, espera_desde, ultimo_at DESC, e.folio
+  `).all(...parametros) as Array<{
+    id: string;
+    folio: string;
+    cliente: string;
+    gestor_id: string | null;
+    ultimo_at: string | null;
+    ultimo_rol: "cliente" | "coordinador_idc" | null;
+    no_leidos: number;
+    espera_desde: string | null;
+  }>;
   const ahora = Date.now();
-  return rows.map((row) => ({ ...row, espera: row.espera_desde ? formatoTiempoEspera(row.espera_desde, ahora) : null }));
+  return rows.map(({ gestor_id, ...row }) => ({
+    ...row,
+    asignado_a_mi: gestor_id === user.id,
+    espera: row.espera_desde ? formatoTiempoEspera(row.espera_desde, ahora) : null,
+  }));
 }
 
 export function contarNoLeidos(user: ScopeUser): Array<{ expedienteId: string; noLeidos: number }> {

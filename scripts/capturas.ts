@@ -129,7 +129,13 @@ child.once("exit", (code) => {
       stdio: "inherit",
     });
     if (chat.error || chat.status !== 0) throw new Error("No se pudieron generar las capturas ficticias D1.");
-    const chatNames = ["40-d1-chat-cliente.png", "41-d1-chat-gestor.png", "42-d1-pendientes.png", "43-d1-chat-cliente-movil.png"];
+    const chatNames = [
+      "40-d1-chat-cliente.png",
+      "41-d1-chat-gestor.png",
+      "42-d1-pendientes.png",
+      "43-d1-chat-cliente-movil.png",
+      "44-d1b-boton-contador.png",
+    ];
     for (const [index, name] of chatNames.entries()) {
       const image = fs.readFileSync(path.join(outputDir, name));
       const [width, height] = index === 3 ? [390, 844] : [1366, 768];
@@ -138,7 +144,7 @@ child.once("exit", (code) => {
         throw new Error(`La captura ${name} no mide ${width}×${height}.`);
       }
     }
-    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b + 2 de A13 + 4 de D1; 31 PNG en total.`);
+    console.log(`Capturas verificadas: ${names.length} imágenes base + 2 de A10b + 2 de A13 + 5 de D1b; 32 PNG en total.`);
   } catch (error) {
     console.error("La verificación de capturas falló.", error);
     process.exitCode = 1;

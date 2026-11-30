@@ -128,6 +128,11 @@ try {
     if (needsSharedServer && !ready) skip(name, "servidor compartido no disponible");
     else await run(name, args, needsSharedServer ? { ...env, BASE: base } : env);
   }
+
+  const demoEnv = { ...env, APP_MODE: "demo", NEXT_PUBLIC_MODO: "demo" };
+  const demoBuild = await run("build-demo", [path.join(root, "node_modules", "next", "dist", "bin", "next"), "build"], demoEnv);
+  if (demoBuild) await run("supervisor-d1-demo", ["tests/e2e/supervisor-d1-demo.mjs", root], demoEnv);
+  else skip("supervisor-d1-demo", "falló el build demo");
 } catch (error) {
   console.error("Error en la regresión aislada:", error);
   process.exitCode = 1;

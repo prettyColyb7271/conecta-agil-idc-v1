@@ -8,6 +8,7 @@ import { ROLE_LABEL, Role } from "@/data/mock";
 import { clearSession, useSession } from "@/lib/session";
 import NotificationsBell from "@/components/NotificationsBell";
 import MensajesMenu from "@/components/MensajesMenu";
+import ChatFlotante from "@/components/ChatFlotante";
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
   cliente: [
@@ -164,6 +165,8 @@ export default function AppShell({ role, children, navigationDisabled = false }:
 
         <main className="min-w-0 flex-1 space-y-3 p-4 text-[#0d1f33]">{children}</main>
       </div>
+      {(role === "cliente" || role === "coordinador_idc") &&
+        <ChatFlotante role={role} disabled={navigationDisabled} modoDemo={!localMode} />}
     </div>
   );
 }

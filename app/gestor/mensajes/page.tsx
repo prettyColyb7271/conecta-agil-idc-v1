@@ -18,9 +18,9 @@ export default async function Page() {
     <Panel title="Conversaciones por expediente">
       {!conversaciones.length ? <EmptyState>Aún no hay conversaciones.</EmptyState> : <ul className="space-y-2">
         {conversaciones.map((item) => <li key={item.id} className="rounded bg-white p-3 text-sm">
-            <Link href={`/gestor?expediente=${encodeURIComponent(item.id)}#dudas`} className="font-bold underline">{item.folio}</Link>
+            <Link href={`/gestor?expediente=${encodeURIComponent(item.id)}`} className="font-bold underline">{item.folio}</Link>
             <p>{item.cliente}</p>
-            <p>Último mensaje: {item.ultimo_rol === "cliente" ? "Cliente" : "IDC"} · {formatoFechaHora(item.ultimo_at)}</p>
+            <p>Último mensaje: {item.ultimo_rol === "cliente" ? "Cliente" : "IDC"} · {item.ultimo_at ? formatoFechaHora(item.ultimo_at) : "Sin mensajes"}</p>
             <p>{item.no_leidos} sin leer · Espera: {item.espera ?? "Sin respuesta pendiente"}</p>
           </li>)}
       </ul>}

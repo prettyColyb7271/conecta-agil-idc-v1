@@ -12,7 +12,12 @@ type Respuesta = { mensajes?: Mensaje[]; mensaje?: Mensaje; leidos?: string[]; e
 const sinMarca = (texto: string) => texto.replace("[CONFIRMAR con IDC] ", "");
 const inicio = "1970-01-01T00:00:00.000Z";
 
-export default function ChatExpediente({ expedienteId, role, modoDemo = false }: { expedienteId: string; role: Role; modoDemo?: boolean }) {
+export default function ChatExpediente({ expedienteId, role, modoDemo = false, compacto = false }: {
+  expedienteId: string;
+  role: Role;
+  modoDemo?: boolean;
+  compacto?: boolean;
+}) {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState("");
@@ -23,6 +28,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false }:
   const abierto = useRef(false);
   const consultando = useRef(false);
   const activo = useRef(true);
+  const logRef = useRef<HTMLDivElement>(null);
   const url = `/api/expedientes/${encodeURIComponent(expedienteId)}/mensajes`;
 
   const cargar = useCallback(async () => {
@@ -30,7 +36,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false }:
     consultando.current = true;
     try {
       if (modoDemo) {
-        const estado = marcarDemo(role);
+        const estado = marcarDemo(role, expedienteId);
         if (activo.current) {
           if (!estado.disponible) setSoloLectura(true);
           setMensajes(estado.mensajes.map((item) => ({
@@ -91,6 +97,10 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false }:
     };
   }, [cargar, modoDemo]);
 
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [mensajes]);
+
   async function enviar() {
     if (enviando || soloLectura || !texto.trim()) return;
     const sensible = /[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}/i.test(texto) ||
@@ -100,7 +110,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false }:
     setError("");
     try {
       if (modoDemo) {
-        const estado = enviarDemo(role, texto);
+        const estado = enviarDemo(role, texto, expedienteId);
         if (!estado.disponible) {
           setSoloLectura(true);
           setMensajes(estado.mensajes.map((item) => ({
@@ -125,45 +135,57 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false }:
     }
   }
 
-  return (
-    <div id="dudas">
-      <Panel title={<span>{role === "cliente" ? "Dudas sobre tu expediente" : "Dudas del cliente"} {modoDemo && <StatusBadge>Ejemplo</StatusBadge>} {noLeidos > 0 && <StatusBadge>{noLeidos} sin leer</StatusBadge>}</span>}>
-        {modoDemo && <p className="mb-3 text-sm font-bold">Demo: los mensajes se guardan solo en este navegador</p>}
+  const contenido = (
+    <div className={compacto ? "flex min-h-0 flex-1 flex-col gap-2" : "space-y-2"}>
+        {modoDemo && <p className="text-sm font-bold">Demo: los mensajes se guardan solo en este navegador</p>}
         {modoDemo && soloLectura && <MessageBox>Almacenamiento no disponible; conversación de ejemplo en solo lectura.</MessageBox>}
-        {role === "cliente" && <div className="mb-3 space-y-2">{preguntas.map((item) => (
+        {role === "cliente" && <div className={compacto ? "max-h-28 shrink-0 space-y-2 overflow-y-auto" : "space-y-2"}>{preguntas.map((item) => (
           <details key={item.pregunta} className="rounded bg-white p-2 text-sm">
             <summary className="cursor-pointer font-bold">{sinMarca(item.pregunta)}</summary>
             <p className="mt-1">{sinMarca(item.respuesta)}</p>
           </details>
         ))}</div>}
-        <div role="log" aria-live="polite" aria-label="Mensajes del expediente" className="max-h-96 space-y-2 overflow-y-auto">
+        <div ref={logRef} role="log" aria-live="polite" aria-label="Mensajes del expediente"
+          className={`min-h-0 space-y-2 overflow-y-auto ${compacto ? "flex-1" : "max-h-96"}`}>
           {mensajes.map((mensaje) => (
             <div key={mensaje.id} className={`flex ${mensaje.autor_rol === role ? "justify-end" : "justify-start"}`}>
               <div className="max-w-[85%] rounded bg-white p-2 text-sm">
                 <p className="text-xs font-bold">{mensaje.autor_rol === "cliente" ? "Cliente" : "IDC"} · {mensaje.autor_nombre} · {formatoFechaHora(mensaje.created_at)}</p>
                 <p className="whitespace-pre-wrap break-words">{mensaje.cuerpo}</p>
                 {mensaje.autor_rol === role && <p className="text-xs">{mensaje.otro_leyo ? "Leído" : "Enviado"}</p>}
-              </div>
+            </div>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-sm font-bold">No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.</p>
-        {role === "coordinador_idc" && <label className="mt-2 block text-sm font-bold">Respuesta rápida
+        <p className="text-sm font-bold">No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.</p>
+        {role === "coordinador_idc" && <label className="block text-sm font-bold">Respuesta rápida
           <select className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" defaultValue="" onChange={(event) => { if (event.target.value) setTexto(event.target.value); event.target.value = ""; }}>
             <option value="">Selecciona una respuesta</option>
             {preguntas.map((item) => <option key={item.pregunta} value={sinMarca(item.respuesta)}>{sinMarca(item.pregunta)}</option>)}
           </select>
         </label>}
-        <form className="mt-2 space-y-2" onSubmit={(event) => { event.preventDefault(); void enviar(); }}>
+        <form className={compacto ? "shrink-0 space-y-2 border-t border-[#8fb0d1] pt-2" : "space-y-2"}
+          onSubmit={(event) => { event.preventDefault(); void enviar(); }}>
           <label className="block text-sm font-bold">Mensaje
-            <textarea value={texto} disabled={soloLectura} onChange={(event) => setTexto(event.target.value)} onKeyDown={(event) => { if (event.ctrlKey && event.key === "Enter") { event.preventDefault(); void enviar(); } }}
+            <textarea value={texto} maxLength={2000} disabled={soloLectura}
+              onChange={(event) => setTexto(event.target.value)}
+              onKeyDown={(event) => { if (event.ctrlKey && event.key === "Enter") { event.preventDefault(); void enviar(); } }}
               rows={3} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" />
           </label>
-          <p className="text-xs">{[...texto].length} / 2000</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs">{[...texto].length} / 2000</p>
+            <SmallButton type="submit" disabled={soloLectura || enviando || !texto.trim()}>{enviando ? "Enviando…" : "Enviar"}</SmallButton>
+          </div>
           {error && <MessageBox tone="error">{error}</MessageBox>}
-          <SmallButton type="submit" disabled={soloLectura || enviando || !texto.trim()}>{enviando ? "Enviando…" : "Enviar"}</SmallButton>
         </form>
-      </Panel>
+    </div>
+  );
+  if (compacto) return contenido;
+  return (
+    <div id="dudas">
+        <Panel title={<span>{role === "cliente" ? "Dudas sobre tu expediente" : "Dudas del cliente"} {modoDemo && <StatusBadge>Ejemplo</StatusBadge>} {noLeidos > 0 && <StatusBadge>{noLeidos} sin leer</StatusBadge>}</span>}>
+          {contenido}
+        </Panel>
     </div>
   );
 }

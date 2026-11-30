@@ -31,8 +31,8 @@ Menú: **Inicio · Mensajes · Formatos CFE · Mi cuenta · Mi seguridad**.
 
 | Ruta | Qué permite |
 |---|---|
-| `/portal` | Consultar expediente y avance, aceptar el aviso, completar datos y ver requisitos/observaciones para el cliente. Muestra las metas del programa en local y demo, aun sin expediente; no recibe notas internas IDC. |
-| `/portal/mensajes` | En local, elegir un expediente propio y conversar con IDC; en demo, conversar con el ejemplo guardado en el navegador. Imágenes 40 y 43: panel ficticio en escritorio y celular. |
+| `/portal` | Consultar expediente y avance, aceptar el aviso, completar datos y ver requisitos/observaciones para el cliente. Muestra las metas del programa en local y demo, aun sin expediente; no recibe notas internas IDC. El botón flotante permanece disponible en las pantallas del Cliente, excepto en la vista completa de Mensajes. |
+| `/portal/mensajes` | Vista completa: en local, elegir un expediente propio y conversar con IDC; en demo, conversar con el ejemplo guardado en el navegador. La ventana flotante se oculta en esta ruta. Imágenes 40 y 43 muestran el chat flotante abierto en escritorio y celular. |
 | `/portal/formatos` | Consultar documentos y formatos, aportar los archivos permitidos y revisar el reproceso CFE con los 11 documentos en orden. |
 | `/cuenta` | Consultar/actualizar datos de contacto propios. |
 | `/seguridad` | Consultar o administrar MFA propio según las reglas del rol. |
@@ -45,8 +45,8 @@ Menú: **Inicio · Mensajes · Proyectos · Usuarios · Mi cuenta · Mi segurida
 
 | Ruta | Qué permite |
 |---|---|
-| `/gestor` | Ver metas del reto, indicadores calculados con datos locales y una gráfica mensual desplazable de registros, cierres y reportes CFE; abrir el detalle, revisar requisitos y registrar eventos de Gate. En demo la gráfica semanal es ilustrativa. |
-| `/gestor/mensajes` | Lista conversaciones sin mostrar su contenido y enlaza al panel del expediente; en demo muestra la conversación de ejemplo del navegador. Imágenes 41 y 42: panel ficticio y pendientes locales. |
+| `/gestor` | Ver metas del reto, indicadores calculados con datos locales y una gráfica mensual desplazable de registros, cierres y reportes CFE; abrir el detalle, revisar requisitos y registrar eventos de Gate. En demo la gráfica semanal es ilustrativa. El chat flotante da acceso a «Mis clientes» y «Todos»; el acceso «Ir» de pendientes abre la conversación correspondiente. |
+| `/gestor/mensajes` | Vista completa de conversaciones sin mostrar su contenido y enlaces a la revisión del expediente; en demo lista tres clientes ficticios del navegador. El botón flotante se oculta en esta ruta. Imágenes 41 y 42 muestran la lista y la conversación flotante con respuesta rápida. |
 | `/gestor/proyectos` | Crear expediente y asignar Cliente y responsable Gestor IDC. |
 | `/gestor/usuarios` | Revisar solicitudes de acceso y aprobar/rechazar solicitudes de Cliente con motivo. |
 | `/cuenta` | Consultar/actualizar datos de contacto propios. |
@@ -80,4 +80,4 @@ La matriz de roles y los permisos están implementados en el servidor. No hay bo
 
 El registro en Vercel funciona como pantalla de la demo, pero el API de registro responde 404 en `APP_MODE=demo`; no crea cuentas persistentes. Por lo tanto, el administrador no puede asignar allí un rol a una cuenta recién registrada. La creación y aprobación de cuentas requieren una instancia local que use base persistente.
 
-El chat demo es ilustrativo: usa solo el almacenamiento de cada navegador, con una conversación precargada compartida entre los perfiles seleccionados en ese navegador. No utiliza las rutas de chat del servidor, SQLite ni correos reales; el selector de perfil no proporciona seguridad. Si el almacenamiento falla, muestra el ejemplo en solo lectura. Las capturas 40–43 corresponden al modo local en una copia aislada.
+El chat demo es ilustrativo: usa solo el almacenamiento de cada navegador, con conversaciones precargadas compartidas entre los perfiles seleccionados en ese navegador. El Gestor IDC ve tres clientes ficticios; el Cliente solo ve su expediente de ejemplo. No utiliza las rutas de chat del servidor, SQLite ni correos reales; el selector de perfil no proporciona seguridad. Si el almacenamiento falla, muestra el ejemplo en solo lectura. Las capturas 40–44 corresponden al modo local en una copia aislada.

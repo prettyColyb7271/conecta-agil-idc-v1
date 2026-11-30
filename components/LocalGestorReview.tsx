@@ -10,7 +10,6 @@ import { etiquetaGate, traducirGateMensaje } from "@/lib/gate-display";
 import { alertaVigenciaOficio } from "@/lib/vigencia-oficio";
 import AlertaVigenciaOficioBanner from "@/components/AlertaVigenciaOficio";
 import { formatoFecha } from "@/lib/fechas";
-import ChatExpediente from "@/components/ChatExpediente";
 
 type Requirement = {
   requirement_code: string;
@@ -399,7 +398,9 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
 
   function irAPendiente(item: Pending) {
     if (item.expedienteId !== selId) seleccionarExpediente(item.expedienteId);
-    if (item.kind === "mensaje") window.setTimeout(() => document.getElementById("dudas")?.scrollIntoView({ behavior: "smooth" }), 50);
+    if (item.kind === "mensaje") {
+      window.dispatchEvent(new CustomEvent("conecta-abrir-mensajes", { detail: { expedienteId: item.expedienteId } }));
+    }
     if (item.requirementCode) {
       setGrupo(item.requirementCode.startsWith("U") ? "U" : "R");
       setFiltro("todos");
@@ -806,7 +807,6 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
           ))}
         </div>
       </Panel>
-      {selId && <ChatExpediente key={selId} expedienteId={selId} role="coordinador_idc" />}
     </>
   );
 }

@@ -6,6 +6,10 @@
 
 En una copia aislada con `npm ci`, la regresión completa pasó **1,137 ✅ / 0 ❌** en 36 suites con conteo; D1 local obtuvo **30 ✅ / 0 ❌** y la migración 016 **8 ✅ / 0 ❌**. Lint, TypeScript, plantillas y builds local y demo pasaron. La prueba demo independiente pasó **8 ✅ / 0 ❌** con SQLite bloqueado; usa almacenamiento aislado por navegador y las rutas de chat del servidor responden 404, excepción autorizada. `npm run capturas` verificó 31 PNG: 23 base, dos de A10b, dos de A13 y cuatro de D1. Solo las imágenes nuevas 40–43 se incorporaron a la rama, con datos ficticios. El paso espera revisión del supervisor.
 
+## Actualización D1b
+
+En la rama local `paso-d1b`, basada en `2122e37`, lint, TypeScript, plantillas y los builds de producción local y demo pasaron. La regresión aislada completa obtuvo **1,167 ✅ / 0 ❌**, sumando únicamente suites con contador; `supervisor-d1-chat` obtuvo **60 ✅ / 0 ❌**. El build demo y la suite `supervisor-d1-demo`, ejecutada por separado, pasaron; esta última obtuvo **9 ✅ / 0 ❌**. La corrida completa de capturas pasó: 257 comprobaciones base, 15 A10b, 33 A13 y 60 D1b; verificó 32 imágenes. Las imágenes 40–44 usan datos ficticios; la 43 mide 390 × 844. Sin push, merge, despliegue, migración real ni acciones sobre `:3140` o `.env.local`. Pendiente de revisión del supervisor.
+
 ## Actualización A12
 
 Validación en una copia aislada sin `.env.local`, con `npm ci`, lint, TypeScript, revisión de plantillas, build local y regresión completa: **1,098 ✅ / 0 ❌**, sumando exclusivamente las 34 líneas de suites con conteo. A12: **18 ✅ / 0 ❌**; migración 015: **3 ✅ / 0 ❌**. La suite A12 usa únicamente el simulador local, comprueba los permisos, el consentimiento, la lista blanca, los cambios y la baja/reactivación del contacto, la consolidación, el límite de API, el aislamiento de errores y el modo demo. El tráfico externo quedó bloqueado.

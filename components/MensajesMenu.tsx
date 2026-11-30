@@ -2,53 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { contarDemo, leerDemo } from "@/lib/demo-mensajes";
+import { useMensajesNoLeidos } from "@/lib/mensajes-no-leidos-client";
 
 export default function MensajesMenu({ role, disabled, modoDemo }: { role: "cliente" | "coordinador_idc"; disabled: boolean; modoDemo: boolean }) {
   const pathname = usePathname();
   const href = role === "cliente" ? "/portal/mensajes" : "/gestor/mensajes";
-  const [total, setTotal] = useState<number | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    if (disabled) return;
-    let active = true;
-    async function cargar() {
-      if (document.visibilityState !== "visible") return;
-      try {
-        if (modoDemo) {
-          const estado = leerDemo();
-          if (active) {
-            setTotal(estado.disponible ? contarDemo(estado.mensajes, role) : 0);
-            setError(false);
-          }
-          return;
-        }
-        const response = await fetch("/api/mensajes/no-leidos");
-        if (!response.ok) throw new Error("No fue posible consultar los mensajes.");
-        const data = await response.json() as { expedientes: Array<{ noLeidos: number }> };
-        if (active) {
-          setTotal(data.expedientes.reduce((sum, item) => sum + item.noLeidos, 0));
-          setError(false);
-        }
-      } catch {
-        if (active) setError(true);
-      }
-    }
-    void cargar();
-    const timer = window.setInterval(() => { void cargar(); }, 15000);
-    const actualizar = () => { void cargar(); };
-    document.addEventListener("visibilitychange", actualizar);
-    window.addEventListener("conecta-mensajes-actualizados", actualizar);
-    if (modoDemo) window.addEventListener("storage", actualizar);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", actualizar);
-      window.removeEventListener("conecta-mensajes-actualizados", actualizar);
-      if (modoDemo) window.removeEventListener("storage", actualizar);
-    };
-  }, [disabled, modoDemo, role]);
+  const { total, error } = useMensajesNoLeidos(role, modoDemo, disabled);
   const contenido = <>
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16v11H9l-5 4V5Z" /></svg>
     <span>Mensajes</span>

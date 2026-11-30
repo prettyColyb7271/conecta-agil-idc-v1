@@ -6,7 +6,6 @@ import { Dot, ESTATUS_LABEL, MetaCard, Panel, SectionTitle, SmallButton } from "
 import { GATES, expediente as expedienteDemo, notificaciones as notificacionesDemo, pendientes as pendientesDemo, procesos as procesosDemo, type Estatus } from "@/data/mock";
 import { ETAPAS } from "@/lib/etapas";
 import { metas } from "@/lib/metas";
-import ChatExpediente from "@/components/ChatExpediente";
 
 export type Aviso = { id: string; titulo: string; archivo: string; urgente: boolean; hora?: string; href?: string };
 export type Proceso = { id: string; nombre: string; archivo: string; estatus: Estatus; detalle: string; gate: number };
@@ -160,7 +159,6 @@ export default function PortalInicio({
           </div>
         </section>
       )}
-      {modoDemo && <ChatExpediente expedienteId="exp-demo" role="cliente" modoDemo />}
     </>
   );
 }

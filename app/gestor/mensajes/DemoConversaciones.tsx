@@ -3,26 +3,29 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Panel, StatusBadge } from "@/components/ui";
-import { contarDemo, leerDemo } from "@/lib/demo-mensajes";
+import { contarDemo, DEMO_CONVERSACIONES, leerDemo } from "@/lib/demo-mensajes";
 import { formatoFechaHora, formatoTiempoEspera } from "@/lib/fechas";
 
-type Resumen = { ultimo: string; autor: string; sinLeer: number; espera: string };
+type Resumen = { id: string; folio: string; cliente: string; ultimo: string; autor: string; sinLeer: number; espera: string };
 
 export default function DemoConversaciones() {
-  const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [resumenes, setResumenes] = useState<Resumen[]>([]);
   useEffect(() => {
     const cargar = () => {
       const { mensajes } = leerDemo();
-      const ultimo = mensajes[mensajes.length - 1];
-      if (!ultimo) { setResumen(null); return; }
-      const ultimaRespuesta = mensajes.filter((item) => item.autor_rol === "coordinador_idc").at(-1)?.created_at ?? "";
-      const pendiente = mensajes.find((item) => item.autor_rol === "cliente" && item.created_at > ultimaRespuesta);
-      setResumen({
-        ultimo: formatoFechaHora(ultimo.created_at),
-        autor: ultimo.autor_rol === "cliente" ? "Cliente" : "IDC",
-        sinLeer: contarDemo(mensajes, "coordinador_idc"),
-        espera: pendiente ? formatoTiempoEspera(pendiente.created_at, Date.now()) : "Sin respuesta pendiente",
-      });
+      setResumenes(DEMO_CONVERSACIONES.map((conversacion) => {
+        const mensajesExpediente = mensajes.filter((item) => (item.expediente_id ?? "exp-demo") === conversacion.id);
+        const ultimo = mensajesExpediente.at(-1);
+        const ultimaRespuesta = mensajesExpediente.filter((item) => item.autor_rol === "coordinador_idc").at(-1)?.created_at ?? "";
+        const pendiente = mensajesExpediente.find((item) => item.autor_rol === "cliente" && item.created_at > ultimaRespuesta);
+        return {
+          ...conversacion,
+          ultimo: ultimo ? formatoFechaHora(ultimo.created_at) : "Sin mensajes",
+          autor: ultimo?.autor_rol === "cliente" ? "Cliente" : "IDC",
+          sinLeer: contarDemo(mensajesExpediente, "coordinador_idc"),
+          espera: pendiente ? formatoTiempoEspera(pendiente.created_at, Date.now()) : "Sin respuesta pendiente",
+        };
+      }));
     };
     const inicial = window.setTimeout(cargar, 0);
     const timer = window.setInterval(cargar, 15000);
@@ -36,10 +39,13 @@ export default function DemoConversaciones() {
     };
   }, []);
   return <Panel title={<span>Conversaciones por expediente <StatusBadge>Ejemplo</StatusBadge></span>}>
-    <div className="rounded bg-white p-3 text-sm">
-      <Link href="/gestor#dudas" className="font-bold underline">IDC-2026-021</Link>
-      <p>Cliente de ejemplo</p>
-      {resumen && <><p>Último mensaje: {resumen.autor} · {resumen.ultimo}</p><p>{resumen.sinLeer} sin leer · Espera: {resumen.espera}</p></>}
+    <div className="space-y-2">
+      {resumenes.map((item) => <div key={item.id} className="rounded bg-white p-3 text-sm">
+        <Link href={`/gestor?expediente=${encodeURIComponent(item.id)}`} className="font-bold underline">{item.folio}</Link>
+        <p>{item.cliente}</p>
+        <p>Último mensaje: {item.autor} · {item.ultimo}</p>
+        <p>{item.sinLeer} sin leer · Espera: {item.espera}</p>
+      </div>)}
     </div>
   </Panel>;
 }

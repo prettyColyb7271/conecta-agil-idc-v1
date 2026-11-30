@@ -41,7 +41,7 @@ async function login(page, role) {
   await page.locator("select[name='perfil']").selectOption(role);
   await page.locator("form button").last().click();
   await page.waitForURL(role === "cliente" ? "**/portal" : "**/gestor");
-  await page.locator("#dudas").getByRole("log").getByText("¿Qué documento necesito para mi expediente?").waitFor();
+  await page.getByRole("button", { name: /Abrir mensajes/ }).waitFor();
 }
 
 try {
@@ -67,6 +67,7 @@ try {
   })).status));
   check("Las rutas de chat del servidor rechazan demo como las rutas solo-locales", statuses.every((status) => status === 404) &&
     (await fetch(`${base}/api/mensajes/no-leidos`)).status === 404 &&
+    (await fetch(`${base}/api/mensajes/conversaciones?filtro=mios`)).status === 404 &&
     (await fetch(`${base}/api/auth/login`, { method: "POST" })).status === 404);
 
   browser = await chromium.launch({ channel: "msedge", headless: true });
@@ -77,7 +78,9 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("request", (request) => { if (new URL(request.url()).pathname.includes("/api/") && new URL(request.url()).pathname.includes("mensajes")) chatRequests.push(request.url()); });
   await login(page, "cliente");
-  let chat = page.locator("#dudas");
+  await page.getByRole("button", { name: /Abrir mensajes/ }).click();
+  let chat = page.getByRole("dialog", { name: "Mensajes" });
+  await chat.getByRole("log").getByText("¿Qué documento necesito para mi expediente?").waitFor();
   check("El panel muestra conversación precargada, aviso y marca Ejemplo",
     await chat.getByText("Demo: los mensajes se guardan solo en este navegador").isVisible() && await chat.getByText("Ejemplo", { exact: true }).isVisible() &&
     await chat.getByText("Puedes consultar la sección Documentos. Estamos para ayudarte.").isVisible());
@@ -86,22 +89,33 @@ try {
   await chat.getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
   await page.getByRole("button", { name: "Cerrar Sesión" }).click();
   await login(page, "coordinador_idc");
-  chat = page.locator("#dudas");
+  await page.getByRole("button", { name: /Abrir mensajes/ }).click();
+  chat = page.getByRole("dialog", { name: "Mensajes" });
+  await chat.getByRole("button", { name: /IDC-FICTICIO-0001/ }).waitFor();
+  check("El gestor demo ve de dos a tres expedientes ficticios y no ve el texto en la lista",
+    await chat.getByRole("button", { name: /IDC-FICTICIO-/ }).count() >= 2 &&
+    !(await chat.textContent()).includes("¿Qué documento necesito para mi expediente?"));
+  await chat.getByRole("button", { name: /IDC-FICTICIO-0001/ }).click();
   await chat.getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
   await chat.getByRole("textbox", { name: "Mensaje" }).fill("Respuesta ficticia del gestor.");
   await chat.getByRole("button", { name: "Enviar" }).click();
   await chat.getByRole("log").getByText("Respuesta ficticia del gestor.").waitFor();
   await page.reload();
-  await page.locator("#dudas").getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
+  chat = page.getByRole("dialog", { name: "Mensajes" });
+  await chat.getByRole("log").getByText("Consulta ficticia para la demostración.").waitFor();
   await page.getByRole("button", { name: "Cerrar Sesión" }).click();
   await login(page, "cliente");
-  await page.locator("#dudas").getByRole("log").getByText("Respuesta ficticia del gestor.").waitFor();
+  await page.getByRole("button", { name: /Abrir mensajes/ }).click();
+  chat = page.getByRole("dialog", { name: "Mensajes" });
+  await chat.getByRole("log").getByText("Respuesta ficticia del gestor.").waitFor();
   check("Cliente y gestor comparten la conversación en el mismo navegador y sobrevive a recargar", true);
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await login(otherPage, "cliente");
+  await otherPage.getByRole("button", { name: /Abrir mensajes/ }).click();
+  const otherChat = otherPage.getByRole("dialog", { name: "Mensajes" });
   check("Otro navegador solo ve el ejemplo, no mensajes del primero",
-    await otherPage.locator("#dudas").getByText("Consulta ficticia para la demostración.").count() === 0);
+    await otherChat.getByRole("log").getByText("Consulta ficticia para la demostración.").count() === 0);
   await other.close();
 
   const blocked = await browser.newContext();
@@ -114,7 +128,8 @@ try {
   const blockedErrors = [];
   blockedPage.on("pageerror", (error) => blockedErrors.push(error.message));
   await login(blockedPage, "cliente");
-  const blockedChat = blockedPage.locator("#dudas");
+  await blockedPage.getByRole("button", { name: /Abrir mensajes/ }).click();
+  const blockedChat = blockedPage.getByRole("dialog", { name: "Mensajes" });
   await blockedChat.getByText("Almacenamiento no disponible; conversación de ejemplo en solo lectura.").waitFor();
   check("Sin almacenamiento se ve el ejemplo en solo lectura y sin errores",
     await blockedChat.getByRole("textbox", { name: "Mensaje" }).isDisabled() && blockedErrors.length === 0);
@@ -129,7 +144,8 @@ try {
   });
   const quotaPage = await quota.newPage();
   await login(quotaPage, "cliente");
-  const quotaChat = quotaPage.locator("#dudas");
+  await quotaPage.getByRole("button", { name: /Abrir mensajes/ }).click();
+  const quotaChat = quotaPage.getByRole("dialog", { name: "Mensajes" });
   await quotaChat.getByRole("textbox", { name: "Mensaje" }).fill("Mensaje ficticio no guardado.");
   await quotaChat.getByRole("button", { name: "Enviar" }).click();
   await quotaChat.getByText("Almacenamiento no disponible; conversación de ejemplo en solo lectura.").waitFor();
