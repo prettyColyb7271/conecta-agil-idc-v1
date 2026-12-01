@@ -92,10 +92,19 @@ try {
   check("La campana demo muestra avisos de ejemplo con contador ficticio",
     await notificationPanel.getByText("Ejemplo", { exact: true }).count() === 3 &&
     await notificationPanel.getByText("Mensaje nuevo", { exact: true }).isVisible());
-  check("La barra demo no consulta notificaciones del servidor ni muestra tema o idioma",
+  check("La barra demo no consulta notificaciones del servidor, muestra un solo botón de tema y ningún idioma",
     notificationRequests.length === 0 &&
-    await page.locator('header button[aria-label*="modo oscuro" i], header button[aria-label*="modo claro" i], header button[aria-label*="inglés" i], header button[aria-label*="english" i]').count() === 0);
+    await page.locator("header button[data-tema-toggle]").count() === 1 &&
+    await page.locator('header button[aria-label*="inglés" i], header button[aria-label*="english" i], header button[aria-label*="idioma" i]').count() === 0);
   await page.keyboard.press("Escape");
+  const botonTema = page.locator("header button[data-tema-toggle]");
+  await botonTema.click();
+  check("En demo el botón de tema alterna a oscuro y vuelve a claro sin consultar SQLite",
+    await page.evaluate(() => document.documentElement.getAttribute("data-tema")) === "oscuro" &&
+    await botonTema.getAttribute("aria-pressed") === "true" && !fs.existsSync(probeFile));
+  await botonTema.click();
+  check("En demo, al pulsar otra vez, <html> queda sin data-tema (modo claro)",
+    await page.evaluate(() => document.documentElement.getAttribute("data-tema")) === null && !fs.existsSync(probeFile));
   await page.getByRole("button", { name: /Abrir mensajes/ }).click();
   let chat = page.getByRole("dialog", { name: "Mensajes" });
   await chat.getByRole("log").getByText("¿Qué documento necesito para mi expediente?").waitFor();
@@ -137,8 +146,8 @@ try {
   check("Cliente y gestor comparten la conversación en el mismo navegador y sobrevive a recargar", true);
   await page.getByRole("button", { name: "Cerrar Sesión" }).click();
   await login(page, "admin_seguridad");
-  check("Admin demo ve campana e iniciales, sin globo ni ayuda",
-    await page.locator("header button").count() === 2 &&
+  check("Admin demo ve campana, tema e iniciales, sin globo ni ayuda",
+    await page.locator("header button").count() === 3 &&
     await page.locator('header button[aria-label="Ayuda"], header button[aria-label^="Mensajes,"]').count() === 0);
   await page.getByRole("button", { name: "Notificaciones, 3 sin leer" }).click();
   const adminNotificationPanel = page.locator("#toolbar-notifications-dropdown");

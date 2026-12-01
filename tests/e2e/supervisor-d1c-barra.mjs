@@ -154,12 +154,13 @@ try {
   const clientMessages = clientPage.getByRole("button", { name: "Mensajes, 1 sin leer", exact: true });
   const clientHelp = clientPage.getByRole("button", { name: "Ayuda" });
   const clientAccount = clientPage.getByRole("button", { name: "Menú de Empresa Solar Ficticia" });
-  check("El Cliente ve solo campana, globo, ayuda e iniciales",
-    await clientPage.getByRole("banner").locator("button").count() === 4 &&
+  check("El Cliente ve campana, globo, ayuda, tema e iniciales",
+    await clientPage.getByRole("banner").locator("button").count() === 5 &&
     await clientNotification.isVisible() && await clientMessages.isVisible() &&
     await clientHelp.isVisible() && await clientAccount.innerText() === "ES");
-  check("El header no ofrece tema, idioma ni el botón anterior de Notificaciones",
-    await clientPage.getByRole("banner").locator('button[aria-label*="modo oscuro" i], button[aria-label*="modo claro" i], button[aria-label*="inglés" i], button[aria-label*="english" i]').count() === 0 &&
+  check("El header ofrece exactamente un botón de tema (M1), ningún idioma ni el botón anterior de Notificaciones",
+    await clientPage.getByRole("banner").locator('button[data-tema-toggle]').count() === 1 &&
+    await clientPage.getByRole("banner").locator('button[aria-label*="inglés" i], button[aria-label*="english" i], button[aria-label*="idioma" i]').count() === 0 &&
     await clientPage.getByRole("banner").locator("button").filter({ hasText: "Notificaciones" }).count() === 0);
 
   const clientNotificationsResponse = await fetch(`${base}/api/notifications`, { headers: { cookie: `conecta-session=${tokens.cliente}` } });
@@ -217,8 +218,8 @@ try {
   const managerMessages = managerPage.getByRole("button", { name: "Mensajes, 1 sin leer", exact: true });
   const managerHelp = managerPage.getByRole("button", { name: "Ayuda" });
   const managerAccount = managerPage.getByRole("button", { name: "Menú de Usuario Gestor IDC" });
-  check("El Gestor ve los cuatro iconos y su inicial de sesión",
-    await managerPage.getByRole("banner").locator("button").count() === 4 &&
+  check("El Gestor ve los cinco iconos (con tema) y su inicial de sesión",
+    await managerPage.getByRole("banner").locator("button").count() === 5 &&
     await managerNotification.isVisible() && await managerMessages.isVisible() &&
     await managerHelp.isVisible() && await managerAccount.innerText() === "UG");
   await managerNotification.click();
@@ -227,8 +228,8 @@ try {
   const adminNotification = recoveryPage.page.getByRole("button", { name: "Notificaciones, 3 sin leer" });
   await adminNotification.click();
   await recoveryLink.waitFor();
-  check("Admin ve solo campana e iniciales e incluye recuperaciones pendientes en el contador",
-    await recoveryPage.page.getByRole("banner").locator("button").count() === 2 &&
+  check("Admin ve campana, tema e iniciales e incluye recuperaciones pendientes en el contador",
+    await recoveryPage.page.getByRole("banner").locator("button").count() === 3 &&
     await recoveryPage.page.getByRole("banner").locator('button[aria-label="Ayuda"], button[aria-label^="Mensajes,"]').count() === 0 &&
     await recoveryLink.isVisible());
   if (process.env.CAPTURAS === "1") {
@@ -241,8 +242,8 @@ try {
   }
 
   const cfe = await openRolePage("cfe", "Gestor Trámites CFE", "/seguridad");
-  check("gestor_tramites_cfe ve solo campana e iniciales",
-    await cfe.page.getByRole("banner").locator("button").count() === 2 &&
+  check("gestor_tramites_cfe ve campana, tema e iniciales",
+    await cfe.page.getByRole("banner").locator("button").count() === 3 &&
     await cfe.page.getByRole("banner").locator('button[aria-label="Ayuda"], button[aria-label^="Mensajes,"]').count() === 0);
   await managerHelp.click();
   const managerHelpPanel = managerPage.locator("#toolbar-help-dropdown");

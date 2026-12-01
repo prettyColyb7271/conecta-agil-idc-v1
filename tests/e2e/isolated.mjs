@@ -98,6 +98,7 @@ try {
 
   const suites = [
     ["supervisor-b3-plazos", ["tests/e2e/supervisor-b3-plazos.mjs", root], false],
+    ["supervisor-m1-tema", ["tests/e2e/supervisor-m1-tema.mjs", root], false],
     ["supervisor-pasos-1-4", ["tests/e2e/supervisor-pasos-1-4.mjs"], true],
     ["supervisor-documentos", ["tests/e2e/supervisor-documentos.mjs", root], false],
     ["supervisor-paso6", ["tests/e2e/supervisor-paso6.mjs"], true],

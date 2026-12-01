@@ -1,0 +1,95 @@
+/* Modo oscuro (paso M1). Solo sobrescribe colores bajo html[data-tema="oscuro"] y solo en
+   páginas con AppShell (las que tienen el botón de tema). El modo claro no usa nada de esto. */
+html[data-tema="oscuro"]:has([data-tema-toggle]) {
+  color-scheme: dark;
+
+  & body { background: #0e1826; color: #e3ecf5; }
+
+  /* Fondos de página y áreas */
+  & .bg-\[\#dbe8f5\], & .bg-\[\#cfe0f1\], & .bg-\[\#d3e4f5\] { background-color: #0e1826; }
+  & .bg-\[\#0d1f33\] { background-color: #070f1a; }
+  & .bg-\[\#1b3d66\], & .bg-\[\#16345a\], & .bg-\[\#0f2540\] { background-color: #0f2238; }
+  & .bg-\[\#254d7e\], & .hover\:bg-\[\#254d7e\]:hover { background-color: #17314f; }
+  & .bg-\[\#5885b1\] { background-color: #2b4a6f; }
+  & .bg-\[\#3d6a99\], & .bg-\[\#4b7bb0\], & .hover\:bg-\[\#3d6a99\]:hover { background-color: #3a639a; }
+  & .bg-\[\#b6cde3\] { background-color: #16263a; }
+  & .bg-white, & .bg-slate-50, & .bg-white\/70, & .bg-white\/90, & .bg-slate-50\/60 { background-color: #1d3047; }
+  & .even\:bg-slate-50\/60:nth-child(even) { background-color: #1a2b40; }
+  & .bg-slate-100, & .bg-slate-200 { background-color: #2a3f57; }
+  & .bg-slate-300 { background-color: #3a546f; }
+  & .bg-\[\#2563eb\] { background-color: #6ea8ff; }
+
+  /* Campos */
+  & input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [type="color"]),
+  & select,
+  & textarea { background-color: #0e1826; color: #e3ecf5; }
+  & input::placeholder, & textarea::placeholder { color: #9fb3c8; opacity: 1; }
+
+  /* Estados */
+  & .bg-red-50, & .bg-red-100 { background-color: #3a1518; }
+  & .bg-amber-50, & .bg-amber-100 { background-color: #3a2a0a; }
+  & .bg-emerald-50, & .bg-emerald-100 { background-color: #0f2e24; }
+  & .bg-sky-50, & .bg-sky-100, & .bg-blue-50 { background-color: #12283f; }
+  & .bg-yellow-200 { background-color: #4a3d0a; }
+
+  /* Textos */
+  & .text-\[\#0d1f33\] { color: #e3ecf5; }
+  & .text-\[\#0d1f33\]\/50 { color: #8aa0b6; }
+  & .text-\[\#1b3d66\], & .text-\[\#3d5670\], & .text-slate-500, & .text-slate-600 { color: #9fb3c8; }
+  & .text-slate-400 { color: #8aa0b6; }
+  & .text-slate-700 { color: #c9d6e3; }
+  & .text-slate-800 { color: #dbe6f1; }
+  & .text-\[\#5885b1\] { color: #8fb4dc; }
+  & .text-red-700, & .text-red-800, & .text-red-900 { color: #fca5a5; }
+  & .text-amber-900, & .text-amber-950 { color: #fcd34d; }
+  & .text-emerald-700, & .text-emerald-800, & .text-emerald-900 { color: #6ee7b7; }
+  & .text-sky-900, & .text-sky-950, & .text-blue-800 { color: #bae6fd; }
+  & .text-yellow-950 { color: #fef08a; }
+  & .bg-\[\#10c98a\].text-\[\#0d1f33\] { color: #06261b; }
+
+  /* Líneas y bordes */
+  & .border-slate-200, & .border-slate-300, & .border-slate-400,
+  & .border-\[\#dbe3ec\], & .border-\[\#8fb0d1\], & .border-\[\#8da9c5\] { border-color: #2e4762; }
+  & .border-\[\#1b3d66\], & .border-\[\#0d1f33\] { border-color: #4a6a8f; }
+  & .divide-slate-200 > :not(:last-child) { border-color: #2e4762; }
+  & .focus-visible\:outline-\[\#1b3d66\]:focus-visible, & .outline-\[\#1b3d66\] { outline-color: #9fc2ff; }
+
+  /* Colores puestos con style en tarjetas y gráficas (SSR y tras hidratar) */
+  & [style^="color"]:is([style*="#7c4dff" i], [style*="rgb(124, 77, 255)"]) { color: #a78bfa !important; }
+  & [style^="color"]:is([style*="#2563eb" i], [style*="rgb(37, 99, 235)"]) { color: #6ea8ff !important; }
+  & [style^="color"]:is([style*="#10b981" i], [style*="rgb(16, 185, 129)"]) { color: #34d399 !important; }
+  & [style^="color"]:is([style*="#f59e0b" i], [style*="rgb(245, 158, 11)"]) { color: #fbbf24 !important; }
+  & [style^="color"]:is([style*="#dc2626" i], [style*="rgb(220, 38, 38)"]) { color: #f87171 !important; }
+  & [style^="border-color"]:is([style*="#7c4dff" i], [style*="rgb(124, 77, 255)"]) { border-color: #a78bfa !important; }
+  & [style^="border-color"]:is([style*="#2563eb" i], [style*="rgb(37, 99, 235)"]) { border-color: #6ea8ff !important; }
+  & [style^="border-color"]:is([style*="#10b981" i], [style*="rgb(16, 185, 129)"]) { border-color: #34d399 !important; }
+  & [style^="border-color"]:is([style*="#f59e0b" i], [style*="rgb(245, 158, 11)"]) { border-color: #fbbf24 !important; }
+  & [style^="border-color"]:is([style*="#dc2626" i], [style*="rgb(220, 38, 38)"]) { border-color: #f87171 !important; }
+  & [style^="background-color"]:is([style*="#7c4dff" i], [style*="rgb(124, 77, 255)"]) { background-color: #a78bfa !important; }
+  & [style^="background-color"]:is([style*="#2563eb" i], [style*="rgb(37, 99, 235)"]) { background-color: #6ea8ff !important; }
+  & [style^="background-color"]:is([style*="#10b981" i], [style*="rgb(16, 185, 129)"]) { background-color: #34d399 !important; }
+  & [style^="background-color"]:is([style*="#f59e0b" i], [style*="rgb(245, 158, 11)"]) { background-color: #fbbf24 !important; }
+  & [style^="background-color"]:is([style*="#dc2626" i], [style*="rgb(220, 38, 38)"]) { background-color: #f87171 !important; }
+  & [style*="scrollbar-color"] { scrollbar-color: #4a6a8f #16263a !important; }
+
+  /* Chat flotante (módulo CSS con clases con hash: se localizan por el sufijo del nombre) */
+  & [class*="_window"] { background: #16263a; color: #e3ecf5; outline: 1px solid #2e4762; }
+  & [class*="_header"] { background: #2b4a6f; }
+  & [class*="_button"]:not([class*="_iconButton"]) { background: #2b4a6f; }
+  & [class*="_badge"] { border-color: #0e1826; }
+  & [class*="_search"], & [class*="_conversation"], & [class*="_notice"], & [class*="_empty"], & [class*="_error"], & [class*="_example"] { background: #1d3047; color: #e3ecf5; }
+  & [class*="_error"] { color: #fca5a5; }
+  & [class*="_filter"] { background: #2b4a6f; }
+  & [class*="_filter"][aria-pressed="true"] { background: #3a639a; }
+  & [class*="_avatar"] { background: #3a639a; }
+  & [class*="_details"] small, & [class*="_meta"] { color: #9fb3c8; }
+  & [class*="_wait"] { color: #fbbf24; }
+
+  /* Botones de acción con texto blanco que no alcanzan contraste sobre fondo oscuro */
+  & .bg-emerald-600 { background-color: #047857; }
+  & .bg-amber-500 { background-color: #fbbf24; color: #0d1f33; }
+
+  /* Se quedan en blanco: códigos de respaldo (QR y vistas previas ya traen su propio fondo) */
+  & .bg-white:has(> pre.bg-slate-50) { background-color: #ffffff; color: #0d1f33; }
+  & .bg-white > pre.bg-slate-50 { background-color: #f8fafc; color: #0d1f33; }
+}
