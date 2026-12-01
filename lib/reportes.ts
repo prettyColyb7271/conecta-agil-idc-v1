@@ -3,6 +3,7 @@ import type { ExpedienteView } from "@/lib/data/expedientes";
 import { ETAPAS } from "@/lib/etapas";
 import { formatoFecha } from "@/lib/fechas";
 import { filaDesdeExpediente, nombreGate } from "@/lib/listado-expedientes";
+import { diccionarios, gateTexto, tensionTexto, type Idioma } from "@/lib/i18n";
 import { diasHabilesTranscurridos, fechaClaveHermosi, type Inhabiles } from "@/lib/plazos";
 
 export const META_DIAS_HABILES = 22;
@@ -102,10 +103,11 @@ export function rangoPeriodo(filtros: FiltrosReporte, hoy: Date): { desde: strin
   }
 }
 
-export function etiquetaPeriodo(filtros: FiltrosReporte, hoy: Date): string {
+export function etiquetaPeriodo(filtros: FiltrosReporte, hoy: Date, idioma: Idioma = "es"): string {
   const { desde, hasta } = rangoPeriodo(filtros, hoy);
-  const nombres: Record<PeriodoReporte, string> = { mes: "Este mes", mes_anterior: "Mes anterior", "90d": "Últimos 90 días", anio: "Este año", rango: "Rango de fechas" };
-  return `${nombres[filtros.periodo]} (${formatoFecha(desde)} al ${formatoFecha(hasta)})`;
+  const r = diccionarios[idioma].reportes;
+  const nombres: Record<PeriodoReporte, string> = { mes: r.periodoMes, mes_anterior: r.periodoMesAnterior, "90d": r.periodo90, anio: r.periodoAnio, rango: r.periodoRango };
+  return `${nombres[filtros.periodo]} (${r.rangoAl.replace("{desde}", formatoFecha(desde)).replace("{hasta}", formatoFecha(hasta))})`;
 }
 
 export function parametrosReporte(filtros: FiltrosReporte): string {
@@ -228,24 +230,25 @@ export function celdaCsv(valor: string | number | null | undefined): string {
 
 export const COLUMNAS_CSV = ["Folio", "Cliente", "MT/BT", "Responsable", "Fecha de alta", "Gate actual", "Días en el Gate actual", "Plazo del Gate", "Semáforo", "Días de atraso", "Fecha de término"] as const;
 
-const SEMAFORO_TEXTO: Record<Estatus, string> = { atrasado: "Atrasado", riesgo: "Con riesgo", entiempo: "En tiempo" };
-
 // Sin correo, teléfono, RFC, documentos ni mensajes: solo los datos del listado.
-export function construirCsv(items: ExpedienteReporte[]): string {
+export function construirCsv(items: ExpedienteReporte[], idioma: Idioma = "es"): string {
+  const r = diccionarios[idioma].reportes;
+  const columnas = [r.csvFolio, r.csvCliente, r.csvTension, r.csvResponsable, r.csvAlta, r.csvGate, r.csvDiasGate, r.csvPlazoGate, r.csvSemaforo, r.csvAtraso, r.csvTermino];
+  const semaforo: Record<Estatus, string> = { atrasado: diccionarios[idioma].semaforo.atrasado, riesgo: diccionarios[idioma].semaforo.conRiesgo, entiempo: diccionarios[idioma].semaforo.enTiempo };
   const filas = items.map((item) => [
     item.folio,
     item.cliente,
-    item.tension,
+    tensionTexto(item.tension, idioma),
     item.responsable ?? "",
     formatoFecha(item.alta),
-    nombreGate(item.gate),
+    gateTexto(nombreGate(item.gate), idioma),
     item.terminado ? "" : item.dia,
     item.terminado ? "" : item.plazo,
-    item.terminado ? "Terminado" : SEMAFORO_TEXTO[item.estatus],
+    item.terminado ? r.csvTerminado : semaforo[item.estatus],
     item.terminado ? "" : item.atraso,
     item.terminado ? formatoFecha(item.terminado) : "",
   ]);
-  return `\uFEFF${[COLUMNAS_CSV as readonly string[], ...filas].map((fila) => fila.map(celdaCsv).join(",")).join("\r\n")}\r\n`;
+  return `\uFEFF${[columnas, ...filas].map((fila) => fila.map(celdaCsv).join(",")).join("\r\n")}\r\n`;
 }
 
 export function nombreArchivoCsv(hoy: Date): string {

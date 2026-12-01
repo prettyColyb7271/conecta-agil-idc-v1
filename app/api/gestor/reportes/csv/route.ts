@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAppMode } from "@/lib/adapters/config";
 import { auditEvent, getCurrentUser, passwordChangeRequired } from "@/lib/auth";
 import { cargarReporte } from "@/lib/reportes-datos";
+import { getIdioma } from "@/lib/i18n/servidor";
 import { construirCsv, leerFiltrosReporte, nombreArchivoCsv, rangoPeriodo } from "@/lib/reportes";
 
 const SIN_CACHE = { "Cache-Control": "no-store" };
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
       metadata: { periodo: filtros.periodo, desde, hasta, responsable: filtros.responsable || null, tension: filtros.tension, filas: datos.filtrados.length },
     });
   }
-  return new NextResponse(construirCsv(datos.filtrados), {
+  return new NextResponse(construirCsv(datos.filtrados, await getIdioma()), {
     headers: {
       ...SIN_CACHE,
       "Content-Type": "text/csv; charset=utf-8",
