@@ -19,3 +19,5 @@
 | 62 | [Clientes del gestor sin datos de contacto (datos ficticios)](capturas/62-e1-clientes.png) |
 | 63 | [Buscador de folio o cliente en la barra del gestor](capturas/63-e8-buscador-resultados.png) |
 | 64 | [Expedientes del gestor en celular 390 × 844 (tarjetas)](capturas/64-e1-expedientes-celular.png) |
+| 65 | [Reportes del gestor con datos ficticios](capturas/65-e2-reportes.png) |
+| 66 | [Reportes del gestor en vista de impresión (PDF)](capturas/66-e2-reportes-impresion.png) |

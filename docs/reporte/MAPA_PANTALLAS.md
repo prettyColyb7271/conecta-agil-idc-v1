@@ -55,6 +55,8 @@ Menú: **Inicio · Mensajes · Proyectos · Usuarios · Mi cuenta · Mi segurida
 | `/gestor/proyectos` | Crear expediente y asignar Cliente y responsable Gestor IDC. |
 | `/gestor/expedientes` | Lista de todos los expedientes con filtros (Gate, semáforo, responsable, «Mis expedientes», MT/BT, folio o cliente) que viven en la URL; atrasados primero; tabla en computadora y tarjetas en celular; cada folio abre la revisión. Funciona en demo con datos ficticios. Imágenes 61 y 64. |
 | `/gestor/clientes` | Clientes con sus expedientes y el peor semáforo, con buscador por nombre; no muestra correos ni teléfonos. Imagen 62. |
+| `/gestor/reportes` | Reportes del coordinador: resumen, expedientes por Gate, tiempo por Gate contra plazo, retrasos y total contra la meta de 22 días hábiles; botón de impresión a PDF. Imágenes 65 y 66. |
+| `/api/gestor/reportes/csv` | Descarga CSV del reporte (solo coordinador, sin datos personales). |
 | `/api/gestor/buscar` | Solo gestor (403 para otros roles): busca por folio o cliente (mín. 2 caracteres, máx. 8 resultados) sin correos ni teléfonos; alimenta el buscador de la barra (imagen 63). |
 | `/gestor/usuarios` | Revisar solicitudes de acceso y aprobar/rechazar solicitudes de Cliente con motivo. |
 | `/cuenta` | Consultar/actualizar datos de contacto propios. |
