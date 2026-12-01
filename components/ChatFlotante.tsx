@@ -8,6 +8,8 @@ import { DEMO_CONVERSACIONES, leerDemo } from "@/lib/demo-mensajes";
 import { formatoFechaHora, formatoTiempoEspera } from "@/lib/fechas";
 import { useMensajesNoLeidos } from "@/lib/mensajes-no-leidos-client";
 import styles from "@/components/ChatFlotante.module.css";
+import { useT } from "@/components/useT";
+import { fmt } from "@/lib/i18n";
 
 type Role = "cliente" | "coordinador_idc";
 type Filtro = "mios" | "todos";
@@ -43,6 +45,7 @@ function esGuardado(value: unknown): value is Guardado {
 }
 
 export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
+  const { t } = useT();
   const pathname = usePathname();
   const unread = useMensajesNoLeidos(role, modoDemo, disabled);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -156,7 +159,7 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
         } else {
           const response = await fetch("/api/expedientes");
           const data = await response.json() as { expedientes?: Array<{ id: string; folio: string; gestor_nombre?: string | null }>; error?: string };
-          if (!response.ok || !Array.isArray(data.expedientes)) throw new Error(data.error ?? "No fue posible consultar tus expedientes.");
+          if (!response.ok || !Array.isArray(data.expedientes)) throw new Error(data.error ?? t.shell.errorExpedientes);
           rows = data.expedientes.map(({ id, folio, gestor_nombre }) => ({ id, folio, gestor_nombre: gestor_nombre ?? null }));
         }
         if (!active) return;
@@ -170,7 +173,7 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
           setView("lista");
         }
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "No fue posible consultar tus expedientes.");
+        if (active) setError(cause instanceof Error ? cause.message : t.shell.errorExpedientes);
       } finally {
         if (active) setLoading(false);
       }
@@ -184,7 +187,7 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [conversationId, modoDemo, open, role]);
+  }, [conversationId, modoDemo, open, role, t.shell.errorExpedientes]);
 
   useEffect(() => {
     if (!open || role !== "coordinador_idc" || !modoDemo) return;
@@ -221,7 +224,7 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
           const params = new URLSearchParams({ filtro: selectedFilter, q: view === "lista" ? query : "" });
           const response = await fetch(`/api/mensajes/conversaciones?${params}`);
           const data = await response.json() as { conversaciones?: Conversacion[]; error?: string };
-          if (!response.ok || !Array.isArray(data.conversaciones)) throw new Error(data.error ?? "No fue posible consultar las conversaciones.");
+          if (!response.ok || !Array.isArray(data.conversaciones)) throw new Error(data.error ?? t.shell.errorConversaciones);
           return data.conversaciones;
         }));
         if (active) {
@@ -229,7 +232,7 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
           setConversaciones([...merged.values()]);
         }
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "No fue posible consultar las conversaciones.");
+        if (active) setError(cause instanceof Error ? cause.message : t.shell.errorConversaciones);
       } finally {
         if (active) setLoading(false);
       }
@@ -238,7 +241,7 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [conversationId, filtro, modoDemo, open, query, role, view]);
+  }, [conversationId, filtro, modoDemo, open, query, role, view, t.shell.errorConversaciones]);
 
   if (disabled || (role === "cliente" && pathname === "/portal/mensajes") ||
     (role === "coordinador_idc" && pathname === "/gestor/mensajes")) return null;
@@ -246,8 +249,8 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
   const selectedManager = conversaciones.find((item) => item.id === conversationId);
   const selectedClient = expedientesCliente.find((item) => item.id === conversationId);
   const title = role === "cliente"
-    ? `Tu Gestor IDC: ${selectedClient?.gestor_nombre ?? (modoDemo ? "Gestor IDC de ejemplo" : "Gestor IDC")}`
-    : selectedManager?.cliente ?? (modoDemo ? "Cliente de ejemplo" : "Mensajes");
+    ? fmt(t.shell.tuGestor, { nombre: selectedClient?.gestor_nombre ?? (modoDemo ? t.shell.gestorEjemplo : t.shell.roles.coordinador_idc) })
+    : selectedManager?.cliente ?? (modoDemo ? t.shell.clienteEjemplo : t.comun.mensajes);
   const folio = role === "cliente" ? selectedClient?.folio : selectedManager?.folio;
   const total = unread.total ?? 0;
 
@@ -270,52 +273,52 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
   return (
     <>
       <button ref={buttonRef} type="button" data-chat-flotante className={styles.button} aria-expanded={open}
-        aria-controls="mensajes-flotantes-dialog" aria-label={`Abrir mensajes, ${total} sin leer`}
-        title={unread.error ? "No fue posible consultar los mensajes no leídos" : "Mensajes"}
+        aria-controls="mensajes-flotantes-dialog" aria-label={fmt(t.shell.abrirMensajes, { n: total })}
+        title={unread.error ? t.shell.errorMensajes : t.comun.mensajes}
         onClick={() => { if (open) cerrar(); else { setOpen(true); setError(""); } }}>
         <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M4 5h16v11H9l-5 4V5Z" />
         </svg>
         {total > 0 && <span className={styles.badge} aria-hidden="true">{total}</span>}
       </button>
-      <div id="mensajes-flotantes-dialog" ref={dialogRef} data-chat-flotante className={styles.window} role="dialog" aria-label="Mensajes" hidden={!open}>
+      <div id="mensajes-flotantes-dialog" ref={dialogRef} data-chat-flotante className={styles.window} role="dialog" aria-label={t.comun.mensajes} hidden={!open}>
         {view === "lista" ? (
           <>
             <header className={styles.header}>
               <div className={styles.title}>
-                <strong>Mensajes</strong>
-                <small>{role === "coordinador_idc" ? "Conversaciones con tus clientes" : "Elige tu expediente"}</small>
+                <strong>{t.comun.mensajes}</strong>
+                <small>{role === "coordinador_idc" ? t.shell.conversacionesClientes : t.shell.eligeExpediente}</small>
               </div>
-              {modoDemo && <span className={styles.example}>Ejemplo</span>}
-              <button type="button" className={styles.iconButton} aria-label="Cerrar mensajes" onClick={cerrar}>×</button>
+              {modoDemo && <span className={styles.example}>{t.shell.ejemplo}</span>}
+              <button type="button" className={styles.iconButton} aria-label={t.shell.cerrarMensajes} onClick={cerrar}>×</button>
             </header>
             <div className={styles.content}>
               {role === "coordinador_idc" && <>
-                <label className="font-bold" htmlFor="buscar-conversaciones">Buscar por cliente o folio</label>
+                <label className="font-bold" htmlFor="buscar-conversaciones">{t.shell.buscarClienteFolio}</label>
                 <input id="buscar-conversaciones" className={styles.search} type="search" value={query}
-                  onChange={(event) => setQuery(event.target.value)} placeholder="Ej. Solar o 0004" />
-                <div className={styles.filters} role="group" aria-label="Filtro de conversaciones">
-                  <button type="button" className={styles.filter} aria-pressed={filtro === "mios"} onClick={() => setFiltro("mios")}>Mis clientes</button>
-                  <button type="button" className={styles.filter} aria-pressed={filtro === "todos"} onClick={() => setFiltro("todos")}>Todos</button>
+                  onChange={(event) => setQuery(event.target.value)} placeholder={t.shell.ejemploBuscar} />
+                <div className={styles.filters} role="group" aria-label={t.shell.filtroConversaciones}>
+                  <button type="button" className={styles.filter} aria-pressed={filtro === "mios"} onClick={() => setFiltro("mios")}>{t.shell.misClientes}</button>
+                  <button type="button" className={styles.filter} aria-pressed={filtro === "todos"} onClick={() => setFiltro("todos")}>{t.shell.todos}</button>
                 </div>
               </>}
-              {modoDemo && <p className={styles.notice}>Demo: los mensajes se guardan solo en este navegador</p>}
-              {unread.error && <p role="status" className={styles.error}>No fue posible actualizar el contador de mensajes.</p>}
+              {modoDemo && <p className={styles.notice}>{t.shell.avisoDemoMensajes}</p>}
+              {unread.error && <p role="status" className={styles.error}>{t.shell.errorContadorChat}</p>}
               {error && <p role="alert" className={styles.error}>{error}</p>}
-              {loading && <p className={styles.empty}>Cargando conversaciones…</p>}
-              {!loading && role === "coordinador_idc" && !conversaciones.length && <p className={styles.empty}>No hay conversaciones con ese nombre o folio.</p>}
-              {!loading && role === "cliente" && !expedientesCliente.length && !error && <p className={styles.empty}>No tienes expedientes disponibles.</p>}
+              {loading && <p className={styles.empty}>{t.shell.cargandoConversaciones}</p>}
+              {!loading && role === "coordinador_idc" && !conversaciones.length && <p className={styles.empty}>{t.shell.sinConversaciones}</p>}
+              {!loading && role === "cliente" && !expedientesCliente.length && !error && <p className={styles.empty}>{t.shell.sinExpedientes}</p>}
               {role === "coordinador_idc" && conversaciones.map((item) => (
                 <button key={item.id} type="button" className={styles.conversation} data-conversation-item onClick={() => seleccionar(item.id)}>
                   <span className={styles.avatar} aria-hidden="true">{iniciales(item.cliente)}</span>
                   <span className={styles.details}>
                     <strong>{item.cliente}</strong>
-                    <small>{item.folio}{item.asignado_a_mi ? "" : " · otro responsable"}</small>
+                    <small>{item.folio}{item.asignado_a_mi ? "" : t.shell.otroResponsable}</small>
                   </span>
                   <span className={styles.meta}>
-                    <span>{item.ultimo_at ? formatoFechaHora(item.ultimo_at) : "Sin mensajes"}</span>
+                    <span>{item.ultimo_at ? formatoFechaHora(item.ultimo_at) : t.shell.sinMensajes}</span>
                     {item.no_leidos > 0 && <span className={styles.unread}>{item.no_leidos}</span>}
-                    {item.espera && <span className={styles.wait}>espera {item.espera}</span>}
+                    {item.espera && <span className={styles.wait}>{fmt(t.shell.espera, { tiempo: item.espera })}</span>}
                   </span>
                 </button>
               ))}
@@ -331,19 +334,19 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
           <>
             <header className={styles.header}>
               {(role === "coordinador_idc" || expedientesCliente.length > 1) &&
-                <button type="button" className={styles.back} aria-label="Volver a la lista" onClick={regresar}>‹</button>}
+                <button type="button" className={styles.back} aria-label={t.shell.volverLista} onClick={regresar}>‹</button>}
               <div className={styles.title}>
                 <strong>{title}</strong>
                 {folio && <small>{folio}</small>}
               </div>
-              {modoDemo && <span className={styles.example}>Ejemplo</span>}
+              {modoDemo && <span className={styles.example}>{t.shell.ejemplo}</span>}
               {role === "coordinador_idc" && conversationId &&
-                <Link className={styles.expedienteLink} href={`/gestor?expediente=${encodeURIComponent(conversationId)}`}>Ver expediente</Link>}
-              <button type="button" className={styles.iconButton} aria-label="Cerrar mensajes" onClick={cerrar}>×</button>
+                <Link className={styles.expedienteLink} href={`/gestor?expediente=${encodeURIComponent(conversationId)}`}>{t.shell.verExpediente}</Link>}
+              <button type="button" className={styles.iconButton} aria-label={t.shell.cerrarMensajes} onClick={cerrar}>×</button>
             </header>
             {conversationId
               ? <ChatExpediente key={`${role}:${conversationId}:${modoDemo}`} expedienteId={conversationId} role={role} modoDemo={modoDemo} compacto />
-              : <div className={styles.content}><p className={styles.empty}>Selecciona un expediente para continuar.</p></div>}
+              : <div className={styles.content}><p className={styles.empty}>{t.shell.seleccionaExpediente}</p></div>}
           </>
         )}
       </div>

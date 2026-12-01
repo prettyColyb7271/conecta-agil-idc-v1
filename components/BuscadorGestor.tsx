@@ -3,10 +3,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ResultadoBusqueda } from "@/lib/listado-expedientes";
+import { useT } from "@/components/useT";
 
 // Solo coordinador_idc y solo en pantallas >= 768 px (en celular se usa el buscador de /gestor/expedientes).
 export default function BuscadorGestor({ disabled }: { disabled: boolean }) {
   const router = useRouter();
+  const { t } = useT();
   const idLista = useId();
   const contenedor = useRef<HTMLDivElement>(null);
   const [texto, setTexto] = useState("");
@@ -89,13 +91,13 @@ export default function BuscadorGestor({ disabled }: { disabled: boolean }) {
       <input
         type="search"
         role="combobox"
-        aria-label="Buscar folio o cliente"
+        aria-label={t.shell.buscarFolioCliente}
         aria-autocomplete="list"
         aria-expanded={Boolean(visibles) || (abierto && error)}
         aria-controls={idLista}
         aria-activedescendant={activo >= 0 ? `${idLista}-${activo}` : undefined}
-        placeholder="Buscar folio o cliente"
-        title={disabled ? "Primero vincula OneAuth" : undefined}
+        placeholder={t.shell.buscarFolioCliente}
+        title={disabled ? t.shell.primeroOneAuth : undefined}
         disabled={disabled}
         maxLength={80}
         value={texto}
@@ -112,9 +114,9 @@ export default function BuscadorGestor({ disabled }: { disabled: boolean }) {
         className="h-9 w-[220px] rounded-full border border-white/35 bg-transparent px-3 text-sm text-white placeholder:text-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
       />
       {abierto && (visibles || error) && (
-        <div id={idLista} role="listbox" aria-label="Resultados de búsqueda" className="absolute left-0 top-full z-50 mt-2 w-72 rounded-lg border border-[#dbe3ec] bg-white p-1 text-sm text-[#0d1f33] shadow-lg">
-          {error && <p role="status" className="px-2 py-2">No fue posible buscar. Inténtalo de nuevo.</p>}
-          {!error && !visibles?.length && <p role="status" className="px-2 py-2">Sin resultados. Pulsa Enter para ver la lista.</p>}
+        <div id={idLista} role="listbox" aria-label={t.shell.resultadosBusqueda} className="absolute left-0 top-full z-50 mt-2 w-72 rounded-lg border border-[#dbe3ec] bg-white p-1 text-sm text-[#0d1f33] shadow-lg">
+          {error && <p role="status" className="px-2 py-2">{t.shell.errorBuscar}</p>}
+          {!error && !visibles?.length && <p role="status" className="px-2 py-2">{t.shell.sinResultados}</p>}
           {!error && visibles?.map((resultado, indice) => (
             <button
               key={resultado.id}
