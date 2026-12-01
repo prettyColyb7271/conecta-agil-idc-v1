@@ -95,3 +95,7 @@ Estas pruebas verifican reglas y flujos con datos ficticios; no miden el desempe
 ## M1 — Modo oscuro
 
 `supervisor-m1-tema.mjs` verifica que el modo claro conserve sus colores (con y sin sistema operativo en oscuro), un solo botón de tema por perfil sin botón de idioma, el cambio sin recargar, la persistencia, el almacenamiento bloqueado, que el login no cambie, la ausencia de fondos blancos y el contraste (≥ 4.5:1; 3:1 en texto grande) en las pantallas, menús y chat, el QR en blanco y la ausencia de scroll horizontal a 390 px. `supervisor-d1c-barra.mjs` y `supervisor-d1-demo.mjs` ahora esperan exactamente un botón de tema y ninguno de idioma.
+
+## E7 — Páginas de error propias
+
+`supervisor-e7-errores.mjs` verifica que `/no-existe`, `/gestor/no-existe` (con sesión de gestor) y `/portal/x/y` respondan 404 con «No encontramos esta página», título «Página no encontrada · Conecta Ágil», un botón «Volver al inicio» hacia `/` y sin texto en inglés de Next; el marco (barra `#0d1f33` con logo y sin botones, Panel de 560 px como máximo sobre `#dbe8f5`); que `/api/no-existe` responda JSON y nunca HTML; que `/prueba-error` con `E2E_PROBAR_ERRORES=1` muestre «Algo salió mal» con «Intentar de nuevo» y «Volver al inicio», sin el texto del error lanzado ni la pila y con el «Código de referencia»; que sin la variable sea un 404 real; que no haya scroll horizontal a 390 px y que `globals.css`, `layout.tsx`, `AuthShell`, `ui` y `AppShell` no cambien respecto de `c01d6eb`. `supervisor-d1-demo.mjs` suma la comprobación del 404 en modo demo. Capturas 57–58.
