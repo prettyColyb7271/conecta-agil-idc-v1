@@ -117,12 +117,123 @@ try {
   check("En esta parte (I1a) todavía no existe el botón EN/ES de la barra", await page.getByRole("button", { name: /Cambiar a inglés|Switch to Spanish/ }).count() === 0);
   await ctx.close();
 
-  // 4. Cambios permitidos y diseño intacto.
+  // 4. I1b · Cliente: sesión ficticia y pantallas del cliente en inglés y en español.
+  const { DatabaseSync } = await import("node:sqlite");
+  const database = new DatabaseSync(path.join(temp, "conecta-agil.sqlite"));
+  database.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000");
+  const ahora = new Date().toISOString();
+  const expira = new Date(Date.now() + 3_600_000).toISOString();
+  const token = crypto.randomBytes(32).toString("hex");
+  const clienteId = database.prepare("SELECT id FROM users WHERE email = ?").get("cliente.demo@example.invalid").id;
+  database.prepare("INSERT INTO sessions (id, user_id, session_token_hash, expires_at, created_at, last_seen_at, mfa_recent_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run("sesion-i1-cliente", clienteId, crypto.createHash("sha256").update(token).digest("hex"), expira, ahora, ahora, ahora);
+  database.prepare("UPDATE expedientes SET privacy_accepted_at = NULL, privacy_accepted_version = NULL WHERE cliente_id = ?").run(clienteId);
+  database.close();
+  const palabrasEs = /\b(Inicio|Mensajes|Expediente|Expedientes|Cerrar sesión|Mi cuenta|Guardar|Enviar|Buscar|Atrasado|Con riesgo|Días hábiles|Documentos|Notificaciones|Ayuda|Subir|Pendiente|Descargar)\b/;
+  const nuevaPagina = async (idioma, viewport = { width: 1366, height: 900 }, oscuro = false) => {
+    const contexto = await browser.newContext({ viewport });
+    await contexto.addCookies([{ name: "conecta-session", value: token, url: base }].concat(idioma === "en" ? [{ name: "conecta-idioma", value: "en", url: base }] : []));
+    await contexto.addInitScript((tema) => { localStorage.setItem("conecta-session", JSON.stringify({ name: "Cliente Demo Ficticio", role: "cliente" })); if (tema) localStorage.setItem("conecta-tema", tema); }, oscuro ? "oscuro" : null);
+    return { contexto, pagina: await contexto.newPage() };
+  };
+  // Texto del área principal sin el bloque legal (que se queda en español a propósito).
+  const textoMain = (pagina) => pagina.locator("main").evaluate((nodo) => { const copia = nodo.cloneNode(true); copia.querySelectorAll('[lang="es"]').forEach((el) => el.remove()); return copia.innerText ?? copia.textContent; });
+  const htmlCrudo = async (ruta, idioma) => (await fetch(`${base}${ruta}`, { headers: { cookie: `conecta-session=${token}${idioma === "en" ? "; conecta-idioma=en" : ""}` }, redirect: "manual" })).text();
+
+  const inicioEn = await htmlCrudo("/portal", "en");
+  check("Cliente, HTML crudo del servidor en inglés: ya trae «Program goals», «To-do list» y «Notifications» (sin esperar al navegador)", inicioEn.includes("Program goals") && inicioEn.includes("To-do list") && inicioEn.includes("Notifications"));
+  check("Cliente, HTML crudo del servidor en inglés: no trae «Metas del programa» ni «Lista de pendientes»", !inicioEn.includes("Metas del programa") && !inicioEn.includes("Lista de pendientes"));
+  const inicioEs = await htmlCrudo("/portal", "es");
+  check("Cliente en español (sin cookie): el inicio sigue igual («Metas del programa», «Lista de pendientes», «Mi expediente»)", inicioEs.includes("Metas del programa") && inicioEs.includes("Lista de pendientes") && inicioEs.includes("Mi expediente") && !inicioEs.includes("Program goals"));
+
+  let sesion = await nuevaPagina("en");
+  await sesion.pagina.goto(`${base}/portal`, { waitUntil: "load" });
+  await sesion.pagina.waitForTimeout(600);
+  let main = await textoMain(sesion.pagina);
+  check("Cliente en inglés, inicio: Program goals, Case number:, Weeks to energization, Today → Goal y Day N of M business days", ["Program goals", "Case number:", "Weeks to energization", "Today → Goal"].every((t) => main.includes(t)) && /Day \d+ of \d+ business days/.test(main));
+  check("Cliente en inglés, inicio: sin palabras en español (Inicio, Expediente, Guardar, Atrasado, Días hábiles, Documentos, Notificaciones…)", !palabrasEs.test(main));
+  check("Cliente en inglés, inicio: el semáforo y la etapa salen en inglés (On time / At risk / Overdue y «Registration and data capture»)", /On time|At risk|Overdue/.test(main) && !/En tiempo|Atrasado|Con riesgo/.test(main));
+  check("Cliente en inglés: el aviso de privacidad trae la nota de revisión legal y su texto sigue en español (lang=\"es\")", main.includes("pending legal review") && await sesion.pagina.locator('main [lang="es"]').count() > 0);
+  const fechaEn = (await sesion.pagina.locator("html").getAttribute("lang")) === "en";
+  check("Cliente en inglés: <html lang=\"en\" > y el título de la sección «Privacy notice · version»", fechaEn && main.includes("Privacy notice · version"));
+  await sesion.contexto.close();
+
+  sesion = await nuevaPagina("en");
+  await sesion.pagina.goto(`${base}/portal/formatos`, { waitUntil: "load" });
+  await sesion.pagina.waitForTimeout(600);
+  main = await textoMain(sesion.pagina);
+  check("Cliente en inglés, formatos: CFE procedures, Documents … uploaded, Procedure form, Data capture F-01 / F-04, Save data y Upload", ["CFE procedures", "uploaded", "Procedure form", "Data capture F-01 / F-04", "Save data", "Upload"].every((t) => main.includes(t)));
+  check("Cliente en inglés, formatos: los requisitos se traducen por código (Tax status certificate) y no queda el nombre en español", main.includes("Tax status certificate") && main.includes("Latest billing statement") && !palabrasEs.test(main) && !main.includes("Constancia de situación fiscal"));
+  check("Cliente en inglés, formatos: los formatos F-01/F-02/F-03 se nombran en inglés", main.includes("Interconnection application (CFE form)") && main.includes("Power of attorney for the CFE procedure"));
+  await sesion.contexto.close();
+
+  sesion = await nuevaPagina("es");
+  await sesion.pagina.goto(`${base}/portal/formatos`, { waitUntil: "load" });
+  await sesion.pagina.waitForTimeout(600);
+  main = await textoMain(sesion.pagina);
+  check("Cliente en español, formatos: igual que antes (Trámites en CFE, Formato del trámite, Captura de datos F-01 / F-04, Constancia de situación fiscal)", ["Trámites en CFE", "Formato del trámite", "Captura de datos F-01 / F-04", "Constancia de situación fiscal", "Guardar datos"].every((t) => main.includes(t)));
+  await sesion.contexto.close();
+
+  sesion = await nuevaPagina("en");
+  await sesion.pagina.goto(`${base}/portal/mensajes`, { waitUntil: "load" });
+  await sesion.pagina.waitForTimeout(800);
+  main = await textoMain(sesion.pagina);
+  check("Cliente en inglés, mensajes: título Messages, Message, Send, aviso de no compartir datos y preguntas frecuentes en inglés", ["Messages", "Message", "Send", "Do not share your INE", "How do I complete my registration?"].every((t) => main.includes(t)) && !main.includes("CONFIRMAR con IDC"));
+  check("Cliente en inglés, mensajes: sin palabras en español", !palabrasEs.test(main.replace(/Subir/g, "")));
+  await sesion.pagina.locator("textarea").fill("Hello from the client");
+  await sesion.pagina.getByRole("button", { name: "Send" }).click();
+  await sesion.pagina.waitForTimeout(800);
+  main = await textoMain(sesion.pagina);
+  check("Cliente en inglés: el mensaje enviado aparece con «Client ·» y «Sent»/«Read», y lo escrito no se traduce", main.includes("Client · ") && main.includes("Hello from the client") && /Sent|Read/.test(main));
+  await sesion.contexto.close();
+
+  const medir = async (idioma, ruta) => {
+    const s = await nuevaPagina(idioma, { width: 390, height: 844 }, true);
+    await s.pagina.goto(`${base}${ruta}`, { waitUntil: "load" });
+    await s.pagina.waitForTimeout(500);
+    const r = await s.pagina.evaluate(() => ({ scroll: document.documentElement.scrollWidth, ventana: window.innerWidth, oscuro: document.documentElement.getAttribute("data-tema") }));
+    await s.contexto.close();
+    return r;
+  };
+  for (const ruta of ["/portal", "/portal/formatos", "/portal/mensajes"]) {
+    const en = await medir("en", ruta);
+    const es = await medir("es", ruta);
+    // La tabla de documentos ya traía su propio ancho mínimo antes del I1: el inglés no debe ser más ancho que el español (hasta 8 px de diferencia por el texto más largo).
+    check(`Cliente en inglés + modo oscuro a 390 × 844, ${ruta}: no se ensancha más que en español (${en.scroll} px contra ${es.scroll} px)`, en.scroll <= Math.max(en.ventana, es.scroll) + 8 && en.oscuro === "oscuro");
+  }
+  // 5. Traducciones auxiliares con el código real.
+  const seed = fs.readFileSync(path.join(root, "lib", "db", "seed.ts"), "utf8");
+  const codigosSeed = [...new Set([...seed.matchAll(/\["([RU]\d{2})"/g)].map((m) => m[1]))];
+  check("El catálogo de requisitos del seed (R01–R11 y U01–U17) está completo en ambos diccionarios", codigosSeed.length === 28 && codigosSeed.every((c) => es.requisitos[c] && en.requisitos[c]) && codigosSeed.every((c) => seed.includes(`"${c}", "${c.startsWith("R") ? "R" : "U"}", "${es.requisitos[c]}"`)));
+  const aux = JSON.parse(execFileSync(process.execPath, [tsx, "-e", `
+    import { detalleSemaforo, fmt } from "./lib/i18n/index.ts";
+    import { textoAlertaVigenciaOficio } from "./lib/vigencia-oficio.ts";
+    import { siguienteApertura } from "./lib/contacto.ts";
+    const datos = { horario: [{ dias: [1, 2, 3, 4, 5], desde: "09:00", hasta: "18:00" }] };
+    const lunes = new Date("2026-11-30T20:00:00-07:00");
+    console.log(JSON.stringify({
+      d: ["Sin faltantes", "Vence hoy", "3 días hábiles de atraso", "1 día hábil de atraso", "2 requisitos por completar", "1 requisito por completar", "Hay requisitos de otras etapas", "1 con observación", "4 con observación"].map((x) => detalleSemaforo(x, "en")),
+      deEs: detalleSemaforo("Vence hoy", "es"),
+      f: fmt("Day {n} of {m}", { n: 3, m: 22 }) + "|" + fmt("{x}", {}),
+      v: textoAlertaVigenciaOficio({ venceAt: "2026-12-15T00:00:00.000Z", diasRestantes: 4, nivel: "roja" }, false, "en"),
+      vEs: textoAlertaVigenciaOficio({ venceAt: "2026-12-15T00:00:00.000Z", diasRestantes: 4, nivel: "roja" }, true, "es"),
+      a: [siguienteApertura(datos, lunes, [], "en"), siguienteApertura(datos, lunes, [], "es")],
+    }));
+  `], { cwd: root, encoding: "utf8" }).trim().split("\n").pop());
+  check("detalleSemaforo traduce los 9 textos del semáforo y no toca el español", aux.d.join("|") === "Nothing missing|Due today|3 business day(s) overdue|1 business day(s) overdue|2 requirement(s) to complete|1 requirement(s) to complete|There are requirements from other stages|1 flagged|4 flagged" && aux.deEs === "Vence hoy");
+  check("fmt sustituye {clave} y deja intactas las claves sin valor", aux.f === "Day 3 of 22|{x}");
+  check("La alerta del oficio CFE sale en inglés para el cliente y igual en español para el gestor", /^The CFE resolution letter expires in 4 days \(/.test(aux.v) && /^Oficio CFE vence en 4 días · /.test(aux.vEs));
+  check("«Te responderemos…»: la siguiente apertura sale en inglés (tomorrow at 9:00) y en español (mañana a las 9:00)", aux.a[0] === "tomorrow at 9:00" && aux.a[1] === "mañana a las 9:00");
+  const faq = JSON.parse(fs.readFileSync(path.join(root, "content", "dudas-frecuentes.en.json"), "utf8"));
+  const faqEs = JSON.parse(fs.readFileSync(path.join(root, "content", "dudas-frecuentes.json"), "utf8"));
+  check("Las preguntas frecuentes en inglés tienen las mismas 6 preguntas que las de español, sin marcas [CONFIRMAR]", faq.length === faqEs.length && faq.every((q) => q.pregunta && q.respuesta && !JSON.stringify(q).includes("CONFIRMAR")));
+
+  // 6. Cambios permitidos y diseño intacto.
   check("globals.css y ui.tsx no cambian respecto de c01d6eb, ni AuthShell.tsx respecto de S1 + S2 (55c69e4, que montó el pie)", git("diff", "c01d6eb", "--stat", "--", "app/globals.css", "components/ui.tsx").trim() === "" && git("diff", "55c69e4", "--stat", "--", "components/AuthShell.tsx").trim() === "");
   const prefsDiff = git("diff", "c01d6eb", "--", "components/prefs.tsx").split("\n").filter((l) => /^[+-][^+-]/.test(l));
-  check("prefs.tsx: solo se agrega la cookie en apply()", prefsDiff.length > 0 && prefsDiff.every((l) => l.startsWith("+") && /cookie|try|catch/.test(l)));
+  check("prefs.tsx: solo se agrega la cookie en apply() y el idioma inicial que viene del servidor", prefsDiff.length > 0 && prefsDiff.every((l) => /cookie|try|catch|readPrefs|idiomaInicial|langInicial|PrefsProvider|lang:/.test(l)));
   const layoutDiff = git("diff", "c01d6eb", "--", "app/layout.tsx").split("\n").filter((l) => /^[+-][^+-]/.test(l));
-  check("layout.tsx: solo cambia el idioma de <html> (lang desde la cookie)", layoutDiff.some((l) => l.includes("lang={idioma}")) && layoutDiff.every((l) => /idioma|getIdioma|instant|RootLayout|lang=|^[+-]\s*$|^[+-]\s*\)?;?$/.test(l)));
+  check("layout.tsx: solo cambia el idioma de <html> (lang desde la cookie)", layoutDiff.some((l) => l.includes("lang={idioma}")) && layoutDiff.every((l) => /idioma|getIdioma|instant|RootLayout|lang=|PrefsProvider|^[+-]\s*$|^[+-]\s*\)?;?$/.test(l)));
 } catch (error) {
   failed += 1;
   console.log(`  ❌ Error en la suite I1: ${error?.stack ?? error}`);

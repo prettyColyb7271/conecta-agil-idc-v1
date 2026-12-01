@@ -1,7 +1,11 @@
+"use client";
+
+import { useT } from "@/components/useT";
 import { textoAlertaVigenciaOficio, type AlertaVigenciaOficio as Alerta } from "@/lib/vigencia-oficio";
 
 export default function AlertaVigenciaOficio({ alerta, esGestor = false }: { alerta: Alerta; esGestor?: boolean }) {
-  const texto = textoAlertaVigenciaOficio(alerta, esGestor);
+  const { idioma } = useT();
+  const texto = textoAlertaVigenciaOficio(alerta, esGestor, idioma);
 
   return (
     <p

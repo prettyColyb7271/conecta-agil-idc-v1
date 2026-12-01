@@ -4,9 +4,13 @@ import { useEffect, useState } from "react";
 import { MessageBox } from "@/components/ui";
 import { estaEnHorario, siguienteApertura } from "@/lib/contacto";
 import { useContactoIdc } from "@/lib/contacto-client";
+import { useT } from "@/components/useT";
+import { fmt } from "@/lib/i18n";
 
 // Solo informa al cliente: nunca bloquea el envío.
 export default function AvisoRespuestaIdc({ modoDemo }: { modoDemo: boolean }) {
+  const { t, idioma } = useT();
+  const c = t.chat;
   const datos = useContactoIdc();
   const [ahora, setAhora] = useState(() => new Date());
   useEffect(() => {
@@ -17,14 +21,14 @@ export default function AvisoRespuestaIdc({ modoDemo }: { modoDemo: boolean }) {
   const inhabiles = modoDemo ? [] : datos.diasInhabiles;
   const fuera = datos.horario.length > 0 && !estaEnHorario(datos, ahora, inhabiles);
   if (!datos.respuestaHorasHabiles && !fuera) return null;
-  const apertura = fuera ? siguienteApertura(datos, ahora, inhabiles) : null;
+  const apertura = fuera ? siguienteApertura(datos, ahora, inhabiles, idioma) : null;
   const horas = datos.respuestaHorasHabiles;
   return (
     <div data-aviso-respuesta className="shrink-0 space-y-2">
-      {horas && <p className="text-sm font-bold">Te respondemos en menos de {horas} {horas === 1 ? "hora hábil" : "horas hábiles"}</p>}
+      {horas && <p className="text-sm font-bold">{fmt(c.respondemos, { horas, unidad: horas === 1 ? c.horaHabil : c.horasHabiles })}</p>}
       {fuera && (
         <MessageBox tone="warning">
-          Estamos fuera de horario. {apertura ? `Te responderemos ${apertura}. ` : ""}Tu mensaje se guarda y le llega a tu Gestor IDC.
+          {c.fueraHorario} {apertura ? `${fmt(c.responderemos, { cuando: apertura })} ` : ""}{c.seGuarda}
         </MessageBox>
       )}
     </div>

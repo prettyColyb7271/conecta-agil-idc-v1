@@ -14,6 +14,8 @@ import { formatoFecha } from "@/lib/fechas";
 import { AVISO_RESUMEN, AVISO_VERSION } from "@/lib/privacidad";
 import OptionalMfaPrompt from "@/components/OptionalMfaPrompt";
 import { plazoGate, totalExpediente } from "@/lib/plazos";
+import { useT } from "@/components/useT";
+import { detalleSemaforo, fmt } from "@/lib/i18n";
 
 type Props = {
   expediente: {
@@ -32,12 +34,14 @@ type Props = {
 
 // Inicio del cliente en modo local: mismo diseño que la demo, con datos reales del expediente.
 export default function LocalPortal({ expediente, review, plazoConfigurado, inhabiles }: Props) {
+  const { t, idioma } = useT();
+  const c = t.cliente;
   const [avisoLeido, setAvisoLeido] = useState(false);
   const [aceptandoAviso, setAceptandoAviso] = useState(false);
   const [errorAviso, setErrorAviso] = useState("");
   if (!expediente) return (
     <>
-      <Panel title="Mi expediente"><p className="text-sm">Aún no tienes expediente asignado.</p></Panel>
+      <Panel title={c.miExpediente}><p className="text-sm">{c.sinExpediente}</p></Panel>
       <MetasPrograma modoDemo={false} plazoConfigurado={plazoConfigurado} />
     </>
   );
@@ -53,9 +57,9 @@ export default function LocalPortal({ expediente, review, plazoConfigurado, inha
         window.location.reload();
         return;
       }
-      setErrorAviso(traducirGateMensaje(((await response.json().catch(() => ({}))) as { error?: string }).error ?? "No fue posible aceptar el aviso."));
+      setErrorAviso(traducirGateMensaje(((await response.json().catch(() => ({}))) as { error?: string }).error ?? c.errorAviso));
     } catch {
-      setErrorAviso("No hay conexión con el servidor. Inténtalo de nuevo.");
+      setErrorAviso(c.errorConexion);
     } finally {
       setAceptandoAviso(false);
     }
@@ -66,20 +70,20 @@ export default function LocalPortal({ expediente, review, plazoConfigurado, inha
     .filter((item) => item.status === "observado")
     .map((item) => ({
       id: `obs-${item.requirement_code}`,
-      titulo: `Falta información en ${item.name}`,
+      titulo: fmt(c.faltaInfo, { nombre: t.requisitos[item.requirement_code as keyof typeof t.requisitos] ?? item.name }),
       archivo: item.observations.find((observation) => observation.visibility === "cliente")?.body ?? item.requirement_code,
       urgente: true,
       href: "/portal/formatos",
     }));
-  if (expediente.reproceso_cfe) notificaciones.unshift({ id: "cfe-reproceso", titulo: `CFE pidió correcciones el ${formatoFecha(expediente.reproceso_cfe.fecha)}`, archivo: expediente.reproceso_cfe.mensaje, urgente: true, href: "/portal/formatos" });
+  if (expediente.reproceso_cfe) notificaciones.unshift({ id: "cfe-reproceso", titulo: fmt(c.cfePidio, { fecha: formatoFecha(expediente.reproceso_cfe.fecha) }), archivo: expediente.reproceso_cfe.mensaje, urgente: true, href: "/portal/formatos" });
   const pendientes: Aviso[] = [
-    ...(requiereAviso ? [{ id: "aviso", titulo: "Aceptar el aviso de privacidad", archivo: "Necesario para que IDC inicie tu trámite", urgente: true }] : []),
+    ...(requiereAviso ? [{ id: "aviso", titulo: c.avisoPendienteTitulo, archivo: c.avisoPendienteNota, urgente: true }] : []),
     ...review
       .filter((item) => item.status === "pendiente_firma_presencial")
-      .map((item) => ({ id: `firma-${item.requirement_code}`, titulo: `Firmar ${item.name} en la cita única`, archivo: item.requirement_code, urgente: true, href: "/portal/formatos" })),
+      .map((item) => ({ id: `firma-${item.requirement_code}`, titulo: fmt(c.firmar, { nombre: t.requisitos[item.requirement_code as keyof typeof t.requisitos] ?? item.name }), archivo: item.requirement_code, urgente: true, href: "/portal/formatos" })),
     ...documentos
       .filter((item) => puedeSubir(item) && ["requerido", "en_captura", "invalidado_por_cambio", "vencido"].includes(item.status))
-      .map((item) => ({ id: `doc-${item.requirement_code}`, titulo: `Subir ${item.name}`, archivo: item.requirement_code, urgente: false, href: "/portal/formatos" })),
+      .map((item) => ({ id: `doc-${item.requirement_code}`, titulo: fmt(c.subir, { nombre: t.requisitos[item.requirement_code as keyof typeof t.requisitos] ?? item.name }), archivo: item.requirement_code, urgente: false, href: "/portal/formatos" })),
   ];
   const semaforo = semaforoExpediente(expediente.gates, expediente.requirements, new Date(), inhabiles);
   const actualNumber = gateActual(expediente.gates);
@@ -88,13 +92,13 @@ export default function LocalPortal({ expediente, review, plazoConfigurado, inha
   const g0 = expediente.gates.find((gate) => gate.gate_code === "G0");
   const avance = totalExpediente(g0?.inicio_at ?? expediente.created_at ?? null, new Date(), plazoConfigurado, inhabiles);
   const responsableTurno = expediente.reproceso_cfe
-    ? "Cliente"
+    ? c.turnoCliente
     : actualNumber >= 4 && actualNumber <= 5
       ? "CFE"
       : actualNumber === 7
         ? "UIIE"
         : "IDC";
-  const tramite = expediente.tramite === TRAMITE_FV_MT ? TRAMITE_FV_MT_LABEL : expediente.tramite;
+  const tramite = expediente.tramite === TRAMITE_FV_MT ? (idioma === "en" ? c.tramiteFv : TRAMITE_FV_MT_LABEL) : expediente.tramite;
   const alerta = alertaVigenciaOficio(expediente.gates, expediente.external_events ?? []);
   const extra = (
     <>
@@ -103,21 +107,22 @@ export default function LocalPortal({ expediente, review, plazoConfigurado, inha
       {requiereAviso && (
         <section className="space-y-3 rounded border border-amber-500 bg-amber-50 p-3 text-sm text-[#0d1f33]" aria-labelledby="privacy-consent-title">
           <div>
-            <h2 id="privacy-consent-title" className="font-bold">Aviso de privacidad · versión {AVISO_VERSION}</h2>
+            <h2 id="privacy-consent-title" className="font-bold">{fmt(c.avisoTitulo, { version: AVISO_VERSION })}</h2>
             {current.privacy_accepted_at
-              ? <p className="mt-1">Hay una nueva versión del aviso de privacidad. Léela y acéptala para continuar usando la plataforma.</p>
-              : <p className="mt-1">Lee y acepta el aviso para que IDC pueda iniciar tu trámite.</p>}
+              ? <p className="mt-1">{c.avisoNueva}</p>
+              : <p className="mt-1">{c.avisoLee}</p>}
           </div>
-          <ul className="list-disc space-y-1 pl-5">
+          {idioma === "en" && <p className="font-semibold">{c.avisoRevisionLegal}</p>}
+          <ul className="list-disc space-y-1 pl-5" lang="es">
             {AVISO_RESUMEN.map((line) => <li key={line}>{line}</li>)}
           </ul>
-          <Link href="/privacidad" className="inline-block font-semibold underline">Leer el aviso completo</Link>
+          <Link href="/privacidad" className="inline-block font-semibold underline">{c.avisoLeer}</Link>
           <label className="flex items-start gap-2 font-semibold">
             <input type="checkbox" checked={avisoLeido} onChange={(event) => setAvisoLeido(event.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
-            <span>Leí y acepto el aviso de privacidad (versión {AVISO_VERSION}).</span>
+            <span>{fmt(c.avisoLei, { version: AVISO_VERSION })}</span>
           </label>
           {errorAviso && <p role="alert" className="font-semibold text-red-700">{errorAviso}</p>}
-          <button type="button" disabled={!avisoLeido || aceptandoAviso} onClick={() => void aceptarAviso()} className="rounded bg-[#0d1f33] px-3 py-1.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Aceptar</button>
+          <button type="button" disabled={!avisoLeido || aceptandoAviso} onClick={() => void aceptarAviso()} className="rounded bg-[#0d1f33] px-3 py-1.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{c.aceptar}</button>
         </section>
       )}
     </>
@@ -131,13 +136,13 @@ export default function LocalPortal({ expediente, review, plazoConfigurado, inha
       pendientes={pendientes}
       procesos={[{
         id: "fv",
-        nombre: "Interconexión FV en MT",
+        nombre: c.nombreProceso,
         archivo: expediente.folio,
         estatus: semaforo.estatus,
-        detalle: semaforo.detalle,
+        detalle: detalleSemaforo(semaforo.detalle, idioma),
         gate: actualNumber,
         fechaObjetivo: plazoActual?.vence ? formatoFecha(plazoActual.vence) : null,
-        avanceTotal: `Día ${avance.transcurridos} de ${avance.dias} días hábiles`,
+        avanceTotal: fmt(c.diaNDeM, { n: avance.transcurridos, m: avance.dias }),
         responsableTurno,
       }]}
       modoDemo={false}

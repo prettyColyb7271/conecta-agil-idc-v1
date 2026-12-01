@@ -1,0 +1,8 @@
+[
+  { "pregunta": "How do I complete my registration?", "respuesta": "Review the data in your case and ask your IDC Case Manager if you need help." },
+  { "pregunta": "Which bill and consumption do I need?", "respuesta": "Check the latest period of your bill and the consumption shown in kWh; ask your IDC Case Manager if you have questions." },
+  { "pregunta": "How do the signature and the single appointment work?", "respuesta": "Your IDC Case Manager will tell you which forms you must sign and how the single appointment is arranged." },
+  { "pregunta": "What is the UVIE?", "respuesta": "It is a verification unit related to the installation; ask your IDC Case Manager about its role in your procedure." },
+  { "pregunta": "How long does CFE take?", "respuesta": "Times depend on the procedure and on CFE's response; ask your IDC Case Manager for progress." },
+  { "pregunta": "Which document am I missing?", "respuesta": "Check the Documents section and ask your IDC Case Manager if you need clarification." }
+]

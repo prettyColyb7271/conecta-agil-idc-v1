@@ -1,4 +1,5 @@
 import { formatoFecha } from "./fechas";
+import { diccionarios, fmt, type Idioma } from "./i18n";
 
 type Gate = { gate_code: string; status: string };
 type EventoOficio = { event_type: string; event_date?: string; sequence?: number; resultado: string | null; vence_at: string | null };
@@ -21,16 +22,17 @@ export function nivelAlertaOficio(diasRestantes: number): AlertaVigenciaOficio["
   return diasRestantes <= 10 ? "roja" : "informativa";
 }
 
-export function textoAlertaVigenciaOficio(alerta: AlertaVigenciaOficio, esGestor = false): string {
+export function textoAlertaVigenciaOficio(alerta: AlertaVigenciaOficio, esGestor = false, idioma: Idioma = "es"): string {
+  const v = diccionarios[idioma].vigencia;
   const fecha = formatoFecha(alerta.venceAt.slice(0, 10));
   if (esGestor) {
     return alerta.diasRestantes < 0
-      ? `Oficio CFE vencido hace ${Math.abs(alerta.diasRestantes)} días · ${fecha}`
-      : `Oficio CFE vence en ${alerta.diasRestantes} días · ${fecha}`;
+      ? fmt(v.gestorVencido, { n: Math.abs(alerta.diasRestantes), fecha })
+      : fmt(v.gestorVence, { n: alerta.diasRestantes, fecha });
   }
   return alerta.diasRestantes < 0
-    ? `El oficio resolutivo de CFE venció hace ${Math.abs(alerta.diasRestantes)} días (${fecha}). Tu Gestor IDC te indicará los siguientes pasos.`
-    : `El oficio resolutivo de CFE vence en ${alerta.diasRestantes} días (${fecha}). Antes de esa fecha hay que firmar el contrato.`;
+    ? fmt(v.clienteVencido, { n: Math.abs(alerta.diasRestantes), fecha })
+    : fmt(v.clienteVence, { n: alerta.diasRestantes, fecha });
 }
 
 export function alertaVigenciaOficio(gates: Gate[], eventos: EventoOficio[], hoy = new Date()): AlertaVigenciaOficio | null {

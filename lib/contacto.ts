@@ -92,9 +92,10 @@ export function estaEnHorario(datos: Pick<ContactoIdc, "horario">, ahora: Date, 
   return datos.horario.some((bloque) => bloque.dias.includes(dia) && minutos >= aMinutos(bloque.desde) && minutos < aMinutos(bloque.hasta));
 }
 
+const NOMBRE_DIA_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const horaLegible = (hora: string) => `${Number(hora.slice(0, 2))}:${hora.slice(3)}`;
 
-export function siguienteApertura(datos: Pick<ContactoIdc, "horario">, ahora: Date, diasInhabiles: Iterable<string> = []): string | null {
+export function siguienteApertura(datos: Pick<ContactoIdc, "horario">, ahora: Date, diasInhabiles: Iterable<string> = [], idioma: "es" | "en" = "es"): string | null {
   if (!datos.horario.length) return null;
   const inhabiles = new Set(diasInhabiles);
   const { fecha: hoy, minutos } = ubicarHermosillo(ahora);
@@ -104,8 +105,10 @@ export function siguienteApertura(datos: Pick<ContactoIdc, "horario">, ahora: Da
     const dia = diaSemana(fecha);
     const inicios = datos.horario.filter((bloque) => bloque.dias.includes(dia) && (desplazamiento > 0 || aMinutos(bloque.desde) > minutos)).map((bloque) => bloque.desde).sort();
     if (!inicios.length) continue;
-    const cuando = desplazamiento === 0 ? "hoy" : desplazamiento === 1 ? "mañana" : `el ${NOMBRE_DIA[dia - 1]}`;
-    return `${cuando} a las ${horaLegible(inicios[0])}`;
+    const cuando = idioma === "en"
+      ? (desplazamiento === 0 ? "today" : desplazamiento === 1 ? "tomorrow" : `on ${NOMBRE_DIA_EN[dia - 1]}`)
+      : (desplazamiento === 0 ? "hoy" : desplazamiento === 1 ? "mañana" : `el ${NOMBRE_DIA[dia - 1]}`);
+    return `${cuando} ${idioma === "en" ? "at" : "a las"} ${horaLegible(inicios[0])}`;
   }
   return null;
 }

@@ -19,7 +19,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: 'try{if(localStorage.getItem("conecta-tema")==="oscuro")document.documentElement.setAttribute("data-tema","oscuro")}catch(e){}' }} />
       </head>
       <body>
-        <PrefsProvider>{children}</PrefsProvider>
+        <PrefsProvider idiomaInicial={idioma}>{children}</PrefsProvider>
       </body>
     </html>
   );

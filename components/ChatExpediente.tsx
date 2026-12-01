@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageBox, Panel, SmallButton, StatusBadge } from "@/components/ui";
-import preguntas from "@/content/dudas-frecuentes.json";
+import preguntasEs from "@/content/dudas-frecuentes.json";
+import preguntasEn from "@/content/dudas-frecuentes.en.json";
+import { useT } from "@/components/useT";
+import { fmt } from "@/lib/i18n";
 import { formatoFechaHora } from "@/lib/fechas";
 import { enviarDemo, marcarDemo } from "@/lib/demo-mensajes";
 import AvisoRespuestaIdc from "@/components/AvisoRespuestaIdc";
@@ -19,6 +22,9 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
   modoDemo?: boolean;
   compacto?: boolean;
 }) {
+  const { t, idioma } = useT();
+  const c = t.chat;
+  const preguntas = idioma === "en" ? preguntasEn : preguntasEs;
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState("");
@@ -50,13 +56,13 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
       const primera = !abierto.current;
       if (primera) {
         const contadorResponse = await fetch("/api/mensajes/no-leidos");
-        if (!contadorResponse.ok) throw new Error("No fue posible consultar los mensajes no leídos.");
+        if (!contadorResponse.ok) throw new Error(c.errNoLeidos);
         const contador = await contadorResponse.json() as { expedientes: Array<{ expedienteId: string; noLeidos: number }> };
         if (activo.current) setNoLeidos(contador.expedientes.find((item) => item.expedienteId === expedienteId)?.noLeidos ?? 0);
       }
       const response = await fetch(primera ? url : `${url}?desde=${encodeURIComponent(cursor.current)}`);
       const data = await response.json() as Respuesta;
-      if (!response.ok || !Array.isArray(data.mensajes)) throw new Error(data.error ?? "No fue posible consultar los mensajes.");
+      if (!response.ok || !Array.isArray(data.mensajes)) throw new Error(data.error ?? c.errConsultar);
       if (!activo.current) return;
       const nuevos = data.mensajes;
       if (nuevos.length) cursor.current = nuevos[nuevos.length - 1].created_at;
@@ -69,7 +75,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
       abierto.current = true;
       if (primera || nuevos.some((item) => item.autor_rol !== role)) {
         const leidos = await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "leer" }) });
-        if (!leidos.ok) throw new Error("No fue posible marcar los mensajes como leídos.");
+        if (!leidos.ok) throw new Error(c.errMarcar);
         if (activo.current) {
           setNoLeidos(0);
           window.dispatchEvent(new Event("conecta-mensajes-actualizados"));
@@ -77,11 +83,11 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
       }
       if (activo.current) setError("");
     } catch (causa) {
-      if (activo.current) setError(causa instanceof Error ? causa.message : "No fue posible consultar los mensajes.");
+      if (activo.current) setError(causa instanceof Error ? causa.message : c.errConsultar);
     } finally {
       consultando.current = false;
     }
-  }, [expedienteId, modoDemo, role, url]);
+  }, [expedienteId, modoDemo, role, url, c]);
 
   useEffect(() => {
     activo.current = true;
@@ -108,7 +114,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
     if (enviando || soloLectura || !texto.trim()) return;
     const sensible = /[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}/i.test(texto) ||
       /[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d/i.test(texto) || /(^|\D)\d{18}(?!\d)/.test(texto);
-    if (sensible && !window.confirm("Parece que escribiste un RFC/CURP/CLABE. ¿Seguro que quieres enviarlo por aquí?")) return;
+    if (sensible && !window.confirm(c.sensible)) return;
     setEnviando(true);
     setError("");
     try {
@@ -127,12 +133,12 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
       }
       const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cuerpo: texto }) });
       const data = await response.json() as Respuesta;
-      if (!response.ok) throw new Error(data.error ?? "No fue posible enviar el mensaje.");
+      if (!response.ok) throw new Error(data.error ?? c.errEnviar);
       setTexto("");
       window.dispatchEvent(new Event("conecta-mensajes-actualizados"));
       await cargar();
     } catch (causa) {
-      setError(causa instanceof Error ? causa.message : "No fue posible enviar el mensaje.");
+      setError(causa instanceof Error ? causa.message : c.errEnviar);
     } finally {
       setEnviando(false);
     }
@@ -140,7 +146,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
 
   const preguntasFrecuentes = role !== "cliente" ? null : compacto ? (
     <details data-faq-section className="shrink-0 rounded bg-white p-2 text-sm">
-      <summary className="cursor-pointer font-bold">Preguntas frecuentes</summary>
+      <summary className="cursor-pointer font-bold">{t.barra.preguntasFrecuentes}</summary>
       <div className="mt-2 space-y-2">
         {preguntas.map((item) => (
           <details key={item.pregunta} data-faq-question className="rounded bg-white p-2 text-sm">
@@ -161,14 +167,14 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
     </div>
   );
   const registroMensajes = (
-    <div ref={logRef} role="log" aria-live="polite" aria-label="Mensajes del expediente"
+    <div ref={logRef} role="log" aria-live="polite" aria-label={c.registro}
       className={`space-y-2 ${compacto ? "" : "max-h-96 overflow-y-auto"}`}>
       {mensajes.map((mensaje) => (
         <div key={mensaje.id} className={`flex ${mensaje.autor_rol === role ? "justify-end" : "justify-start"}`}>
           <div className="max-w-[85%] rounded bg-white p-2 text-sm">
-            <p className="text-xs font-bold">{mensaje.autor_rol === "cliente" ? "Cliente" : "IDC"} · {mensaje.autor_nombre} · {formatoFechaHora(mensaje.created_at)}</p>
+            <p className="text-xs font-bold">{mensaje.autor_rol === "cliente" ? c.autorCliente : c.autorIdc} · {mensaje.autor_nombre} · {formatoFechaHora(mensaje.created_at)}</p>
             <p className="whitespace-pre-wrap break-words">{mensaje.cuerpo}</p>
-            {mensaje.autor_rol === role && <p className="text-xs">{mensaje.otro_leyo ? "Leído" : "Enviado"}</p>}
+            {mensaje.autor_rol === role && <p className="text-xs">{mensaje.otro_leyo ? c.leido : c.enviado}</p>}
           </div>
         </div>
       ))}
@@ -176,8 +182,8 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
   );
   const zonaConversacion = (
     <>
-      {modoDemo && <p className="text-sm font-bold">Demo: los mensajes se guardan solo en este navegador</p>}
-      {modoDemo && soloLectura && <MessageBox>Almacenamiento no disponible; conversación de ejemplo en solo lectura.</MessageBox>}
+      {modoDemo && <p className="text-sm font-bold">{c.demoGuarda}</p>}
+      {modoDemo && soloLectura && <MessageBox>{c.soloLectura}</MessageBox>}
       {preguntasFrecuentes}
       {registroMensajes}
     </>
@@ -188,16 +194,16 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
       {compacto
         ? <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto">{zonaConversacion}</div>
         : zonaConversacion}
-      <p className="text-sm font-bold">No compartas INE, RFC, contraseñas ni datos bancarios aquí; súbelos en Documentos.</p>
-      {role === "coordinador_idc" && <label className="block text-sm font-bold">Respuesta rápida
+      <p className="text-sm font-bold">{c.noCompartas}</p>
+      {role === "coordinador_idc" && <label className="block text-sm font-bold">{c.respuestaRapida}
         <select className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 text-sm font-normal" defaultValue="" onChange={(event) => { if (event.target.value) setTexto(event.target.value); event.target.value = ""; }}>
-          <option value="">Selecciona una respuesta</option>
+          <option value="">{c.seleccionaRespuesta}</option>
           {preguntas.map((item) => <option key={item.pregunta} value={sinMarca(item.respuesta)}>{sinMarca(item.pregunta)}</option>)}
         </select>
       </label>}
       <form className={compacto ? "shrink-0 space-y-2 border-t border-[#8fb0d1] pt-2" : "space-y-2"}
         onSubmit={(event) => { event.preventDefault(); void enviar(); }}>
-        <label className="block text-sm font-bold">Mensaje
+        <label className="block text-sm font-bold">{c.mensaje}
           <textarea value={texto} maxLength={2000} disabled={soloLectura}
             onChange={(event) => setTexto(event.target.value)}
             onKeyDown={(event) => { if (event.ctrlKey && event.key === "Enter") { event.preventDefault(); void enviar(); } }}
@@ -205,7 +211,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
         </label>
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs">{[...texto].length} / 2000</p>
-          <SmallButton type="submit" disabled={soloLectura || enviando || !texto.trim()}>{enviando ? "Enviando…" : "Enviar"}</SmallButton>
+          <SmallButton type="submit" disabled={soloLectura || enviando || !texto.trim()}>{enviando ? c.enviando : t.comun.enviar}</SmallButton>
         </div>
         {error && <MessageBox tone="error">{error}</MessageBox>}
       </form>
@@ -214,7 +220,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
   if (compacto) return contenido;
   return (
     <div id="dudas">
-        <Panel title={<span>{role === "cliente" ? "Dudas sobre tu expediente" : "Dudas del cliente"} {modoDemo && <StatusBadge>Ejemplo</StatusBadge>} {noLeidos > 0 && <StatusBadge>{noLeidos} sin leer</StatusBadge>}</span>}>
+        <Panel title={<span>{role === "cliente" ? c.dudasCliente : c.dudasDelCliente} {modoDemo && <StatusBadge>{c.ejemplo}</StatusBadge>} {noLeidos > 0 && <StatusBadge>{fmt(c.sinLeer, { n: noLeidos })}</StatusBadge>}</span>}>
           {contenido}
         </Panel>
     </div>

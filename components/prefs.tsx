@@ -108,18 +108,18 @@ type Ctx = {
 const PrefsContext = createContext<Ctx | null>(null);
 const PREFS_KEY = "conecta-prefs";
 
-function readPrefs(raw: string | null | undefined): { dark: boolean; lang: Lang } {
+function readPrefs(raw: string | null | undefined, langInicial: Lang): { dark: boolean; lang: Lang } {
   try {
     const saved = JSON.parse(raw || "null");
     if (saved) return { dark: !!saved.dark, lang: saved.lang === "en" ? "en" : "es" };
   } catch {}
-  return { dark: true, lang: "es" };
+  return { dark: true, lang: langInicial };
 }
 
-export function PrefsProvider({ children }: { children: ReactNode }) {
+export function PrefsProvider({ children, idiomaInicial = "es" }: { children: ReactNode; idiomaInicial?: Lang }) {
   // Lo guardado en este navegador; antes de hidratar usa los valores por defecto
   const raw = useStoredRaw(PREFS_KEY);
-  const { dark, lang } = useMemo(() => readPrefs(raw), [raw]);
+  const { dark, lang } = useMemo(() => readPrefs(raw, idiomaInicial), [raw, idiomaInicial]);
 
   const apply = (d: boolean, l: Lang) => {
     writeStorage(PREFS_KEY, JSON.stringify({ dark: d, lang: l }));

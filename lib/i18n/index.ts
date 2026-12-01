@@ -11,6 +11,28 @@ export function normalizarIdioma(valor: string | null | undefined): Idioma {
   return valor === "en" ? "en" : "es";
 }
 
+// Sustituye {clave} por su valor; las claves sin valor se dejan tal cual.
+export function fmt(texto: string, vars: Record<string, string | number> = {}): string {
+  return texto.replace(/\{(\w+)\}/g, (_, clave: string) => (clave in vars ? String(vars[clave]) : `{${clave}}`));
+}
+
+// Traduce el detalle que devuelve lib/semaforo.ts (siempre en español).
+export function detalleSemaforo(detalle: string, idioma: Idioma): string {
+  if (idioma !== "en") return detalle;
+  const n = (re: RegExp) => detalle.match(re)?.[1];
+  if (detalle === "Sin faltantes") return "Nothing missing";
+  if (detalle === "Vence hoy") return "Due today";
+  if (detalle === "Hay requisitos de otras etapas") return "There are requirements from other stages";
+  if (detalle === "1 con observación") return "1 flagged";
+  const atraso = n(/^(\d+) día\(s\) hábil\(es\) de atraso$/) ?? n(/^(\d+) días? hábil(?:es)? de atraso$/);
+  if (atraso) return `${atraso} business day(s) overdue`;
+  const faltan = n(/^(\d+) requisitos? por completar$/) ?? n(/^(\d+) requisito\(s\) por completar$/);
+  if (faltan) return `${faltan} requirement(s) to complete`;
+  const obs = n(/^(\d+) con observación$/);
+  if (obs) return `${obs} flagged`;
+  return detalle;
+}
+
 function aFecha(fecha: string | Date): Date {
   const date = fecha instanceof Date ? fecha : new Date(fecha);
   if (!Number.isFinite(date.getTime())) throw new RangeError("La fecha no es válida.");
