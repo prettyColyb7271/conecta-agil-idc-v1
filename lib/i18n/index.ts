@@ -63,3 +63,21 @@ export function formatoFechaLarga(fecha: string | Date, idioma: Idioma): string 
 export function formatoFechaCorta(fecha: string | Date, idioma: Idioma): string {
   return new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-MX", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Hermosillo" }).format(aFecha(fecha));
 }
+
+export function formatoFechaHoraIdioma(fecha: string | Date, idioma: Idioma): string {
+  const date = aFecha(fecha);
+  const locale = idioma === "en" ? "en-US" : "es-MX";
+  const day = new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "America/Hermosillo",
+  }).format(date);
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: idioma === "en" ? "h12" : "h23",
+    timeZone: "America/Hermosillo",
+  }).format(date);
+  return `${day} ${time}`;
+}

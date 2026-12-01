@@ -55,14 +55,15 @@ try {
 
   // 2. Fechas y normalización, con el código real (vía tsx).
   const salida = execFileSync(process.execPath, [tsx, "-e", `
-    import { formatoFechaLarga, formatoFechaCorta, normalizarIdioma } from "./lib/i18n/index.ts";
+    import { formatoFechaLarga, formatoFechaCorta, formatoFechaHoraIdioma, normalizarIdioma } from "./lib/i18n/index.ts";
     const d = new Date("2026-11-30T18:54:00-07:00");
-    console.log(JSON.stringify({ en: formatoFechaLarga(d, "en"), es: formatoFechaLarga(d, "es"), cortaEn: formatoFechaCorta(d, "en"), cortaEs: formatoFechaCorta(d, "es"), n: [normalizarIdioma("en"), normalizarIdioma("fr"), normalizarIdioma(undefined), normalizarIdioma("EN")] }));
+    console.log(JSON.stringify({ en: formatoFechaLarga(d, "en"), es: formatoFechaLarga(d, "es"), cortaEn: formatoFechaCorta(d, "en"), cortaEs: formatoFechaCorta(d, "es"), horaEn: formatoFechaHoraIdioma(d, "en"), horaEs: formatoFechaHoraIdioma(d, "es"), n: [normalizarIdioma("en"), normalizarIdioma("fr"), normalizarIdioma(undefined), normalizarIdioma("EN")] }));
   `], { cwd: root, encoding: "utf8" });
   const fechas = JSON.parse(salida.trim().split("\n").pop());
   check("Fecha larga en inglés, en hora de Hermosillo: Monday, November 30, 2026 at 6:54 PM", /^Monday, November 30, 2026 at 6:54\sPM$/.test(fechas.en));
   check("Fecha larga en español, en hora de Hermosillo", /^lunes, 30 de noviembre de 2026 a las 6:54\sp\.\s?m\.$/i.test(fechas.es));
   check("Fecha corta: 11/30/2026 en inglés y 30/11/2026 en español", fechas.cortaEn === "11/30/2026" && fechas.cortaEs === "30/11/2026");
+  check("Fechas administrativas conservan la zona de Hermosillo y usan el formato del idioma", fechas.horaEn === "11/30/2026 06:54 PM" && fechas.horaEs === "30/11/2026 18:54");
   check("Un idioma desconocido, vacío o en mayúsculas cae en español", fechas.n.join() === "en,es,es,es");
 
   // 3. Servidor y navegador.
@@ -126,12 +127,18 @@ try {
   const expira = new Date(Date.now() + 3_600_000).toISOString();
   const token = crypto.randomBytes(32).toString("hex");
   const gestorToken = crypto.randomBytes(32).toString("hex");
+  const adminToken = crypto.randomBytes(32).toString("hex");
   const clienteId = database.prepare("SELECT id FROM users WHERE email = ?").get("cliente.demo@example.invalid").id;
   const gestorId = database.prepare("SELECT id FROM users WHERE email = ?").get("coordinador.demo@example.invalid").id;
+  const adminId = database.prepare("SELECT id FROM users WHERE email = ?").get("seguridad.demo@example.invalid").id;
   database.prepare("INSERT INTO sessions (id, user_id, session_token_hash, expires_at, created_at, last_seen_at, mfa_recent_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .run("sesion-i1-cliente", clienteId, crypto.createHash("sha256").update(token).digest("hex"), expira, ahora, ahora, ahora);
   database.prepare("INSERT INTO sessions (id, user_id, session_token_hash, expires_at, created_at, last_seen_at, mfa_recent_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .run("sesion-i1-gestor", gestorId, crypto.createHash("sha256").update(gestorToken).digest("hex"), expira, ahora, ahora, ahora);
+  database.prepare("INSERT INTO sessions (id, user_id, session_token_hash, expires_at, created_at, last_seen_at, mfa_recent_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run("sesion-i1-admin", adminId, crypto.createHash("sha256").update(adminToken).digest("hex"), expira, ahora, ahora, ahora);
+  database.prepare("INSERT INTO user_mfa (user_id, secret_ciphertext, secret_iv, secret_auth_tag, enabled_at, last_used_step, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(adminId, "fictitious-ciphertext", "fictitious-iv", "fictitious-tag", ahora, 1, ahora, ahora);
   database.prepare("UPDATE expedientes SET privacy_accepted_at = NULL, privacy_accepted_version = NULL WHERE cliente_id = ?").run(clienteId);
   database.close();
   const palabrasEs = /\b(Inicio|Mensajes|Expediente|Expedientes|Cerrar sesión|Mi cuenta|Guardar|Enviar|Buscar|Atrasado|Con riesgo|Días hábiles|Documentos|Notificaciones|Ayuda|Subir|Pendiente|Descargar)\b/;
@@ -234,6 +241,47 @@ try {
   check("Gestor, reportes en inglés y modo oscuro a 390 × 844: visible y sin desbordamiento horizontal",
     movilGestor.idioma === "en" && movilGestor.tema === "oscuro" && movilGestor.desborde <= 0 && movilGestor.reportes);
   await contextoGestor.close();
+
+  const cookieAdmin = `conecta-session=${adminToken}; conecta-idioma=en`;
+  const paginasAdmin = [
+    ["/admin", "Security administration"],
+    ["/admin/usuarios", "Accounts"],
+    ["/admin/incidentes", "Security and incidents"],
+    ["/admin/accesos", "Audit log"],
+    ["/admin/recuperacion", "Account recovery"],
+    ["/admin/configuracion", "Settings"],
+    ["/admin/almacenamiento", "Storage"],
+    ["/admin/integraciones", "Integrations"],
+    ["/seguridad", "My security"],
+  ];
+  for (const [ruta, etiqueta] of paginasAdmin) {
+    const response = await fetch(`${base}${ruta}`, { headers: { cookie: cookieAdmin } });
+    const html = await response.text();
+    check(`Admin, ${ruta}: HTML autorizado y etiqueta en inglés «${etiqueta}»`,
+      response.ok && /<html[^>]*lang="en"/.test(html) && html.includes(etiqueta));
+  }
+  const contextoAdmin = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await contextoAdmin.addCookies([{ name: "conecta-session", value: adminToken, url: base }, { name: "conecta-idioma", value: "en", url: base }]);
+  await contextoAdmin.addInitScript(() => localStorage.setItem("conecta-session", JSON.stringify({ name: "Fictitious Security Admin", role: "admin_seguridad" })));
+  const paginaAdmin = await contextoAdmin.newPage();
+  await paginaAdmin.goto(`${base}/seguridad`, { waitUntil: "load" });
+  await paginaAdmin.waitForTimeout(500);
+  const seguridadAdmin = await paginaAdmin.locator("main").innerText();
+  check("Admin, My security: MFA status and setup controls hydrate in English",
+    seguridadAdmin.includes("Link OneAuth") && seguridadAdmin.includes("MFA enabled") && !seguridadAdmin.includes("Vincular OneAuth"));
+  await contextoAdmin.close();
+
+  const contextoCuenta = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await contextoCuenta.addCookies([{ name: "conecta-session", value: token, url: base }, { name: "conecta-idioma", value: "en", url: base }]);
+  await contextoCuenta.addInitScript(() => localStorage.setItem("conecta-session", JSON.stringify({ name: "Fictitious Client", role: "cliente" })));
+  const paginaCuenta = await contextoCuenta.newPage();
+  await paginaCuenta.goto(`${base}/cuenta`, { waitUntil: "load" });
+  await paginaCuenta.waitForTimeout(500);
+  const cuentaCliente = await paginaCuenta.locator("main").innerText();
+  check("Account page: contact fields and save action hydrate in English",
+    cuentaCliente.includes("Account information") && cuentaCliente.includes("Contact phone (optional)") && cuentaCliente.includes("Save phone number") && !cuentaCliente.includes("Datos de la cuenta"));
+  await contextoCuenta.close();
+
   // 5. Traducciones auxiliares con el código real.
   const seed = fs.readFileSync(path.join(root, "lib", "db", "seed.ts"), "utf8");
   const codigosSeed = [...new Set([...seed.matchAll(/\["([RU]\d{2})"/g)].map((m) => m[1]))];

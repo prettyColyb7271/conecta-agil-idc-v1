@@ -3,7 +3,7 @@ import { getAppMode } from "@/lib/adapters/config";
 import { eventLabel, sanitizeAuditMetadata, type SafeMetadataItem } from "@/lib/admin/access-log";
 import { maskEmail } from "@/lib/audit-privacy";
 import { getCurrentUser, mfaRequiredResponse, passwordChangeRequired } from "@/lib/auth";
-import { formatoFechaHora, inicioDiaHermosillo } from "@/lib/fechas";
+import { inicioDiaHermosillo } from "@/lib/fechas";
 import { getDatabase } from "@/lib/db/sqlite";
 import { ROLE_LABEL, type Role } from "@/data/mock";
 
@@ -59,7 +59,7 @@ function shapeRow(row: AuditRow, folioFilter: boolean) {
   const unrecognizedAccount = row.event_type === "login_fallido" && !row.display_name && maskedEmail !== null;
   return {
     id: row.id,
-    createdAt: formatoFechaHora(row.created_at),
+    createdAt: row.created_at,
     user: folioFilter
       ? row.actor_role && row.actor_role in ROLE_LABEL ? ROLE_LABEL[row.actor_role] : "Sistema"
       : row.display_name ?? maskedEmail ?? "Sistema",

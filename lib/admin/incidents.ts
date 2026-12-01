@@ -43,7 +43,7 @@ export type IncidentAlert = {
   eventCount: number;
   eventsTruncated: boolean;
   eventIds: string[];
-  events: Array<{ id: string; label: string; date: string }>;
+  events: Array<{ id: string; label: string; date: string; createdAt: string }>;
   userId: string | null;
   userStatus: "activo" | "bloqueado" | "pendiente" | null;
 };
@@ -134,6 +134,7 @@ function createAlert(
       id: event.id,
       label: eventLabel(event.eventType),
       date: formatoFechaHora(event.createdAt),
+      createdAt: event.createdAt,
     })),
     userId,
     userStatus: matchingUser?.userStatus ?? null,

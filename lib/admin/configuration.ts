@@ -114,11 +114,7 @@ export function getAdminConfiguration(): AdminConfiguration {
     mode,
     version: shortCommit() ?? packageVersion(),
     schemaVersion,
-    serverTime: new Intl.DateTimeFormat("es-MX", {
-      timeZone: "America/Hermosillo",
-      dateStyle: "long",
-      timeStyle: "short",
-    }).format(new Date()),
+    serverTime: new Date().toISOString(),
     storageLocation: mode === "demo"
       ? "No aplica: el modo demo no usa almacenamiento local."
       : outsideOneDrive ? "Carpeta local fuera de OneDrive" : "La ubicación requiere revisión; no se muestra la ruta.",

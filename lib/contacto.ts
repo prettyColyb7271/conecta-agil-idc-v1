@@ -15,6 +15,7 @@ export const CONTACTO_VACIO: ContactoIdc = { telefono: "", whatsapp: "", correo:
 const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const NOMBRE_DIA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const ABREVIATURA_DIA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const ABREVIATURA_DIA_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const aMinutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3));
 const digitos = (valor: string) => valor.replace(/\D/g, "");
@@ -113,7 +114,8 @@ export function siguienteApertura(datos: Pick<ContactoIdc, "horario">, ahora: Da
   return null;
 }
 
-export function textoHorario(datos: Pick<ContactoIdc, "horario">): string {
+export function textoHorario(datos: Pick<ContactoIdc, "horario">, idioma: "es" | "en" = "es"): string {
+  const abreviaturas = idioma === "en" ? ABREVIATURA_DIA_EN : ABREVIATURA_DIA;
   return datos.horario.map((bloque) => {
     const rangos: number[][] = [];
     for (const dia of bloque.dias) {
@@ -121,9 +123,11 @@ export function textoHorario(datos: Pick<ContactoIdc, "horario">): string {
       if (ultimo && ultimo.at(-1) === dia - 1) ultimo.push(dia);
       else rangos.push([dia]);
     }
-    const dias = rangos.map((rango) => rango.length === 1 ? ABREVIATURA_DIA[rango[0] - 1]
-      : rango.length === 2 ? `${ABREVIATURA_DIA[rango[0] - 1]} y ${ABREVIATURA_DIA[rango[1] - 1].toLowerCase()}`
-        : `${ABREVIATURA_DIA[rango[0] - 1]} a ${ABREVIATURA_DIA[rango.at(-1)! - 1].toLowerCase()}`).join(", ");
-    return `${dias} de ${horaLegible(bloque.desde)} a ${horaLegible(bloque.hasta)}`;
+    const dias = rangos.map((rango) => rango.length === 1 ? abreviaturas[rango[0] - 1]
+      : rango.length === 2 ? `${abreviaturas[rango[0] - 1]} ${idioma === "en" ? "and" : "y"} ${idioma === "en" ? abreviaturas[rango[1] - 1] : abreviaturas[rango[1] - 1].toLowerCase()}`
+        : `${abreviaturas[rango[0] - 1]} ${idioma === "en" ? "to" : "a"} ${idioma === "en" ? abreviaturas[rango.at(-1)! - 1] : abreviaturas[rango.at(-1)! - 1].toLowerCase()}`).join(", ");
+    return idioma === "en"
+      ? `${dias}, ${horaLegible(bloque.desde)} to ${horaLegible(bloque.hasta)}`
+      : `${dias} de ${horaLegible(bloque.desde)} a ${horaLegible(bloque.hasta)}`;
   }).join("; ");
 }
