@@ -12,7 +12,7 @@ Commits: `4e48781` (código y pruebas) y el commit de documentación que lo sigu
 - El modo claro es el predeterminado, incluso con el sistema operativo en oscuro. Lo oscuro solo aparece si se pulsa la luna. Se guarda en `localStorage` (`conecta-tema`); si el almacenamiento falla, la app sigue en claro sin errores.
 - Un script mínimo en `<head>` pone `data-tema="oscuro"` antes de pintar para evitar el destello.
 - Los colores viven en `app/tema-oscuro.css`, que solo actúa bajo `html[data-tema="oscuro"]` en páginas con el botón. Login, registro y privacidad no se tocan (conservan `conecta-prefs`).
-- Archivos: `lib/tema.ts` (nuevo), `app/tema-oscuro.css` (nuevo), `app/layout.tsx`, `components/AppShell.tsx` (solo import, hook y botón; ningún `className` existente cambió), pruebas.
+- Archivos: `lib/tema.ts` (nuevo), `app/tema-oscuro.css` (nuevo), `app/layout.tsx`, `components/AppShell.tsx` (import, hook, botón y, tras el ajuste del supervisor, la fecha corta y los ajustes móviles descritos abajo), pruebas.
 - No se modificaron `globals.css`, `AuthShell.tsx`, `ui.tsx`, `prefs.tsx` ni las páginas de login, registro y privacidad (verificado con la prueba contra `76e34ed`).
 
 ## Colores del modo oscuro
@@ -53,6 +53,16 @@ M1 verifica: modo claro con los mismos colores (con y sin sistema en oscuro); un
 ## Capturas
 
 53–56 en `docs/reporte/capturas/` (datos ficticios) y comparación claro/oscuro en `docs/reportes/img/m1-claro-53…56`. No se retomó ninguna captura existente.
+
+## Ajuste del supervisor (fecha en celular y selectores del chat)
+
+Revisión sobre `0fa9b6f` (regresión del supervisor 1,297 ✅ / 0 ❌).
+
+1. **Fecha de la barra a < 640 px (claro y oscuro).** Con cinco iconos la fecha se partía. Ahora, solo por debajo de 640 px, se muestra la fecha corta en dos renglones sin partir palabras («30/11/2026» / «8:24 p.m.») y la fecha larga actual lleva `hidden sm:block`. **Desviación del ejemplo del supervisor:** se omitió el día de la semana («Lun») porque con él la fecha no cabía en 390 px con cinco iconos. Para que cupiera, solo en < 640 px: logo `h-7` (en ≥ 640 px sigue `h-8`), margen del logo `px-1` (en ≥ 640 px sigue `px-2`), separación `gap-1.5` (en ≥ 640 px sigue `gap-3`) y la línea divisoria vertical oculta (en ≥ 640 px se muestra). En ≥ 640 px las clases efectivas son las mismas de antes.
+2. **Selectores del chat.** Las reglas de `app/tema-oscuro.css` del chat flotante ahora exigen `[data-chat-flotante]` (atributo agregado al botón y a la ventana en `ChatFlotante.tsx`), por lo que ya no pueden afectar a otros módulos CSS.
+3. **Pruebas.** `supervisor-m1-tema` añade, a 390 × 844 en claro y oscuro para cliente, gestor y admin: fecha en dos renglones, sin desbordar ni partir palabras, hora visible y sin scroll horizontal; y a 1366 px la fecha larga se conserva. La comprobación de `AppShell` contra `76e34ed` ahora admite solo esos ajustes móviles. Capturas 56 y `m1-claro-56` retomadas.
+
+Verificación: lint, `tsc`, plantillas, build local y demo en exit 0; regresión completa en copia aislada sin `.env.local`: **1,304 ✅ / 0 ❌ en 41 suites** (M1 62, D1c 25, demo 19, B3 20, migración 017 10, chat 61).
 
 ## Pendiente
 
