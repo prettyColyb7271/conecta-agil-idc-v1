@@ -422,6 +422,8 @@ export const es = {
     sinLeerEspera: "{n} sin leer · Espera: {espera}",
     sinRespuestaPendiente: "Sin respuesta pendiente",
   },
+  // Textos de la revisión del gestor: la clave es el texto en español; en español no hay entradas.
+  revision: {} as Record<string, string>,
   gates: {
     G0: "Registro y captura",
     G1: "Listo para firma",

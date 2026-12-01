@@ -11,6 +11,8 @@ import { alertaVigenciaOficio } from "@/lib/vigencia-oficio";
 import AlertaVigenciaOficioBanner from "@/components/AlertaVigenciaOficio";
 import { formatoFecha } from "@/lib/fechas";
 import { plazoGate } from "@/lib/plazos";
+import { useT } from "@/components/useT";
+import { fmt, gateTexto } from "@/lib/i18n";
 
 type Requirement = {
   requirement_code: string;
@@ -99,6 +101,9 @@ function Punto({ color }: { color: string }) {
 }
 
 export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuarioId: string; inhabiles?: string[] }) {
+  const { t, idioma } = useT();
+  const tx = useCallback((texto: string) => t.revision[texto] ?? texto, [t]);
+  const eg = (code: string) => gateTexto(etiquetaGate(code), idioma);
   const [expedientes, setExpedientes] = useState<Expediente[]>([]);
   const [selId, setSelId] = useState<string>("");
   const [requirements, setRequirements] = useState<Requirement[]>([]);
@@ -151,9 +156,9 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
       ];
       const bodies = [review, gateData, formatData, expedienteData];
       const fallo = responses.findIndex((response) => !response.ok);
-      if (fallo !== -1) throw new Error(traducirGateMensaje(bodies[fallo].error ?? "No fue posible consultar el expediente."));
+      if (fallo !== -1) throw new Error(traducirGateMensaje(bodies[fallo].error ?? tx("No fue posible consultar el expediente.")));
       if (!Array.isArray(review.requirements) || !Array.isArray(formatData.formats) || !Array.isArray(expedienteData.expediente?.external_events) || !gatesCompletos(gateData.gates)) {
-        throw new Error("La respuesta del expediente está incompleta.");
+        throw new Error(tx("La respuesta del expediente está incompleta."));
       }
       if (solicitud !== solicitudDetalle.current || id !== seleccionActual.current) return;
       const nextGates = gateData.gates;
@@ -170,9 +175,9 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
       if (solicitud !== solicitudDetalle.current || id !== seleccionActual.current) return;
       setCargadoId(id);
       setEstadoCarga("error");
-      setErrorCarga(traducirGateMensaje(error instanceof Error ? error.message : "Error inesperado al consultar el expediente."));
+      setErrorCarga(traducirGateMensaje(error instanceof Error ? error.message : tx("Error inesperado al consultar el expediente.")));
     }
-  }, []);
+  }, [tx]);
 
   const cargarPendientes = useCallback(async () => {
     const data = await fetch(`/api/gestor/pendientes?scope=${scope}`).then((response) => response.json()) as { pendientes?: Pending[] };
@@ -232,7 +237,7 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
       });
       const body = await response.json().catch(() => ({})) as { error?: string };
       const verbo = action === "validate" ? "validado" : action === "observe" ? "observado" : "marcado como no aplica";
-      notificar(response.ok ? { ok: true, text: `${code} ${verbo}.` } : { ok: false, text: traducirGateMensaje(body.error ?? "No fue posible actualizar.") });
+      notificar(response.ok ? { ok: true, text: `${code} ${tx(verbo)}.` } : { ok: false, text: traducirGateMensaje(body.error ?? tx("No fue posible actualizar.")) });
       if (response.ok) { setForm(null); await refrescar(); }
     } finally {
       setOcupado(null);
@@ -253,10 +258,10 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: "print", formatCode, versionId }),
       }));
-      notificar({ ok: true, text: `${formatCode} marcado para firma.` });
+      notificar({ ok: true, text: fmt(tx("{code} marcado para firma."), { code: formatCode }) });
       await refrescar();
     } catch (error) {
-      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : "No fue posible marcar el formato.") });
+      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : tx("No fue posible marcar el formato.")) });
     } finally {
       setOcupado(null);
     }
@@ -270,10 +275,10 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
       data.set("sourceVersionId", sourceVersionId);
       data.set("file", file);
       await respuesta(await fetch(`/api/expedientes/${selId}/documents`, { method: "POST", body: data }));
-      notificar({ ok: true, text: `${requirementCode}: escaneo recibido. Lo verifica otro Gestor IDC.` });
+      notificar({ ok: true, text: fmt(tx("{code}: escaneo recibido. Lo verifica otro Gestor IDC."), { code: requirementCode }) });
       await refrescar();
     } catch (error) {
-      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : "No fue posible subir el escaneo.") });
+      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : tx("No fue posible subir el escaneo.")) });
     } finally {
       setOcupado(null);
     }
@@ -287,10 +292,10 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: "verify_scan", versionId }),
       }));
-      notificar({ ok: true, text: `${requirementCode}: escaneo verificado.` });
+      notificar({ ok: true, text: fmt(tx("{code}: escaneo verificado."), { code: requirementCode }) });
       await refrescar();
     } catch (error) {
-      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : "No fue posible verificar el escaneo.") });
+      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : tx("No fue posible verificar el escaneo.")) });
     } finally {
       setOcupado(null);
     }
@@ -299,7 +304,7 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
   async function registrarFirma() {
     if (firmaEnCurso.current) return;
     if (!firma.evidencia) {
-      notificar({ ok: false, text: "Selecciona la evidencia de la firma presencial." });
+      notificar({ ok: false, text: tx("Selecciona la evidencia de la firma presencial.") });
       return;
     }
     firmaEnCurso.current = true;
@@ -323,10 +328,10 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
         body: JSON.stringify({ action: "event", eventType: "firma_presencial", eventDate: firma.fecha, description, lugar, firmantes, documentId: uploaded.document.documentId }),
       }));
       setFirma(firmaVacia());
-      notificar({ ok: true, text: "Firma presencial registrada." });
+      notificar({ ok: true, text: tx("Firma presencial registrada.") });
       await refrescar();
     } catch (error) {
-      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : "No fue posible registrar la firma.") });
+      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : tx("No fue posible registrar la firma.")) });
       await cargarDetalle(selId);
     } finally {
       firmaEnCurso.current = false;
@@ -342,17 +347,17 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
       data.set("file", file);
       const response = await fetch(`/api/expedientes/${selId}/documents`, { method: "POST", body: data });
       const body = await response.json().catch(() => ({})) as { error?: string };
-      notificar(response.ok ? { ok: true, text: `${code}: documento cargado. Otro Gestor IDC debe validarlo.` } : { ok: false, text: traducirGateMensaje(body.error ?? "No fue posible cargar el documento.") });
+      notificar(response.ok ? { ok: true, text: fmt(tx("{code}: documento cargado. Otro Gestor IDC debe validarlo."), { code }) } : { ok: false, text: traducirGateMensaje(body.error ?? tx("No fue posible cargar el documento.")) });
       if (response.ok) await refrescar();
     } catch (error) {
-      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : "No fue posible cargar el documento.") });
+      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : tx("No fue posible cargar el documento.")) });
     } finally {
       setOcupado(null);
     }
   }
 
   async function cerrarGate(code: string) {
-    if (!window.confirm(`¿Cerrar ${etiquetaGate(code)}? Se abrirá la etapa siguiente.`)) return;
+    if (!window.confirm(fmt(tx("¿Cerrar {gate}? Se abrirá la etapa siguiente."), { gate: eg(code) }))) return;
     setOcupado(code);
     try {
       const response = await fetch(`/api/expedientes/${selId}/gates`, {
@@ -362,10 +367,10 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
       });
       const body = await response.json().catch(() => ({})) as { error?: string; gates?: Gate[] };
       if (selId !== seleccionActual.current) return;
-      notificar(response.ok ? { ok: true, text: `${etiquetaGate(code)} cerrado.` } : { ok: false, text: traducirGateMensaje(body.error ?? "No fue posible cerrar el gate.") });
+      notificar(response.ok ? { ok: true, text: fmt(tx("{gate} cerrado."), { gate: eg(code) }) } : { ok: false, text: traducirGateMensaje(body.error ?? tx("No fue posible cerrar el gate.")) });
       if (response.ok) {
         if (!gatesCompletos(body.gates)) {
-          notificar({ ok: false, text: "La respuesta del expediente está incompleta." });
+          notificar({ ok: false, text: tx("La respuesta del expediente está incompleta.") });
           await cargarDetalle(selId);
           return;
         }
@@ -375,7 +380,7 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
         await cargarPendientes();
       }
     } catch (error) {
-      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : "No fue posible cerrar el gate.") });
+      notificar({ ok: false, text: traducirGateMensaje(error instanceof Error ? error.message : tx("No fue posible cerrar el gate.")) });
     } finally {
       setOcupado(null);
     }
@@ -390,7 +395,7 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
         body: JSON.stringify({ action: "generate", formatCode: code }),
       });
       const body = await response.json().catch(() => ({})) as { error?: string };
-      notificar(response.ok ? { ok: true, text: `${code} generado.` } : { ok: false, text: traducirGateMensaje(body.error ?? "No fue posible generar el formato.") });
+      notificar(response.ok ? { ok: true, text: fmt(tx("{code} generado."), { code }) } : { ok: false, text: traducirGateMensaje(body.error ?? tx("No fue posible generar el formato.")) });
       if (response.ok) await cargarDetalle(selId);
     } finally {
       setOcupado(null);
@@ -428,7 +433,7 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
     setEstadoCarga("cargando");
   }
 
-  if (!expedientes.length) return <Panel title="Revisión del expediente"><p className="text-sm">No hay expedientes para revisar.</p></Panel>;
+  if (!expedientes.length) return <Panel title={tx("Revisión del expediente")}><p className="text-sm">{tx("No hay expedientes para revisar.")}</p></Panel>;
 
   const avanceEstado = cargadoId === selId ? estadoCarga : "cargando";
   const alertaOficio = avanceEstado === "listo" ? alertaVigenciaOficio(gates, eventos) : null;
@@ -445,8 +450,8 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
   const firmaRegistrada = eventos.some((item) => item.event_type === "firma_presencial" && item.sequence > ultimoReprocesoFirma && item.document_id &&
     ["Lugar:", "Solicitante:", "Otorgante:", "Apoderado:", "Testigo 1:", "Testigo 2:"].every((label) => item.description.includes(label)));
   const faltantesG2 = [
-    ...FIRMAS.filter(({ requisito }) => requirements.find((item) => item.requirement_code === requisito)?.status !== "escaneo_verificado_idc").map(({ requisito }) => `Escaneo ${requisito} verificado`),
-    ...(!firmaRegistrada ? ["Firma presencial registrada"] : []),
+    ...FIRMAS.filter(({ requisito }) => requirements.find((item) => item.requirement_code === requisito)?.status !== "escaneo_verificado_idc").map(({ requisito }) => fmt(tx("Escaneo {r} verificado"), { r: requisito })),
+    ...(!firmaRegistrada ? [tx("Firma presencial registrada")] : []),
   ];
   const firmaCompleta = Boolean(firma.fecha && firma.lugar.trim() && firma.evidencia && FIRMANTES.every(({ campo }) => firma[campo].trim()));
   const plantillas = Array.from(new Set(templates.map((template) => template.code))).sort().map((code) => ({
@@ -457,10 +462,10 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
 
   return (
     <>
-      <Panel title="Revisión del expediente">
+      <Panel title={tx("Revisión del expediente")}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <label className="text-xs font-bold">
-            Expediente
+            {tx("Expediente")}
             <select
               value={selId}
               disabled={ocupado !== null}
@@ -471,9 +476,9 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
             </select>
           </label>
           <p className="text-sm">
-            <b>{expediente?.folio}</b> · Gate actual:{" "}
-            <b>{encabezadoGate(gates, avanceEstado)}</b>
-            {avanceEstado === "error" && <button type="button" className="ml-2 underline" onClick={() => void cargarDetalle(selId)}>Reintentar</button>}
+            <b>{expediente?.folio}</b> · {tx("Gate actual:")}{" "}
+            <b>{gateTexto(tx(encabezadoGate(gates, avanceEstado)), idioma)}</b>
+            {avanceEstado === "error" && <button type="button" className="ml-2 underline" onClick={() => void cargarDetalle(selId)}>{tx("Reintentar")}</button>}
           </p>
         </div>
         {avanceEstado === "error" && errorCarga && <p role="alert" className="mt-2 text-sm text-red-800">{errorCarga}</p>}
@@ -486,8 +491,8 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
       </Panel>
 
       {/* Línea de gates interactiva (mismo diseño que el portal del cliente) */}
-      {avanceEstado === "listo" && <section aria-label="Gates del expediente" className="rounded-sm bg-[#cfe0f1] px-3 py-4 text-[#0d1f33]">
-        <p className="mb-3 text-center text-xs font-bold">Gates del trámite · haz clic en uno para ver qué exige</p>
+      {avanceEstado === "listo" && <section aria-label={tx("Gates del expediente")} className="rounded-sm bg-[#cfe0f1] px-3 py-4 text-[#0d1f33]">
+        <p className="mb-3 text-center text-xs font-bold">{tx("Gates del trámite · haz clic en uno para ver qué exige")}</p>
         <div className="relative mx-auto max-w-4xl">
           <div className="absolute left-[6%] right-[6%] top-6 hidden h-1.5 bg-[#0d1f33] sm:block" aria-hidden />
           <ol className="relative grid grid-cols-4 gap-y-3 text-center sm:grid-cols-8">
@@ -507,9 +512,9 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
                       {status === "cerrado" ? "✓" : ""}
                     </span>
                     <span className="mt-1 text-xs font-bold">Gate {index + 1}</span>
-                    <span className="text-[11px] leading-tight">{etapa.nombre}</span>
+                    <span className="text-[11px] leading-tight">{(t.gates as Record<string, string>)[etapa.code] ?? etapa.nombre}</span>
                     {plazo?.vence && <span className="mt-1 text-[10px] leading-tight">
-                      Día {plazo.transcurridos} de {plazo.dias} · vence {formatoFecha(plazo.vence)}
+                      {fmt(tx("Día {n} de {m} · vence {fecha}"), { n: plazo.transcurridos, m: plazo.dias, fecha: formatoFecha(plazo.vence) })}
                     </span>}
                   </button>
                 </li>
@@ -521,12 +526,12 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
         <div className="mx-auto mt-4 max-w-4xl rounded-sm bg-[#b6cde3] p-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-bold">{etiquetaGate(etapaSel.code)}</p>
-              <p className="text-xs text-slate-700">{etapaSel.pasos} · {etapaSel.descripcion}</p>
+              <p className="text-sm font-bold">{eg(etapaSel.code)}</p>
+              <p className="text-xs text-slate-700">{tx(etapaSel.pasos)} · {tx(etapaSel.descripcion)}</p>
             </div>
             <span className="flex items-center gap-2 text-xs font-bold">
               <Punto color={statusGate(etapaSel.code) === "cerrado" ? "#22c55e" : statusGate(etapaSel.code) === "abierto" ? "#f59e0b" : "#94a3b8"} />
-              {GATE_STATUS[statusGate(etapaSel.code)] ?? statusGate(etapaSel.code)}
+              {tx(GATE_STATUS[statusGate(etapaSel.code)] ?? statusGate(etapaSel.code))}
             </span>
           </div>
           {exige.requisitos && (
@@ -537,7 +542,7 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
                 return (
                   <button
                     key={code}
-                    title={`${req?.name ?? code} · ${info.label}`}
+                    title={`${req?.name ?? code} · ${tx(info.label)}`}
                     onClick={() => { setGrupo(code.startsWith("U") ? "U" : "R"); setFiltro("todos"); setAbierto(code); setFoco(code); }}
                     className="flex items-center gap-1 rounded bg-white px-2 py-0.5 text-xs font-bold hover:ring-2 hover:ring-[#5885b1]"
                   >
@@ -547,12 +552,12 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
               })}
             </div>
           )}
-          {exige.evidencias && <ul className="mt-2 list-inside list-disc text-xs">{exige.evidencias.map((item) => <li key={item}>{item}</li>)}</ul>}
+          {exige.evidencias && <ul className="mt-2 list-inside list-disc text-xs">{exige.evidencias.map((item) => <li key={item}>{tx(item)}</li>)}</ul>}
           {etapaSel.code === "G1" && reproceso && <ReprocesoCfe reproceso={reproceso} requirements={requirements} gestor />}
           {etapaSel.code === "G2" && (
             <div className="mt-4 space-y-3 rounded bg-white p-3">
-              <p className="text-sm font-bold">Firma presencial y escaneos</p>
-              {!g1Cerrado && <p className="text-xs">Disponible después de cerrar {etiquetaGate("G1")}.</p>}
+              <p className="text-sm font-bold">{tx("Firma presencial y escaneos")}</p>
+              {!g1Cerrado && <p className="text-xs">{fmt(tx("Disponible después de cerrar {gate}."), { gate: eg("G1") })}</p>}
               {g1Cerrado && FIRMAS.map(({ formato: formatCode, requisito }) => {
                 const doc = formato(formatCode);
                 const req = requirements.find((item) => item.requirement_code === requisito);
@@ -560,21 +565,21 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
                 const pendiente = statusGate("G2") === "abierto";
                 return (
                   <div key={formatCode} className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#cfe0f1] p-2 text-xs">
-                    <span><b>{formatCode} · {requisito}</b> · {req ? estado(req.status).label : "Sin requisito"}</span>
+                    <span><b>{formatCode} · {requisito}</b> · {req ? tx(estado(req.status).label) : tx("Sin requisito")}</span>
                     <div className="flex flex-wrap items-center gap-2">
                       {pendiente && doc && req?.status === "pdf_generado" && (
-                        <button type="button" disabled={ocupado !== null} onClick={() => void marcarFirma(formatCode, doc.version_id)} className="rounded bg-[#0d1f33] px-3 py-1 font-semibold text-white disabled:opacity-50">Marcar para firma</button>
+                        <button type="button" disabled={ocupado !== null} onClick={() => void marcarFirma(formatCode, doc.version_id)} className="rounded bg-[#0d1f33] px-3 py-1 font-semibold text-white disabled:opacity-50">{tx("Marcar para firma")}</button>
                       )}
                       {pendiente && req?.status === "pendiente_firma_presencial" && req.version_id && (
                         <label className="cursor-pointer rounded bg-[#5885b1] px-3 py-1 font-semibold text-white focus-within:ring-2 focus-within:ring-sky-400">
-                          Subir escaneo firmado
-                          <input type="file" className="sr-only" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-label={`Subir escaneo firmado ${requisito}`} disabled={ocupado !== null}
+                          {tx("Subir escaneo firmado")}
+                          <input type="file" className="sr-only" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-label={fmt(tx("Subir escaneo firmado {r}"), { r: requisito })} disabled={ocupado !== null}
                             onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file && req.version_id) void subirEscaneo(requisito, req.version_id, file); }} />
                         </label>
                       )}
                       {pendiente && req?.status === "escaneo_recibido" && ultima && (
                         <button type="button" disabled={ocupado !== null || ultima.uploaded_by_current_user !== 0} onClick={() => void verificarEscaneo(requisito, ultima.id)} className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
-                          {ultima.uploaded_by_current_user === 1 ? "Lo verifica otro Gestor IDC" : ultima.uploaded_by_current_user === 0 ? "Verificar escaneo" : "No se pudo identificar al cargador"}
+                          {ultima.uploaded_by_current_user === 1 ? tx("Lo verifica otro Gestor IDC") : ultima.uploaded_by_current_user === 0 ? tx("Verificar escaneo") : tx("No se pudo identificar al cargador")}
                         </button>
                       )}
                     </div>
@@ -583,19 +588,19 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
               })}
               {g1Cerrado && statusGate("G2") === "abierto" && !firmaRegistrada && (
                 <form className="grid gap-2 rounded bg-[#cfe0f1] p-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); if (firmaCompleta) void registrarFirma(); }}>
-                  <p className="text-xs font-bold sm:col-span-2">Registrar firma presencial</p>
-                  <label className="text-xs font-bold">Fecha<input required type="date" value={firma.fecha} onChange={(event) => setFirma({ ...firma, fecha: event.target.value })} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 font-normal" /></label>
-                  <label className="text-xs font-bold">Lugar<input required value={firma.lugar} onChange={(event) => setFirma({ ...firma, lugar: event.target.value })} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 font-normal" /></label>
+                  <p className="text-xs font-bold sm:col-span-2">{tx("Registrar firma presencial")}</p>
+                  <label className="text-xs font-bold">{tx("Fecha")}<input required type="date" value={firma.fecha} onChange={(event) => setFirma({ ...firma, fecha: event.target.value })} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 font-normal" /></label>
+                  <label className="text-xs font-bold">{tx("Lugar")}<input required value={firma.lugar} onChange={(event) => setFirma({ ...firma, lugar: event.target.value })} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 font-normal" /></label>
                   {FIRMANTES.map(({ campo, label }) => (
-                    <label key={campo} className="text-xs font-bold">{label}<input required value={firma[campo]} onChange={(event) => setFirma({ ...firma, [campo]: event.target.value })} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 font-normal" /></label>
+                    <label key={campo} className="text-xs font-bold">{tx(label)}<input required value={firma[campo]} onChange={(event) => setFirma({ ...firma, [campo]: event.target.value })} className="mt-1 block w-full rounded border border-[#1b3d66] bg-white px-2 py-1 font-normal" /></label>
                   ))}
-                  <label className="text-xs font-bold">Foto o PDF de evidencia<input required type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setFirma({ ...firma, evidencia: event.target.files?.[0] ?? null })} className="mt-1 block w-full font-normal" /></label>
-                  <div className="sm:col-span-2"><button type="submit" disabled={!firmaCompleta || ocupado !== null} className="rounded bg-[#0d1f33] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{ocupado === "firma" ? "Registrando…" : "Registrar firma presencial"}</button></div>
+                  <label className="text-xs font-bold">{tx("Foto o PDF de evidencia")}<input required type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setFirma({ ...firma, evidencia: event.target.files?.[0] ?? null })} className="mt-1 block w-full font-normal" /></label>
+                  <div className="sm:col-span-2"><button type="submit" disabled={!firmaCompleta || ocupado !== null} className="rounded bg-[#0d1f33] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{ocupado === "firma" ? tx("Registrando…") : tx("Registrar firma presencial")}</button></div>
                 </form>
               )}
               <div className="text-xs">
-                <p className="font-bold">Qué falta para cerrar {etiquetaGate("G2")}</p>
-                {faltantesG2.length ? <ul className="list-inside list-disc">{faltantesG2.map((item) => <li key={item}>{item}</li>)}</ul> : <p>No falta nada.</p>}
+                <p className="font-bold">{fmt(tx("Qué falta para cerrar {gate}"), { gate: eg("G2") })}</p>
+                {faltantesG2.length ? <ul className="list-inside list-disc">{faltantesG2.map((item) => <li key={item}>{item}</li>)}</ul> : <p>{tx("No falta nada.")}</p>}
               </div>
             </div>
           )}
@@ -623,19 +628,19 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
               onClick={() => void cerrarGate(etapaSel.code)}
               className="mt-3 rounded bg-[#0d1f33] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#16345a] disabled:opacity-60"
             >
-              {ocupado === etapaSel.code ? "Cerrando…" : `Cerrar ${etiquetaGate(etapaSel.code)}`}
+              {ocupado === etapaSel.code ? tx("Cerrando…") : fmt(tx("Cerrar {gate}"), { gate: eg(etapaSel.code) })}
             </button>
           )}
         </div>
       </section>}
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Panel title="Mis pendientes">
-          <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Filtrar pendientes">
-            <SmallButton active={scope === "all"} onClick={() => setScope("all")}>Todos</SmallButton>
-            <SmallButton active={scope === "mine"} onClick={() => setScope("mine")}>Míos</SmallButton>
+        <Panel title={tx("Mis pendientes")}>
+          <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={tx("Filtrar pendientes")}>
+            <SmallButton active={scope === "all"} onClick={() => setScope("all")}>{tx("Todos")}</SmallButton>
+            <SmallButton active={scope === "mine"} onClick={() => setScope("mine")}>{tx("Míos")}</SmallButton>
           </div>
-          {pending.length === 0 && <p className="text-sm">No hay pendientes en este filtro.</p>}
+          {pending.length === 0 && <p className="text-sm">{tx("No hay pendientes en este filtro.")}</p>}
           <ul className="max-h-64 space-y-2 overflow-y-auto pr-1">
             {pending.map((item, index) => (
               <li key={`${item.kind}-${item.expedienteId}-${item.requirementCode ?? index}`} className="flex items-center justify-between gap-3">
@@ -646,32 +651,32 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
                     <span className="block text-xs text-slate-600">{item.folio}</span>
                   </span>
                 </span>
-                <SmallButton onClick={() => irAPendiente(item)}>Ir</SmallButton>
+                <SmallButton onClick={() => irAPendiente(item)}>{tx("Ir")}</SmallButton>
               </li>
             ))}
           </ul>
         </Panel>
 
-        <Panel title="Formatos del expediente">
-          {!g1Cerrado && <p className="mb-2 text-xs font-bold text-slate-700">Se generan con los datos capturados al cerrar {etiquetaGate("G1")} (listo para firma).</p>}
+        <Panel title={tx("Formatos del expediente")}>
+          {!g1Cerrado && <p className="mb-2 text-xs font-bold text-slate-700">{fmt(tx("Se generan con los datos capturados al cerrar {gate} (listo para firma)."), { gate: eg("G1") })}</p>}
           <div className="grid gap-2 sm:grid-cols-2">
             {FORMATOS.map((f) => {
               const doc = formato(f.code);
               return (
                 <div key={f.code} className="flex items-center justify-between gap-2 rounded bg-[#cfe0f1] px-2 py-1.5">
                   <span>
-                    <span className="block text-sm font-bold">{f.code} · {f.nombre}</span>
-                    <span className="flex items-center gap-1 text-xs text-slate-600"><Punto color={doc ? "#22c55e" : "#94a3b8"} />{doc ? `v${doc.version_number} generado` : "Sin generar"}</span>
+                    <span className="block text-sm font-bold">{f.code} · {tx(f.nombre)}</span>
+                    <span className="flex items-center gap-1 text-xs text-slate-600"><Punto color={doc ? "#22c55e" : "#94a3b8"} />{doc ? fmt(tx("v{n} generado"), { n: doc.version_number }) : tx("Sin generar")}</span>
                   </span>
                   <span className="flex shrink-0 gap-1">
-                    {doc && <a href={`/api/documents/${doc.document_id}`} className="rounded bg-[#0d1f33] px-2 py-1 text-xs font-semibold text-white hover:bg-[#16345a]">Descargar</a>}
+                    {doc && <a href={`/api/documents/${doc.document_id}`} className="rounded bg-[#0d1f33] px-2 py-1 text-xs font-semibold text-white hover:bg-[#16345a]">{tx("Descargar")}</a>}
                     <button
                       disabled={!g1Cerrado || ocupado === f.code}
-                      title={g1Cerrado ? undefined : `Disponible al cerrar ${etiquetaGate("G1")}`}
+                      title={g1Cerrado ? undefined : fmt(tx("Disponible al cerrar {gate}"), { gate: eg("G1") })}
                       onClick={() => void generar(f.code)}
                       className="rounded bg-[#5885b1] px-2 py-1 text-xs font-semibold text-white hover:bg-[#3d6a99] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {ocupado === f.code ? "…" : doc ? "Regenerar" : "Generar"}
+                      {ocupado === f.code ? "…" : doc ? tx("Regenerar") : tx("Generar")}
                     </button>
                   </span>
                 </div>
@@ -681,22 +686,22 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
         </Panel>
       </div>
 
-      <div id="requisitos-expediente"><Panel title="Requisitos del expediente">
+      <div id="requisitos-expediente"><Panel title={tx("Requisitos del expediente")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-2" role="group" aria-label="Lista de requisitos">
+          <div className="flex gap-2" role="group" aria-label={tx("Lista de requisitos")}>
             <SmallButton active={grupo === "R"} onClick={() => { setGrupo("R"); setFiltro("todos"); }}>CFE (R01–R11)</SmallButton>
             <SmallButton active={grupo === "U"} onClick={() => { setGrupo("U"); setFiltro("todos"); }}>UIIE (U01–U17)</SmallButton>
           </div>
-          <p className="text-sm font-bold">{listos} de {delGrupo.length} listos</p>
+          <p className="text-sm font-bold">{fmt(tx("{n} de {m} listos"), { n: listos, m: delGrupo.length })}</p>
         </div>
-        <div className="my-2 h-4 overflow-hidden rounded bg-[#0d1f33]" role="progressbar" aria-valuenow={listos} aria-valuemin={0} aria-valuemax={delGrupo.length} aria-label="Requisitos listos">
+        <div className="my-2 h-4 overflow-hidden rounded bg-[#0d1f33]" role="progressbar" aria-valuenow={listos} aria-valuemin={0} aria-valuemax={delGrupo.length} aria-label={tx("Requisitos listos")}>
           <div className="h-full bg-emerald-500 transition-all" style={{ width: `${delGrupo.length ? (listos / delGrupo.length) * 100 : 0}%` }} />
         </div>
-        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
-          {FILTROS.map((f) => <SmallButton key={f.id} active={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.label} ({cuenta(f.id)})</SmallButton>)}
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={tx("Filtrar por estado")}>
+          {FILTROS.map((f) => <SmallButton key={f.id} active={filtro === f.id} onClick={() => setFiltro(f.id)}>{tx(f.label)} ({cuenta(f.id)})</SmallButton>)}
         </div>
 
-        {visibles.length === 0 && <p className="text-sm">No hay requisitos con este estado.</p>}
+        {visibles.length === 0 && <p className="text-sm">{tx("No hay requisitos con este estado.")}</p>}
         <ul className="space-y-2">
           {visibles.map((item) => {
             const info = estado(item.status);
@@ -714,20 +719,20 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
                     <Punto color={info.color} />
                     <span className="min-w-0">
                       <span className="block text-sm font-bold">{item.requirement_code} · {item.name}</span>
-                      <span className="block text-xs text-slate-600">{info.label}{ultima ? ` · v${ultima.version_number} ${ultima.original_filename}` : ""}{item.sensible ? " · Sensible" : ""}</span>
+                      <span className="block text-xs text-slate-600">{tx(info.label)}{ultima ? ` · v${ultima.version_number} ${ultima.original_filename}` : ""}{item.sensible ? ` · ${tx("Sensible")}` : ""}</span>
                     </span>
                   </button>
                   <span className="flex flex-wrap items-center gap-1.5">
-                    {item.document_id && <a href={`/api/documents/${item.document_id}`} className="rounded bg-[#0d1f33] px-2 py-1 text-xs font-semibold text-white hover:bg-[#16345a]">Ver</a>}
+                    {item.document_id && <a href={`/api/documents/${item.document_id}`} className="rounded bg-[#0d1f33] px-2 py-1 text-xs font-semibold text-white hover:bg-[#16345a]">{tx("Ver")}</a>}
                     <label className="cursor-pointer rounded bg-[#5885b1] px-2 py-1 text-xs font-semibold text-white hover:bg-[#3d6a99] focus-within:ring-2 focus-within:ring-sky-400">
-                      {item.document_id ? "Reemplazar" : "Subir"}
-                      <input type="file" className="sr-only" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-label={`Subir ${item.requirement_code}`} disabled={ocupado !== null}
+                      {item.document_id ? tx("Reemplazar") : tx("Subir")}
+                      <input type="file" className="sr-only" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-label={fmt(tx("Subir {code}"), { code: item.requirement_code })} disabled={ocupado !== null}
                         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void subir(item.requirement_code, file); }} />
                     </label>
-                    <button disabled={ocupado !== null} onClick={() => void revisar(item.requirement_code, "validate")} className="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Validar</button>
-                    <button disabled={ocupado !== null} onClick={() => setForm({ code: item.requirement_code, action: "observe", reason: "", visibility: "cliente" })} className="rounded bg-amber-500 px-2 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50">Observar</button>
-                    <button disabled={ocupado !== null} onClick={() => setForm({ code: item.requirement_code, action: "not_applicable", reason: "", visibility: "cliente" })} className="rounded bg-slate-500 px-2 py-1 text-xs font-semibold text-white hover:bg-slate-600 disabled:opacity-50">No aplica</button>
-                    <button onClick={() => setAbierto(expandido ? null : item.requirement_code)} className="px-1 text-sm font-bold" aria-label={expandido ? "Ocultar detalles" : "Ver detalles"}>{expandido ? "▴" : "▾"}</button>
+                    <button disabled={ocupado !== null} onClick={() => void revisar(item.requirement_code, "validate")} className="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{tx("Validar")}</button>
+                    <button disabled={ocupado !== null} onClick={() => setForm({ code: item.requirement_code, action: "observe", reason: "", visibility: "cliente" })} className="rounded bg-amber-500 px-2 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50">{tx("Observar")}</button>
+                    <button disabled={ocupado !== null} onClick={() => setForm({ code: item.requirement_code, action: "not_applicable", reason: "", visibility: "cliente" })} className="rounded bg-slate-500 px-2 py-1 text-xs font-semibold text-white hover:bg-slate-600 disabled:opacity-50">{tx("No aplica")}</button>
+                    <button onClick={() => setAbierto(expandido ? null : item.requirement_code)} className="px-1 text-sm font-bold" aria-label={expandido ? tx("Ocultar detalles") : tx("Ver detalles")}>{expandido ? "▴" : "▾"}</button>
                   </span>
                 </div>
 
@@ -737,7 +742,7 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
                     onSubmit={(event) => { event.preventDefault(); if (editando.reason.trim()) void revisar(editando.code, editando.action, editando.reason.trim(), editando.visibility); }}
                   >
                     <label className="block text-xs font-bold">
-                      {editando.action === "observe" ? "¿Qué debe corregirse?" : "¿Por qué no aplica?"}
+                      {editando.action === "observe" ? tx("¿Qué debe corregirse?") : tx("¿Por qué no aplica?")}
                       <textarea
                         autoFocus
                         required
@@ -749,13 +754,13 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
                     </label>
                     {editando.action === "observe" && (
                       <div className="mt-1 flex flex-wrap gap-3 text-xs">
-                        <label className="flex items-center gap-1"><input type="radio" checked={editando.visibility === "cliente"} onChange={() => setForm({ ...editando, visibility: "cliente" })} /> Visible para el cliente</label>
-                        <label className="flex items-center gap-1"><input type="radio" checked={editando.visibility === "interno_idc"} onChange={() => setForm({ ...editando, visibility: "interno_idc" })} /> Nota interna IDC</label>
+                        <label className="flex items-center gap-1"><input type="radio" checked={editando.visibility === "cliente"} onChange={() => setForm({ ...editando, visibility: "cliente" })} /> {tx("Visible para el cliente")}</label>
+                        <label className="flex items-center gap-1"><input type="radio" checked={editando.visibility === "interno_idc"} onChange={() => setForm({ ...editando, visibility: "interno_idc" })} /> {tx("Nota interna IDC")}</label>
                       </div>
                     )}
                     <div className="mt-2 flex gap-2">
-                      <button type="submit" disabled={!editando.reason.trim() || ocupado !== null} className="rounded bg-[#0d1f33] px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">Guardar</button>
-                      <button type="button" onClick={() => setForm(null)} className="rounded bg-slate-300 px-3 py-1 text-xs font-semibold">Cancelar</button>
+                      <button type="submit" disabled={!editando.reason.trim() || ocupado !== null} className="rounded bg-[#0d1f33] px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">{tx("Guardar")}</button>
+                      <button type="button" onClick={() => setForm(null)} className="rounded bg-slate-300 px-3 py-1 text-xs font-semibold">{tx("Cancelar")}</button>
                     </div>
                   </form>
                 )}
@@ -764,17 +769,17 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
                   <div className="mt-2 grid gap-2 border-t border-[#8fb0d1] pt-2 text-xs sm:grid-cols-2">
                     <div>
                       <p><b>Checklist:</b> {item.validaciones}</p>
-                      <p className="mt-1"><b>Integra:</b> {item.integra} · <b>Tipo:</b> {item.tipo} · <b>Sensible:</b> {item.sensible ? "sí" : "no"}</p>
-                      {esPostInstalacion(item.requirement_code) && <p className="mt-1 font-semibold text-sky-900">Se carga después de instalar; se exige al cerrar {etiquetaGate("G3")}, no para la cita de firma.</p>}
+                      <p className="mt-1"><b>{tx("Integra:")}</b> {item.integra} · <b>{tx("Tipo:")}</b> {item.tipo} · <b>{tx("Sensible:")}</b> {item.sensible ? tx("sí") : "no"}</p>
+                      {esPostInstalacion(item.requirement_code) && <p className="mt-1 font-semibold text-sky-900">{fmt(tx("Se carga después de instalar; se exige al cerrar {gate}, no para la cita de firma."), { gate: eg("G3") })}</p>}
                     </div>
                     <div>
-                      <p className="font-bold">Versiones</p>
-                      {item.versions.length === 0 && <p className="text-slate-600">Sin documentos cargados.</p>}
+                      <p className="font-bold">{tx("Versiones")}</p>
+                      {item.versions.length === 0 && <p className="text-slate-600">{tx("Sin documentos cargados.")}</p>}
                       <ul>{item.versions.slice(0, 4).map((version) => <li key={version.id}>v{version.version_number} · {version.original_filename} · {formatoFecha(version.created_at)}</li>)}</ul>
-                      {item.observations.length > 0 && <p className="mt-1 font-bold">Observaciones</p>}
+                      {item.observations.length > 0 && <p className="mt-1 font-bold">{tx("Observaciones")}</p>}
                       {item.observations.map((observation, index) => (
                         <p key={index} className={observation.visibility === "cliente" ? "text-red-700" : "text-slate-700"}>
-                          {observation.visibility === "cliente" ? "Al cliente" : "Interna"}: {observation.body}
+                          {observation.visibility === "cliente" ? tx("Al cliente") : tx("Interna")}: {observation.body}
                         </p>
                       ))}
                     </div>
@@ -786,27 +791,27 @@ export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuar
         </ul>
       </Panel></div>
 
-      <Panel title="Plantillas Word IDC">
+      <Panel title={tx("Plantillas Word IDC")}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-slate-700">DOCX sin macros · máximo 5 MB · versión activa y hash verificable.</p>
-          <SmallButton active={verHistorial} onClick={() => setVerHistorial(!verHistorial)}>{verHistorial ? "Ocultar versiones anteriores" : "Ver versiones anteriores"}</SmallButton>
+          <p className="text-xs text-slate-700">{tx("DOCX sin macros · máximo 5 MB · versión activa y hash verificable.")}</p>
+          <SmallButton active={verHistorial} onClick={() => setVerHistorial(!verHistorial)}>{verHistorial ? tx("Ocultar versiones anteriores") : tx("Ver versiones anteriores")}</SmallButton>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {plantillas.map((plantilla) => (
             <div key={plantilla.code} className="rounded bg-[#cfe0f1] px-2 py-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span>
-                  <span className="block text-sm font-bold">{plantilla.code} · {FORMATOS.find((f) => f.code === plantilla.code)?.nombre}</span>
+                  <span className="block text-sm font-bold">{plantilla.code} · {tx(FORMATOS.find((f) => f.code === plantilla.code)?.nombre ?? "")}</span>
                   {plantilla.activa
-                    ? <span className="flex items-center gap-1 text-slate-600"><Punto color="#22c55e" /> v{plantilla.activa.version} activa · <code>{plantilla.activa.sha256.slice(0, 10)}</code></span>
-                    : <span className="text-slate-600">Sin versión activa</span>}
+                    ? <span className="flex items-center gap-1 text-slate-600"><Punto color="#22c55e" /> {fmt(tx("v{n} activa"), { n: plantilla.activa.version })} · <code>{plantilla.activa.sha256.slice(0, 10)}</code></span>
+                    : <span className="text-slate-600">{tx("Sin versión activa")}</span>}
                 </span>
-                {plantilla.activa && <a href={`/api/templates/${plantilla.activa.id}`} className="rounded bg-[#5885b1] px-2 py-1 font-semibold text-white hover:bg-[#3d6a99]">Descargar</a>}
+                {plantilla.activa && <a href={`/api/templates/${plantilla.activa.id}`} className="rounded bg-[#5885b1] px-2 py-1 font-semibold text-white hover:bg-[#3d6a99]">{tx("Descargar")}</a>}
               </div>
               {verHistorial && plantilla.anteriores.map((template) => (
                 <p key={template.id} className="mt-1 flex items-center justify-between gap-2 border-t border-[#8fb0d1] pt-1 text-slate-600">
-                  <span>v{template.version} inactiva · <code>{template.sha256.slice(0, 10)}</code></span>
-                  <a href={`/api/templates/${template.id}`} className="underline">Descargar</a>
+                  <span>{fmt(tx("v{n} inactiva"), { n: template.version })} · <code>{template.sha256.slice(0, 10)}</code></span>
+                  <a href={`/api/templates/${template.id}`} className="underline">{tx("Descargar")}</a>
                 </p>
               ))}
             </div>
