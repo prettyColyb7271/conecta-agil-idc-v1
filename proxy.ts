@@ -11,6 +11,10 @@ const requiredRoles = [
 ] as const;
 
 export function proxy(request: NextRequest) {
+  // La ruta de prueba de errores solo existe cuando la suite E2E activa la variable; si no, es un 404 real.
+  if (request.nextUrl.pathname === "/prueba-error") {
+    return process.env.E2E_PROBAR_ERRORES === "1" ? NextResponse.next() : NextResponse.rewrite(new URL("/ruta-inexistente-404", request.url));
+  }
   if (process.env.APP_MODE !== "local") return NextResponse.next();
   const isProtected = protectedPrefixes.some((prefix) => request.nextUrl.pathname === prefix || request.nextUrl.pathname.startsWith(`${prefix}/`));
   if (isProtected && !request.cookies.has("conecta-session")) {
@@ -39,5 +43,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/portal/:path*", "/gestor/:path*", "/gestor-cfe/:path*", "/admin/:path*", "/seguridad", "/cuenta"],
+  matcher: ["/portal/:path*", "/gestor/:path*", "/gestor-cfe/:path*", "/admin/:path*", "/seguridad", "/cuenta", "/prueba-error"],
 };

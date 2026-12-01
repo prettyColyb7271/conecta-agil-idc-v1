@@ -72,6 +72,11 @@ try {
     (await fetch(`${base}/api/mensajes/conversaciones?filtro=mios`)).status === 404 &&
     (await fetch(`${base}/api/auth/login`, { method: "POST" })).status === 404);
 
+  const noExiste = await fetch(`${base}/no-existe`);
+  const htmlNoExiste = await noExiste.text();
+  check("E7: en demo, una dirección inexistente da 404 con la página en español", noExiste.status === 404 &&
+    htmlNoExiste.includes("No encontramos esta página") && !htmlNoExiste.includes("could not be found"));
+
   browser = await chromium.launch({ channel: "msedge", headless: true });
   const context = await browser.newContext();
   const page = await context.newPage();
