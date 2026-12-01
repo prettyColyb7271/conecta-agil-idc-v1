@@ -103,6 +103,7 @@ try {
     ["supervisor-s1s2-contacto", ["tests/e2e/supervisor-s1s2-contacto.mjs", root], false],
     ["supervisor-e1e8-listas", ["tests/e2e/supervisor-e1e8-listas.mjs", root], false],
     ["supervisor-e2-reportes", ["tests/e2e/supervisor-e2-reportes.mjs", root], false],
+    ["supervisor-i1-ingles", ["tests/e2e/supervisor-i1-ingles.mjs", root], false],
     ["supervisor-pasos-1-4", ["tests/e2e/supervisor-pasos-1-4.mjs"], true],
     ["supervisor-documentos", ["tests/e2e/supervisor-documentos.mjs", root], false],
     ["supervisor-paso6", ["tests/e2e/supervisor-paso6.mjs"], true],

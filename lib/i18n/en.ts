@@ -1,0 +1,57 @@
+import type { Diccionario } from "./es";
+
+export const en: Diccionario = {
+  comun: {
+    guardar: "Save",
+    cancelar: "Cancel",
+    buscar: "Search",
+    enviar: "Send",
+    cerrarSesion: "Sign out",
+    miCuenta: "My account",
+    miSeguridad: "My security",
+    ayuda: "Help",
+    mensajes: "Messages",
+    notificaciones: "Notifications",
+    documentos: "Documents",
+    inicio: "Home",
+  },
+  glosario: {
+    expediente: "Case",
+    folio: "Case number",
+    gestor: "IDC Case Manager",
+    cliente: "Client",
+    adminSeguridad: "Security administrator",
+    diasHabiles: "Business days",
+    diasInhabiles: "Non-business days",
+    gatesVencidos: "Overdue gates",
+    formatosCfe: "CFE forms",
+    oficioResolutivo: "Resolution letter",
+    mediaTension: "Medium voltage (MV)",
+    bajaTension: "Low voltage (LV)",
+    avisoPrivacidad: "Privacy notice",
+  },
+  semaforo: {
+    enTiempo: "On time",
+    conRiesgo: "At risk",
+    atrasado: "Overdue",
+  },
+  requisito: {
+    observado: "Flagged",
+    validado: "Approved",
+  },
+  barra: {
+    preguntasFrecuentes: "FAQ",
+    escribenos: "Write to us",
+    cambiarIdioma: "Switch to Spanish",
+  },
+  gates: {
+    G0: "Registration and data capture",
+    G1: "Ready to sign",
+    G2: "Single signing appointment",
+    G3: "UVIE and CFE filing",
+    G4: "Resolution letter",
+    G5: "Contract signing",
+    G6: "UIIE inspection",
+    G7: "Meter and activation",
+  },
+};

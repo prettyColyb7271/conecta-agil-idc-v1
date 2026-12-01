@@ -140,7 +140,6 @@ function habiles(inicio, fin, inhabiles = [INHABIL]) {
 }
 const hoyClave = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Hermosillo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const iso = (clave) => `${clave}T18:00:00.000Z`;
-const ddmmaaaa = (clave) => clave.split("-").reverse().join("/");
 
 function analizarCsv(texto) {
   const filas = [];
@@ -267,7 +266,7 @@ try {
     tiempos.length === 8 && tiempos.every((fila, i) => fila.celdas[1] === esperadoTiempos[i][0] && fila.celdas[2].startsWith(esperadoTiempos[i][1]) && fila.celdas[3] === esperadoTiempos[i][2] && fila.celdas[4] === esperadoTiempos[i][3]));
   check("Solo el Gate 3 (promedio 3 contra plazo 2) sale marcado como excedido", tiempos.filter((fila) => fila.excede === "si").map((fila) => fila.gate).join() === "3" && tiempos[2].celdas[2].includes("Excede el plazo"));
   check("El Gate 5 (promedio 6 = plazo 6) no se marca", tiempos[4].excede === "no");
-  const rojo = await page.locator('[data-seccion="tiempos"] tr[data-gate="3"] td').nth(2).evaluate((td, vecina) => { const c = (n) => getComputedStyle(n).color; return td.className.includes("text-red-700") && c(td) !== c(td.previousElementSibling) && /^(lab|oklab|rgb)/.test(c(td)); });
+  const rojo = await page.locator('[data-seccion="tiempos"] tr[data-gate="3"] td').nth(2).evaluate((td) => { const c = (n) => getComputedStyle(n).color; return td.className.includes("text-red-700") && c(td) !== c(td.previousElementSibling) && /^(lab|oklab|rgb)/.test(c(td)); });
   check("El promedio excedido se pinta en rojo", rojo === true);
   const total = (await page.locator('[data-seccion="total"]').innerText()).replace(/\s+/g, " ");
   check("Total del trámite: 2 terminados, promedio 15,5, mínimo 14, máximo 17 y meta 22", /Promedio 15,5/i.test(total) && /Mínimo 14/i.test(total) && /Máximo 17/i.test(total) && /Meta 22/i.test(total) && /2 expedientes terminados/.test(total) && /Dentro de la meta/.test(total));

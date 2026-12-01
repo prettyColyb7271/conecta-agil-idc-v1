@@ -123,6 +123,9 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   const apply = (d: boolean, l: Lang) => {
     writeStorage(PREFS_KEY, JSON.stringify({ dark: d, lang: l }));
+    try {
+      document.cookie = `conecta-idioma=${l}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    } catch {}
   };
 
   return (
