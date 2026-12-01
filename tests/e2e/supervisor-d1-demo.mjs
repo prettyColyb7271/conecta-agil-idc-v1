@@ -133,7 +133,7 @@ try {
   check("E8: el buscador del gestor demo responde con datos ficticios sin abrir SQLite", await page.getByRole("listbox", { name: "Resultados de búsqueda" }).getByRole("option").count() === 2 && !fs.existsSync(probeFile));
   await page.goto(`${base}/gestor/expedientes?semaforo=atrasado`);
   const atrasadosDemo = await page.locator('[data-vista="tabla"] [data-folio]').count();
-  check("E1: «Expedientes» funciona en demo con filtros y sin abrir SQLite", atrasadosDemo > 0 && atrasadosDemo < 7 && await page.getByText("Atrasado").first().isVisible() && !fs.existsSync(probeFile));
+  check("E1: «Expedientes» funciona en demo con filtros y sin abrir SQLite", atrasadosDemo > 0 && atrasadosDemo < 7 && await page.locator('[data-vista="tabla"]').getByText("Atrasado").first().isVisible() && !fs.existsSync(probeFile));
   await page.goto(`${base}/gestor/clientes`);
   const textoClientesDemo = await page.locator("main").innerText();
   check("E1: «Clientes» funciona en demo sin correos ni teléfonos y sin abrir SQLite", await page.locator("[data-cliente]").count() > 0 && !textoClientesDemo.includes("@") && !/\d{10}/.test(textoClientesDemo) && !fs.existsSync(probeFile));
