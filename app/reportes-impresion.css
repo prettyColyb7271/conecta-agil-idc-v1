@@ -1,0 +1,33 @@
+/* Reporte del gestor (paso E2). Solo aplica al imprimir; en pantalla únicamente oculta el encabezado de la hoja. */
+.reporte-solo-impresion { display: none; }
+
+@media print {
+  @page { margin: 14mm; }
+
+  /* Fuera de la hoja: barra superior, menú, chat flotante, filtros y botones */
+  header:not(main *), aside, [data-chat-flotante], [data-sin-impresion], button, a[download] { display: none !important; }
+  .reporte-solo-impresion { display: block; margin-bottom: 8mm; }
+  .reporte-solo-impresion h1 { font-size: 18pt; font-weight: 700; }
+  .reporte-solo-impresion p { font-size: 10pt; }
+
+  html, body, main { background: #fff !important; color: #0d1f33 !important; }
+  main { padding: 0 !important; }
+
+  /* Siempre colores claros, aunque la app esté en modo oscuro (M1) */
+  html[data-tema="oscuro"]:has([data-tema-toggle]) { color-scheme: light; }
+  html[data-tema="oscuro"]:has([data-tema-toggle]) body { background: #fff; color: #0d1f33; }
+  html[data-tema="oscuro"]:has([data-tema-toggle]) :is(.bg-white, .bg-slate-50, .bg-white\/70, .bg-white\/90, .bg-slate-50\/60, .bg-\[\#dbe8f5\], .bg-\[\#cfe0f1\], .bg-\[\#d3e4f5\], .bg-\[\#b6cde3\]) { background-color: #fff !important; }
+  html[data-tema="oscuro"]:has([data-tema-toggle]) :is(.bg-slate-100, .bg-slate-200) { background-color: #f1f5f9 !important; }
+  html[data-tema="oscuro"]:has([data-tema-toggle]) .even\:bg-slate-50\/60:nth-child(even) { background-color: #f8fafc !important; }
+  html[data-tema="oscuro"]:has([data-tema-toggle]) :is(.text-\[\#0d1f33\], .text-\[\#1b3d66\], .text-\[\#3d5670\], .text-slate-500, .text-slate-600, .text-slate-700, .text-slate-800) { color: #0d1f33 !important; }
+  html[data-tema="oscuro"]:has([data-tema-toggle]) :is(.text-red-700, .text-red-800, .text-red-900) { color: #b91c1c !important; }
+  html[data-tema="oscuro"]:has([data-tema-toggle]) :is(.border-slate-200, .border-slate-300, .border-\[\#8fb0d1\]) { border-color: #cbd5e1 !important; }
+  html[data-tema="oscuro"]:has([data-tema-toggle]) .divide-slate-200 > :not(:last-child) { border-color: #cbd5e1 !important; }
+
+  /* Tablas sin cortar filas y sin scroll interno */
+  .overflow-x-auto { overflow: visible !important; }
+  table { width: 100%; break-inside: auto; }
+  tr, li { break-inside: avoid; page-break-inside: avoid; }
+  thead { display: table-header-group; }
+  section, [data-seccion] { break-inside: avoid-page; }
+}

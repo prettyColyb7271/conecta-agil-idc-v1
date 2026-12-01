@@ -379,7 +379,7 @@ try {
   const shell = execFileSync("git", ["diff", "55c69e4", "-U0", "--", "components/AppShell.tsx"], { cwd: root, encoding: "utf8" });
   const quitadas = shell.split("\n").filter((linea) => /^-/.test(linea) && !/^---/.test(linea));
   const agregadas = shell.split("\n").filter((linea) => /^\+/.test(linea) && !/^\+\+\+/.test(linea));
-  check("En AppShell solo se agregan el buscador y 2 enlaces del menú", quitadas.length === 0 && agregadas.length <= 4 && agregadas.every((linea) => /BuscadorGestor|\/gestor\/(expedientes|clientes)/.test(linea)));
+  check("En AppShell solo se agregan el buscador y los enlaces del menú (E2 suma «Reportes»)", quitadas.length === 0 && agregadas.length <= 5 && agregadas.every((linea) => /BuscadorGestor|\/gestor\/(expedientes|clientes|reportes)/.test(linea)));
 
   if (process.env.CAPTURAS === "1") {
     const salida = path.resolve(process.env.CAPTURAS_DIR ?? path.join(root, "docs", "reporte", "capturas"));

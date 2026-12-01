@@ -28,6 +28,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/gestor/mensajes", label: "Mensajes" },
     { href: "/gestor/expedientes", label: "Expedientes" },
     { href: "/gestor/clientes", label: "Clientes" },
+    { href: "/gestor/reportes", label: "Reportes" },
     { href: "/gestor/proyectos", label: "Proyectos" },
     { href: "/gestor/usuarios", label: "Usuarios" },
     { href: "/cuenta", label: "Mi cuenta" },

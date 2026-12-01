@@ -137,6 +137,12 @@ try {
   await page.goto(`${base}/gestor/clientes`);
   const textoClientesDemo = await page.locator("main").innerText();
   check("E1: «Clientes» funciona en demo sin correos ni teléfonos y sin abrir SQLite", await page.locator("[data-cliente]").count() > 0 && !textoClientesDemo.includes("@") && !/\d{10}/.test(textoClientesDemo) && !fs.existsSync(probeFile));
+  await page.goto(`${base}/gestor/reportes?periodo=90d`);
+  const retrasosDemo = await page.locator('[data-seccion="retrasos"] tbody tr').count();
+  check("E2: «Reportes» funciona en demo con datos ficticios y sin abrir SQLite", await page.locator('[data-seccion="resumen"]').isVisible() && retrasosDemo === 2 && !fs.existsSync(probeFile));
+  const csvDemo = await fetch(`${base}/api/gestor/reportes/csv?periodo=90d`);
+  const textoCsvDemo = await csvDemo.text();
+  check("E2: el CSV del demo se genera con datos ficticios, sin correos y sin abrir SQLite", csvDemo.status === 200 && textoCsvDemo.trim().split("\r\n").length === 8 && !textoCsvDemo.includes("@") && !fs.existsSync(probeFile));
   await page.goto(`${base}/gestor`);
   await page.getByText("Plazo configurado: 4.4 semanas (22 días hábiles)").waitFor();
   await page.getByRole("button", { name: "Notificaciones, 2 sin leer" }).click();
