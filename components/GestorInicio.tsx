@@ -93,7 +93,7 @@ export default function GestorInicio({ proyectos, pendientes, datosReales = fals
   const { t } = useT();
   const g = t.gestor;
   const estatusTexto = (estatus: Estatus) => t.semaforo[SEMAFORO_KEY[estatus]];
-  const nombreGate = (gate: number) => (t.gates as Record<string, string>)[`G${gate}`] ?? ETAPAS[gate - 1]?.nombre ?? g.etapa;
+  const nombreGate = (gate: number) => (t.gates as Record<string, string>)[`G${gate - 1}`] ?? ETAPAS[gate - 1]?.nombre ?? g.etapa;
   const metasTraducidas = metas.map((m) => ({ ...m, titulo: { "Semanas a energización": t.cliente.metaSemanas, "Aceptación al primer ingreso": t.cliente.metaAceptacion, "Consulta de estatus": t.cliente.metaConsulta, "Horas de gestión por semana": g.metaHoras }[m.titulo] ?? m.titulo, hoy: m.hoy === "1 día" ? t.cliente.metaConsultaHoy : m.hoy }));
   const seriesDemo = SERIES_DEMO.map((serie) => ({ ...serie, label: t.semaforo[SEMAFORO_KEY[serie.key as Estatus]] }));
   const [filtro, setFiltro] = useState<"todos" | Estatus>("todos");

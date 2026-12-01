@@ -302,7 +302,7 @@ export const en: Diccionario = {
     ejemplo: "Example",
     mensajesSinLeerN: "{n} unread messages",
     contadorNoDisponible: "Counter not available",
-    buscarFolioCliente: "Search case number or client",
+    buscarFolioCliente: "Search case or client",
     resultadosBusqueda: "Search results",
     errorBuscar: "Could not search. Try again.",
     sinResultados: "No results. Press Enter to see the list.",

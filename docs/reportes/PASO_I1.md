@@ -2,7 +2,7 @@
 
 ## Estado
 
-**I1a, I1b, I1c e I1d están implementados en la rama local `paso-i1-ingles`, en la copia aislada `C:\Users\DELL\.copilot\wt-q`. El supervisor aprobó las traducciones, pero I1-fix queda pendiente de su revisión antes de integrar.** Sin push, merge, Vercel, `:3140`, base real ni `.env.local`. Sin migración ni dependencias nuevas.
+**I1a, I1b, I1c e I1d están implementados en la rama local `paso-i1-ingles`, en la copia aislada `C:\Users\DELL\.copilot\wt-q`. El supervisor aprobó las traducciones y el arreglo del botón; I1-fix2 queda pendiente de revisión antes de integrar.** Sin push, merge, Vercel, `:3140`, base real ni `.env.local`. Sin migración ni dependencias nuevas.
 
 Commits locales: `f485eb7`/`1a007b9` (I1b), `e77f20f`, `5a98084`, `8e1401e`, `f1e904d`, `a222939` (I1c), `783d531` (I1d), `6006001` (selector inicial) y `e269d65` (código, pruebas y capturas I1-fix).
 
@@ -65,6 +65,13 @@ Actualizadas por I1-fix con datos ficticios: 67 gestor, 68 cliente con chat, 69 
 - Para las capturas del cliente se usó un expediente ficticio con aviso aceptado; el aviso de privacidad para clientes nuevos sigue pendiente del texto legal. La captura 67 muestra además «Medidor y alta» en Gate 8; no se modificaron las traducciones en este ajuste.
 - El tablero externo está en OneDrive y no se modificó por la restricción de no tocar esa carpeta: queda pendiente actualizar allí la fila I1 a 🟡 con el hash `e269d65`.
 
+## I1-fix2
+
+- En el inicio del gestor, los Gates numerados 1–8 se relacionan con las claves G0–G7 mediante `gate - 1`, tanto en el panel como en la tabla de proyectos.
+- El buscador en inglés dice «Search case or client» y conserva su ancho de 220 px.
+- La prueba I1 comprueba Gate 1 y Gate 8 en el panel y la tabla en español e inglés con datos ficticios; además mide que el texto del buscador cabe en 220 px. La captura 67 anterior a este arreglo se conserva como evidencia histórica y no representa el resultado corregido.
+- Regla 2 en `wt-q`, sin `.env.local`: lint (exit 0, una advertencia preexistente en `AltaProyecto.tsx`), TypeScript, plantillas y builds local y demo con exit 0. `npm run test:e2e:isolated`: **1,595 ✅ / 0 ❌ en 46 suites con conteo**; I1 **82**, D1c **27**, M1 **64**, E1E8 **65**, E2 **57**, B3 **20**, migración 017 **10** y demo **26**, todos sin fallos.
+
 ## Estado
 
-I1-fix queda pendiente de revisión del supervisor; no está integrado. No hubo push, merge, despliegue, uso de `:3140`, acceso a la base real ni servicios externos.
+I1-fix2 queda pendiente de revisión del supervisor; no está integrado. No hubo push, merge, despliegue, uso de `:3140`, acceso a la base real ni servicios externos.

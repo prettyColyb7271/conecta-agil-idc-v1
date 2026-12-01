@@ -215,6 +215,45 @@ try {
     // La tabla de documentos ya traía su propio ancho mínimo antes del I1: el inglés no debe ser más ancho que el español (hasta 8 px de diferencia por el texto más largo).
     check(`Cliente en inglés + modo oscuro a 390 × 844, ${ruta}: no se ensancha más que en español (${en.scroll} px contra ${es.scroll} px)`, en.scroll <= Math.max(en.ventana, es.scroll) + 8 && en.oscuro === "oscuro");
   }
+  const gateDb = new DatabaseSync(path.join(temp, "conecta-agil.sqlite"));
+  gateDb.exec("PRAGMA busy_timeout = 5000");
+  const expedienteGate = gateDb.prepare("SELECT id FROM expedientes WHERE folio = ?").get("IDC-DEMO-0001").id;
+  for (const numero of [1, 8]) {
+    gateDb.prepare("UPDATE gates SET status = CASE WHEN gate_code < ? THEN 'cerrado' WHEN gate_code = ? THEN 'abierto' ELSE 'bloqueado' END WHERE expediente_id = ?")
+      .run(`G${numero - 1}`, `G${numero - 1}`, expedienteGate);
+    for (const [idioma, nombre] of [
+      ["es", numero === 1 ? "Registro y captura" : "Medidor y alta"],
+      ["en", numero === 1 ? en.gates.G0 : en.gates.G7],
+    ]) {
+      const contexto = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+      await contexto.addCookies([{ name: "conecta-session", value: gestorToken, url: base }, { name: "conecta-idioma", value: idioma, url: base }]);
+      const pagina = await contexto.newPage();
+      await pagina.goto(`${base}/gestor`, { waitUntil: "load" });
+      const etiqueta = `Gate ${numero} · ${nombre}`;
+      const panel = pagina.locator("main li b").getByText(etiqueta, { exact: true });
+      const fila = pagina.locator("main table tr").filter({ hasText: "IDC-DEMO-0001" });
+      check(`Gestor ${idioma}: Gate ${numero} tiene su nombre correcto en el panel y la tabla`,
+        await panel.count() === 1 && await fila.count() === 1 && await fila.locator("td").last().innerText() === etiqueta);
+      if (idioma === "en" && numero === 1) {
+        const buscador = await pagina.getByPlaceholder("Search case or client").evaluate((input) => {
+          const estilo = getComputedStyle(input);
+          const lienzo = document.createElement("canvas");
+          const contextoTexto = lienzo.getContext("2d");
+          if (!contextoTexto) throw new Error("No se pudo medir el texto del buscador");
+          contextoTexto.font = estilo.font;
+          return {
+            ancho: input.getBoundingClientRect().width,
+            espacio: input.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight),
+            texto: contextoTexto.measureText(input.placeholder).width,
+          };
+        });
+        check("Gestor en inglés: el texto del buscador cabe sin cambiar su ancho de 220 px", buscador.ancho === 220 && buscador.texto <= buscador.espacio);
+      }
+      await contexto.close();
+    }
+  }
+  gateDb.prepare("UPDATE gates SET status = CASE WHEN gate_code = 'G0' THEN 'abierto' ELSE 'bloqueado' END WHERE expediente_id = ?").run(expedienteGate);
+  gateDb.close();
   const cookieGestor = `conecta-session=${gestorToken}; conecta-idioma=en`;
   const respuestaGestor = async (ruta) => fetch(`${base}${ruta}`, { headers: { cookie: cookieGestor } });
   const htmlGestor = async (ruta) => (await (await respuestaGestor(ruta)).text());
