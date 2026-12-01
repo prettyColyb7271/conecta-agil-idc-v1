@@ -128,9 +128,9 @@ try {
   check("Gestor demo muestra plazo configurado sin abrir SQLite",
     await page.getByText("Plazo configurado: 4.4 semanas (22 días hábiles)").isVisible() && !fs.existsSync(probeFile));
   const buscadorDemo = page.getByRole("combobox", { name: "Buscar folio o cliente" });
-  await buscadorDemo.fill("Ferre");
+  await buscadorDemo.fill("Parque");
   await page.getByRole("listbox", { name: "Resultados de búsqueda" }).getByRole("option").first().waitFor();
-  check("E8: el buscador del gestor demo responde con datos ficticios sin abrir SQLite", await page.getByRole("listbox", { name: "Resultados de búsqueda" }).getByRole("option").count() > 0 && !fs.existsSync(probeFile));
+  check("E8: el buscador del gestor demo responde con datos ficticios sin abrir SQLite", await page.getByRole("listbox", { name: "Resultados de búsqueda" }).getByRole("option").count() === 2 && !fs.existsSync(probeFile));
   await page.goto(`${base}/gestor/expedientes?semaforo=atrasado`);
   const atrasadosDemo = await page.locator('[data-vista="tabla"] [data-folio]').count();
   check("E1: «Expedientes» funciona en demo con filtros y sin abrir SQLite", atrasadosDemo > 0 && atrasadosDemo < 7 && await page.getByText("Atrasado").first().isVisible() && !fs.existsSync(probeFile));
