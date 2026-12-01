@@ -12,7 +12,7 @@ No se ejecutó `:3140`, no se migró la base real, no se leyó el `.env.local` r
 
 ## Cierre I1
 
-En la copia aislada `C:\Users\DELL\.copilot\wt-q`, rama `paso-i1-ingles`, sin `.env.local`, el build local, lint, TypeScript y plantillas terminaron con exit 0. Lint conserva una advertencia preexistente en `components/AltaProyecto.tsx`. `npm run test:e2e:isolated` completó las **46 suites con conteo: 1,583 ✅ / 0 ❌**, incluida la compilación demo. Resultados principales: I1 **72 ✅**, B3 **20 ✅**, migración 017 **10 ✅**, M1 **64 ✅**, D1c **25 ✅**, A6 **26 ✅**, A7 **40 ✅** y demo **26 ✅**, todos sin fallos. Las capturas 67–70 se regeneraron con datos ficticios; dimensiones y SHA-256 constan en `PASO_I1.md`.
+En la copia aislada `C:\Users\DELL\.copilot\wt-q`, rama `paso-i1-ingles`, sin `.env.local`, el build local, lint, TypeScript y plantillas terminaron con exit 0. Lint conserva una advertencia preexistente en `components/AltaProyecto.tsx`. `npm run test:e2e:isolated` completó las **46 suites con conteo: 1,583 ✅ / 0 ❌**, incluida la compilación demo. Resultados principales: I1 **72 ✅**, B3 **20 ✅**, migración 017 **10 ✅**, M1 **64 ✅**, D1c **25 ✅**, A6 **26 ✅**, A7 **40 ✅** y demo **26 ✅**, todos sin fallos. Las capturas 67–70 se regeneraron con datos ficticios; dimensiones y SHA-256 constan en `PASO_I1.md`. Commit de código local: `6006001`.
 
 No se usó `:3140`, la base real, `.env.local` ni servicios externos; no hubo push, merge ni despliegue. I1 queda pendiente de revisión del supervisor.
 

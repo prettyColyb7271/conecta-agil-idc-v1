@@ -43,7 +43,7 @@ Validación histórica de I1b: suite I1 47 ✅ y regresión de aquella etapa **1
 - `supervisor-d1c-barra.mjs`: **25 ✅ / 0 ❌**.
 - `npm run test:e2e:isolated`, en la copia `wt-q` sin `.env.local`: **1,583 ✅ / 0 ❌ en 46 suites con conteo**. B3 **20 ✅ / 0 ❌**, migración 017 **10 ✅ / 0 ❌**, A6 **26 ✅ / 0 ❌**, A7 **40 ✅ / 0 ❌** y demo **26 ✅ / 0 ❌**. Build demo incluido; registro íntegro en los archivos de sesión.
 - `npm run lint`: exit 0, con una advertencia preexistente en `components/AltaProyecto.tsx`; `npx tsc --noEmit`: exit 0; `npm run plantillas:check`: 5 DOCX y F-01 PDF válidos; build local con `APP_MODE=local` y `NEXT_PUBLIC_MODO=local`: exit 0.
-- Hash final del commit local: **pendiente de crear**.
+- Hash final del commit local de I1 (selector, pruebas y capturas): `6006001`.
 
 ## Capturas
 
