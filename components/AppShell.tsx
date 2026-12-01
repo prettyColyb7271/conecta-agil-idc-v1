@@ -99,6 +99,14 @@ function formatNow(d: Date) {
   return `${wd.charAt(0).toUpperCase() + wd.slice(1)} ${month} ${day} del ${year} a las ${time}`;
 }
 
+// Fecha corta para pantallas < 640 px: «30/11/2026» y «6:54 p.m.» en dos renglones.
+function formatCorta(d: Date) {
+  const timeZone = "America/Hermosillo";
+  const fecha = d.toLocaleDateString("es-MX", { timeZone, day: "2-digit", month: "2-digit", year: "numeric" });
+  const hora = d.toLocaleTimeString("es-MX", { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s|\u202f/g, " ").replace(/a\.\s?m\./i, "a.m.").replace(/p\.\s?m\./i, "p.m.");
+  return { dia: fecha, hora };
+}
+
 // Reloj que se actualiza cada 30 s. null en el servidor y antes de montar.
 let clockNow: Date | null = null;
 function subscribeClock(callback: () => void) {
@@ -190,10 +198,10 @@ export default function AppShell({ role, children, navigationDisabled = false }:
     <div className="flex min-h-screen flex-col bg-[#dbe8f5]">
       {/* Encabezado */}
       <header className="flex items-center justify-between gap-2 bg-[#0d1f33] px-2 py-2 text-white sm:gap-4 sm:px-4">
-        <div className="px-2 py-1">
-          <Image src="/logo_blanco_1.png" alt="IDC Sistemas Eléctricos" width={384} height={183} className="h-8 w-auto" priority />
+        <div className="px-1 py-1 sm:px-2">
+          <Image src="/logo_blanco_1.png" alt="IDC Sistemas Eléctricos" width={384} height={183} className="h-7 w-auto sm:h-8" priority />
         </div>
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           <div ref={iconGroupRef} className="flex shrink-0 items-center gap-1">
             <div className="relative">
               <NotificationsBell
@@ -314,9 +322,13 @@ export default function AppShell({ role, children, navigationDisabled = false }:
               )}
             </div>
           </div>
-          <span aria-hidden="true" className="h-8 w-px shrink-0 bg-white/25" />
+          <span aria-hidden="true" className="hidden h-8 w-px shrink-0 bg-white/25 sm:block" />
           <div className="min-w-0 max-w-[100px] text-right text-[10px] leading-tight sm:max-w-none sm:text-xs">
-            <p className="break-words font-bold">{now ? formatNow(now) : "\u00A0"}</p>
+            <p data-fecha-corta className="font-bold sm:hidden">
+              <span className="block whitespace-nowrap">{now ? formatCorta(now).dia : "\u00A0"}</span>
+              <span className="block whitespace-nowrap">{now ? formatCorta(now).hora : "\u00A0"}</span>
+            </p>
+            <p data-fecha-larga className="hidden break-words font-bold sm:block">{now ? formatNow(now) : "\u00A0"}</p>
             <p className="hidden text-slate-300 sm:block">{ADDRESS}</p>
           </div>
         </div>

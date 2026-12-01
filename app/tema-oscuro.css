@@ -73,17 +73,18 @@ html[data-tema="oscuro"]:has([data-tema-toggle]) {
   & [style*="scrollbar-color"] { scrollbar-color: #4a6a8f #16263a !important; }
 
   /* Chat flotante (módulo CSS con clases con hash: se localizan por el sufijo del nombre) */
-  & [class*="_window"] { background: #16263a; color: #e3ecf5; outline: 1px solid #2e4762; }
-  & [class*="_header"] { background: #2b4a6f; }
-  & [class*="_button"]:not([class*="_iconButton"]) { background: #2b4a6f; }
-  & [class*="_badge"] { border-color: #0e1826; }
-  & [class*="_search"], & [class*="_conversation"], & [class*="_notice"], & [class*="_empty"], & [class*="_error"], & [class*="_example"] { background: #1d3047; color: #e3ecf5; }
-  & [class*="_error"] { color: #fca5a5; }
-  & [class*="_filter"] { background: #2b4a6f; }
-  & [class*="_filter"][aria-pressed="true"] { background: #3a639a; }
-  & [class*="_avatar"] { background: #3a639a; }
-  & [class*="_details"] small, & [class*="_meta"] { color: #9fb3c8; }
-  & [class*="_wait"] { color: #fbbf24; }
+  /* Todo queda limitado al chat: el botón y la ventana llevan data-chat-flotante */
+  & [data-chat-flotante][class*="_window"] { background: #16263a; color: #e3ecf5; outline: 1px solid #2e4762; }
+  & [data-chat-flotante][class*="_window"] [class*="_header"] { background: #2b4a6f; }
+  & [data-chat-flotante][class*="_button"] { background: #2b4a6f; }
+  & [data-chat-flotante][class*="_button"] [class*="_badge"] { border-color: #0e1826; }
+  & [data-chat-flotante][class*="_window"] :is([class*="_search"], [class*="_conversation"], [class*="_notice"], [class*="_empty"], [class*="_error"], [class*="_example"]) { background: #1d3047; color: #e3ecf5; }
+  & [data-chat-flotante][class*="_window"] [class*="_error"] { color: #fca5a5; }
+  & [data-chat-flotante][class*="_window"] [class*="_filter"] { background: #2b4a6f; }
+  & [data-chat-flotante][class*="_window"] [class*="_filter"][aria-pressed="true"] { background: #3a639a; }
+  & [data-chat-flotante][class*="_window"] [class*="_avatar"] { background: #3a639a; }
+  & [data-chat-flotante][class*="_window"] :is([class*="_details"] small, [class*="_meta"]) { color: #9fb3c8; }
+  & [data-chat-flotante][class*="_window"] [class*="_wait"] { color: #fbbf24; }
 
   /* Botones de acción con texto blanco que no alcanzan contraste sobre fondo oscuro */
   & .bg-emerald-600 { background-color: #047857; }

@@ -269,7 +269,7 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
 
   return (
     <>
-      <button ref={buttonRef} type="button" className={styles.button} aria-expanded={open}
+      <button ref={buttonRef} type="button" data-chat-flotante className={styles.button} aria-expanded={open}
         aria-controls="mensajes-flotantes-dialog" aria-label={`Abrir mensajes, ${total} sin leer`}
         title={unread.error ? "No fue posible consultar los mensajes no leídos" : "Mensajes"}
         onClick={() => { if (open) cerrar(); else { setOpen(true); setError(""); } }}>
@@ -278,7 +278,7 @@ export default function ChatFlotante({ role, disabled, modoDemo }: Props) {
         </svg>
         {total > 0 && <span className={styles.badge} aria-hidden="true">{total}</span>}
       </button>
-      <div id="mensajes-flotantes-dialog" ref={dialogRef} className={styles.window} role="dialog" aria-label="Mensajes" hidden={!open}>
+      <div id="mensajes-flotantes-dialog" ref={dialogRef} data-chat-flotante className={styles.window} role="dialog" aria-label="Mensajes" hidden={!open}>
         {view === "lista" ? (
           <>
             <header className={styles.header}>

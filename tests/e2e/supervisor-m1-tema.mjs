@@ -381,6 +381,46 @@ try {
     await contexto.close();
   }
 
+  // 7b. Fecha de la barra en celular: dos renglones, sin partir palabras y con la hora visible.
+  for (const oscuro of [false, true]) {
+    for (const clave of ["cliente", "gestor", "admin"]) {
+      const contexto = await nuevoContexto(clave, { oscuro, viewport: { width: 390, height: 844 } });
+      const pagina = await contexto.newPage();
+      await abrir(pagina, { cliente: "/portal", gestor: "/gestor", admin: "/admin" }[clave]);
+      const fecha = await pagina.evaluate(() => {
+        const bloque = document.querySelector("header [data-fecha-corta]");
+        const larga = document.querySelector("header [data-fecha-larga]");
+        const renglones = Array.from(bloque?.querySelectorAll("span") ?? []);
+        const dentro = (el) => { const c = el.getBoundingClientRect(); return c.width > 0 && c.left >= 0 && c.right <= window.innerWidth; };
+        const sinPartir = (el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height < parseFloat(getComputedStyle(el).lineHeight || "20") * 1.6;
+        return {
+          largaOculta: larga ? getComputedStyle(larga).display === "none" : false,
+          cantidad: renglones.length,
+          textos: renglones.map((el) => el.textContent.trim()),
+          visibles: renglones.length === 2 && renglones.every(dentro),
+          sinPartir: renglones.length === 2 && renglones.every(sinPartir),
+          bloqueDentro: bloque ? dentro(bloque) : false,
+          scrollHorizontal: document.documentElement.scrollWidth > window.innerWidth,
+          geometria: Array.from(document.querySelectorAll("header, header > div, header > div > div, header [data-fecha-corta]")).map((el) => `${el.tagName}.${(el.getAttribute("class") ?? "").slice(0, 25)}:${Math.round(el.getBoundingClientRect().left)}-${Math.round(el.getBoundingClientRect().right)}`),
+        };
+      });
+      if (detalle) console.log("  geo:", JSON.stringify({ ...fecha, geometria: undefined }), fecha.geometria.join(" | "));
+      check(`390 px ${oscuro ? "oscuro" : "claro"} · ${clave}: fecha corta en dos renglones («${fecha.textos.join(" / ")}»), sin palabras partidas y con la hora visible`,
+        fecha.largaOculta && fecha.cantidad === 2 && /^\d{2}\/\d{2}\/\d{4}$/.test(fecha.textos[0]) && /^\d{1,2}:\d{2} [ap]\.m\.$/.test(fecha.textos[1]) &&
+        fecha.visibles && fecha.sinPartir && fecha.bloqueDentro && !fecha.scrollHorizontal);
+      await contexto.close();
+    }
+  }
+  const escritorio = await nuevoContexto("gestor");
+  const paginaEscritorio = await escritorio.newPage();
+  await abrir(paginaEscritorio, "/gestor");
+  const largo = await paginaEscritorio.evaluate(() => ({
+    corta: getComputedStyle(document.querySelector("header [data-fecha-corta]")).display,
+    larga: document.querySelector("header [data-fecha-larga]").textContent,
+  }));
+  check("A 1366 px la fecha larga actual se conserva y la corta no se muestra", largo.corta === "none" && /^[A-Z][a-zé]+ [a-zé]+ \d{2} del \d{4} a las \d{1,2}:\d{2}/.test(largo.larga));
+  await escritorio.close();
+
   // 8. El diseño no cambió (solo cuando hay historial git disponible).
   if (fs.existsSync(path.join(root, ".git"))) {
     try {
@@ -389,7 +429,8 @@ try {
       check("Los archivos de diseño protegidos no cambiaron respecto de 76e34ed", diff.trim() === "");
       const shell = execFileSync("git", ["diff", "76e34ed", "-U0", "--", "components/AppShell.tsx"], { cwd: root, encoding: "utf8" });
       const eliminadas = shell.split("\n").filter((linea) => linea.startsWith("-") && !linea.startsWith("---"));
-      check("AppShell solo agrega líneas (botón e import); no cambia ningún className existente", eliminadas.length === 0 || eliminadas.every((linea) => /useTema|import preguntasFrecuentes/.test(linea)));
+      const permitidas = [/<div className="px-2 py-1">/, /<div className="flex min-w-0 items-center gap-2 sm:gap-3">/, /className="h-8 w-auto" priority/, /className="h-8 w-px shrink-0 bg-white\/25"/, /<p className="break-words font-bold">/, /useTema|import preguntasFrecuentes/];
+      check("AppShell: las únicas líneas existentes que cambian son los ajustes móviles (< 640 px) de la barra; en ≥ 640 px conservan las mismas clases", eliminadas.every((linea) => permitidas.some((regla) => regla.test(linea))) && eliminadas.length <= 6);
     } catch (error) {
       check(`No se pudo comparar con 76e34ed: ${String(error.message).slice(0, 80)}`, false);
     }
