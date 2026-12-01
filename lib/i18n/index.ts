@@ -17,6 +17,18 @@ export function fmt(texto: string, vars: Record<string, string | number> = {}): 
 }
 
 // Traduce el detalle que devuelve lib/semaforo.ts (siempre en español).
+// Traduce «Gate 3 · UVIE e ingreso a CFE» y «MT»/«BT» que llegan ya armados desde el servidor.
+export function gateTexto(texto: string, idioma: Idioma): string {
+  if (idioma !== "en") return texto;
+  const m = texto.match(/^Gate (\d+)( · .*)?$/);
+  const nombre = m ? (diccionarios.en.gates as Record<string, string>)[`G${Number(m[1]) - 1}`] : undefined;
+  return m && nombre ? `Gate ${m[1]} · ${nombre}` : texto;
+}
+
+export function tensionTexto(valor: string, idioma: Idioma): string {
+  return idioma === "en" ? valor.replace("MT", "MV").replace("BT", "LV") : valor;
+}
+
 export function detalleSemaforo(detalle: string, idioma: Idioma): string {
   if (idioma !== "en") return detalle;
   const n = (re: RegExp) => detalle.match(re)?.[1];

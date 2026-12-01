@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/components/useT";
 
 export type SerieBarra = { key: string; label: string; color: string; sigla?: string };
 export type Barra = { id: string; label: string; descripcion: string; valores: number[] };
@@ -13,6 +14,7 @@ export default function GraficaBarras({ series, grupos, destino, horizontal = fa
   horizontal?: boolean;
   anchoBarra?: number;
 }) {
+  const { t } = useT();
   const scroll = useRef<HTMLDivElement>(null);
   const [posicion, setPosicion] = useState(0);
   useEffect(() => {
@@ -24,7 +26,7 @@ export default function GraficaBarras({ series, grupos, destino, horizontal = fa
 
   return (
     <>
-      <div ref={scroll} className="overflow-x-scroll touch-pan-x" style={{ scrollbarColor: "#3d6a99 #e2e8f0", scrollbarWidth: "auto" }} aria-label="Línea de tiempo desplazable" tabIndex={0}
+      <div ref={scroll} className="overflow-x-scroll touch-pan-x" style={{ scrollbarColor: "#3d6a99 #e2e8f0", scrollbarWidth: "auto" }} aria-label={t.gestor.graficaDesplazable} tabIndex={0}
         onScroll={(event) => {
           const element = event.currentTarget;
           const maxScroll = element.scrollWidth - element.clientWidth;
@@ -61,7 +63,7 @@ export default function GraficaBarras({ series, grupos, destino, horizontal = fa
       </div>
       {grupos.length > 1 && <label className="mt-2 block text-xs font-semibold">
         Desplazamiento horizontal
-        <input type="range" min="0" max="1000" value={posicion} aria-label="Desplazamiento horizontal de la gráfica"
+        <input type="range" min="0" max="1000" value={posicion} aria-label={t.gestor.graficaDesplazamiento}
           className="block w-full accent-[#3d6a99]" onChange={(event) => {
             const element = scroll.current;
             if (element) element.scrollLeft = Number(event.target.value) / 1000 * (element.scrollWidth - element.clientWidth);
