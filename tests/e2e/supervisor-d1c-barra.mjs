@@ -287,6 +287,16 @@ try {
   check("En navegación bloqueada Cerrar sesión sigue disponible y los enlaces de cuenta se desactivan",
     await blockedPanel.getByRole("button", { name: "Cerrar sesión" }).isEnabled() &&
     await blockedPanel.locator('[aria-disabled="true"]').getByText("Mi seguridad").isVisible());
+  await blockedPage.setViewportSize({ width: 390, height: 844 });
+  const blockedLanguage = blockedPanel.getByRole("button", { name: "Cambiar a inglés" });
+  const blockedEnabled = await blockedLanguage.isVisible() && await blockedLanguage.isEnabled();
+  await blockedLanguage.click();
+  await blockedPage.waitForFunction(() => document.documentElement.lang === "en");
+  await blockedPage.locator('button[aria-controls="toolbar-account-dropdown"]').click();
+  await blockedPage.locator("#toolbar-account-dropdown").getByRole("button", { name: "Switch to Spanish" }).click();
+  await blockedPage.waitForFunction(() => document.documentElement.lang === "es");
+  check("Antes de OneAuth, el selector móvil del menú permite cambiar de idioma y regresar", blockedEnabled);
+  await blockedPage.locator('button[aria-controls="toolbar-account-dropdown"]').click();
   await blockedPanel.getByRole("button", { name: "Cerrar sesión" }).click();
   await blockedPage.waitForURL(`${base}/`);
   await blockedPage.goto(`${base}/gestor`);
@@ -298,6 +308,11 @@ try {
   await mobilePage.waitForTimeout(100);
   const noHorizontalScroll = await mobilePage.evaluate(() =>
     document.documentElement.scrollWidth <= window.innerWidth && document.body.scrollWidth <= window.innerWidth);
+  const mobileButtons = await mobilePage.getByRole("banner").locator("button:visible").evaluateAll((buttons) =>
+    buttons.map((button) => [button.offsetWidth, button.offsetHeight]));
+  check("En celular la barra conserva cinco iconos de 36 × 36, sin selector de idioma visible",
+    mobileButtons.length === 5 && mobileButtons.every(([width, height]) => width === 36 && height === 36) &&
+    await mobilePage.getByRole("banner").getByRole("button", { name: "Cambiar a inglés" }).count() === 0);
   await mobilePage.getByRole("button", { name: "Menú de Empresa Solar Ficticia" }).click();
   const mobilePanel = mobilePage.locator("#toolbar-account-dropdown");
   const mobileFits = await mobilePanel.evaluate((element) => {

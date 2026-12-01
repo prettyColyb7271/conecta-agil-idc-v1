@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright-core";
+import { appShellClassesPreserved } from "./i1-design-guard.mjs";
 
 const root = path.resolve(process.argv[2] ?? process.cwd());
 if (fs.existsSync(path.join(root, ".env.local"))) throw new Error("La prueba requiere una copia aislada sin .env.local.");
@@ -376,8 +377,7 @@ try {
   // 10. Diseño intacto.
   const disenio = execFileSync("git", ["diff", "c01d6eb", "--", "app/globals.css", "components/ui.tsx"], { cwd: root, encoding: "utf8" });
   check("git diff c01d6eb de globals.css y ui.tsx está vacío", disenio.trim() === "");
-  const shell = fs.readFileSync(path.join(root, "components", "AppShell.tsx"), "utf8");
-  check("AppShell contiene el buscador y enlaces a expedientes, clientes y reportes", shell.includes("BuscadorGestor") && ["/gestor/expedientes", "/gestor/clientes", "/gestor/reportes"].every((href) => shell.includes(href)));
+  check("AppShell y campana conservan las clases aprobadas, salvo los dos controles de idioma", appShellClassesPreserved(root));
 
   if (process.env.CAPTURAS === "1") {
     const salida = path.resolve(process.env.CAPTURAS_DIR ?? path.join(root, "docs", "reporte", "capturas"));

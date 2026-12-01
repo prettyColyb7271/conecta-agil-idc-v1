@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
+import { appShellClassesPreserved } from "./i1-design-guard.mjs";
 
 const root = path.resolve(process.argv[2] ?? process.cwd());
 if (fs.existsSync(path.join(root, ".env.local"))) throw new Error("La prueba requiere una copia aislada sin .env.local.");
@@ -283,13 +284,13 @@ try {
     cuentaCliente.includes("Account information") && cuentaCliente.includes("Contact phone (optional)") && cuentaCliente.includes("Save phone number") && !cuentaCliente.includes("Datos de la cuenta"));
   await contextoCuenta.close();
 
-  const probarSelectorIdioma = async ({ role, sessionToken, ruta, tituloIngles }) => {
+  const probarSelectorIdioma = async ({ role, sessionToken, ruta, tituloIngles, oscuro }) => {
     const contexto = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await contexto.addCookies([{ name: "conecta-session", value: sessionToken, url: base }, { name: "conecta-idioma", value: "es", url: base }]);
-    await contexto.addInitScript((perfil) => {
+    await contexto.addInitScript(({ perfil, tema }) => {
       localStorage.setItem("conecta-session", JSON.stringify({ name: "Fictitious user", role: perfil }));
-      localStorage.setItem("conecta-tema", "oscuro");
-    }, role);
+      if (tema) localStorage.setItem("conecta-tema", "oscuro");
+    }, { perfil: role, tema: oscuro });
     const pagina = await contexto.newPage();
     await pagina.goto(`${base}${ruta}`, { waitUntil: "load" });
     await pagina.waitForTimeout(500);
@@ -301,9 +302,13 @@ try {
         tema: document.documentElement.getAttribute("data-tema"),
       };
     });
-    const cambioAIngles = pagina.getByRole("button", { name: "Cambiar a inglés" });
-    const tieneSelector = await cambioAIngles.count() === 1 && await cambioAIngles.innerText() === "EN";
-    if (tieneSelector) await cambioAIngles.click();
+    const barra = pagina.locator("body > div > header").first();
+    const visibles = async () => barra.locator('button[aria-label="Cambiar a inglés"], button[aria-label="Switch to Spanish"]').filter({ visible: true }).count();
+    const sinBotonEnBarra = await visibles() === 0;
+    await barra.locator('button[aria-controls="toolbar-account-dropdown"]').click();
+    const cambioAIngles = pagina.locator("#toolbar-account-dropdown").getByRole("button", { name: "Cambiar a inglés" });
+    const tieneSelector = await cambioAIngles.isVisible() && await cambioAIngles.innerText() === "English";
+    await cambioAIngles.click();
     await pagina.waitForFunction(() => document.documentElement.lang === "en");
     const en = await pagina.evaluate(() => ({
       lang: document.documentElement.lang,
@@ -312,28 +317,52 @@ try {
       prefs: JSON.parse(localStorage.getItem("conecta-prefs") ?? "null"),
     }));
     const inglesVisible = await pagina.locator("main").innerText();
-    const selectorEn = pagina.getByRole("button", { name: "Switch to Spanish" });
-    const enCorrecto = en.lang === "en" && en.theme === "oscuro" && en.cookie === "conecta-idioma=en" && en.prefs?.lang === "en" && en.prefs?.dark === true &&
-      inglesVisible.includes(tituloIngles) && await selectorEn.count() === 1 && await selectorEn.innerText() === "ES";
-    if (await selectorEn.count()) await selectorEn.click();
+    const sinDesbordeEn = await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth);
+    await barra.locator('button[aria-controls="toolbar-account-dropdown"]').click();
+    const selectorEn = pagina.locator("#toolbar-account-dropdown").getByRole("button", { name: "Switch to Spanish" });
+    const enCorrecto = en.lang === "en" && en.theme === (oscuro ? "oscuro" : null) && en.cookie === "conecta-idioma=en" && en.prefs?.lang === "en" && en.prefs?.dark === oscuro &&
+      inglesVisible.includes(tituloIngles) && await selectorEn.isVisible() && await selectorEn.innerText() === "Español" && sinDesbordeEn;
+    await selectorEn.click();
     await pagina.waitForFunction(() => document.documentElement.lang === "es");
     const regreso = await pagina.evaluate(() => ({
       lang: document.documentElement.lang,
       theme: document.documentElement.getAttribute("data-tema"),
       cookie: document.cookie.split("; ").find((item) => item.startsWith("conecta-idioma=")),
     }));
-    check(`Selector EN/ES para ${role}: alterna idioma, conserva modo oscuro y la fecha se lee a 390 px`,
-      tieneSelector && antes.tema === "oscuro" && enCorrecto && regreso.lang === "es" && regreso.theme === "oscuro" && regreso.cookie === "conecta-idioma=es" &&
-      antes.fechaVisible);
+    const sinDesbordeEs = await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth);
+    check(`Selector móvil ${role}, ${oscuro ? "oscuro" : "claro"}: menú ES↔EN, fecha visible y sin desborde en ambos idiomas`,
+      sinBotonEnBarra && tieneSelector && antes.tema === (oscuro ? "oscuro" : null) && enCorrecto && regreso.lang === "es" &&
+      regreso.theme === (oscuro ? "oscuro" : null) && regreso.cookie === "conecta-idioma=es" && antes.fechaVisible && sinDesbordeEs);
     await contexto.close();
   };
-  await probarSelectorIdioma({ role: "cliente", sessionToken: token, ruta: "/portal", tituloIngles: "Program goals" });
-  await probarSelectorIdioma({ role: "coordinador_idc", sessionToken: gestorToken, ruta: "/gestor", tituloIngles: "Challenge goals" });
-  await probarSelectorIdioma({ role: "admin_seguridad", sessionToken: adminToken, ruta: "/admin", tituloIngles: "Security administration" });
+  for (const oscuro of [false, true]) {
+    await probarSelectorIdioma({ role: "cliente", sessionToken: token, ruta: "/portal", tituloIngles: "Program goals", oscuro });
+    await probarSelectorIdioma({ role: "coordinador_idc", sessionToken: gestorToken, ruta: "/gestor", tituloIngles: "Challenge goals", oscuro });
+    await probarSelectorIdioma({ role: "admin_seguridad", sessionToken: adminToken, ruta: "/admin", tituloIngles: "Security administration", oscuro });
+  }
+
+  const escritorio = await browser.newContext({ viewport: { width: 640, height: 844 } });
+  await escritorio.addCookies([{ name: "conecta-session", value: gestorToken, url: base }]);
+  const paginaEscritorio = await escritorio.newPage();
+  await paginaEscritorio.goto(`${base}/gestor`, { waitUntil: "load" });
+  const escritorioDatos = await paginaEscritorio.locator("body > div > header").first().evaluate((header) => {
+    const tema = header.querySelector("[data-tema-toggle]");
+    const idioma = header.querySelector('button[aria-label="Cambiar a inglés"]');
+    const cuenta = header.querySelector('button[aria-controls="toolbar-account-dropdown"]');
+    const rect = idioma?.getBoundingClientRect();
+    return { cantidad: [...header.querySelectorAll('button[aria-label="Cambiar a inglés"]')].filter((el) => el.getBoundingClientRect().width > 0).length,
+      ancho: rect?.width, alto: rect?.height,
+      orden: Boolean(tema && idioma && cuenta && (tema.compareDocumentPosition(idioma) & Node.DOCUMENT_POSITION_FOLLOWING) && (idioma.compareDocumentPosition(cuenta) & Node.DOCUMENT_POSITION_FOLLOWING)) };
+  });
+  check("A 640 px, un selector de 36 × 36 está entre tema e iniciales", escritorioDatos.cantidad === 1 && escritorioDatos.ancho === 36 && escritorioDatos.alto === 36 && escritorioDatos.orden);
+  await escritorio.close();
 
   const directorioCapturas = path.join(root, "docs", "reporte", "capturas");
   fs.mkdirSync(directorioCapturas, { recursive: true });
-  const capturarI1 = async ({ numero, nombre, role, sessionToken, ruta, viewport }) => {
+  const capturaDb = new DatabaseSync(path.join(temp, "conecta-agil.sqlite"));
+  capturaDb.prepare("UPDATE expedientes SET privacy_accepted_at = ?, privacy_accepted_version = ?, privacy_accepted_by = ? WHERE cliente_id = ?").run(ahora, "0.2-borrador", clienteId, clienteId);
+  capturaDb.close();
+  const capturarI1 = async ({ numero, nombre, role, sessionToken, ruta, viewport, accion }) => {
     const contexto = await browser.newContext({ viewport: { width: viewport[0], height: viewport[1] } });
     await contexto.addCookies([{ name: "conecta-session", value: sessionToken, url: base }, { name: "conecta-idioma", value: "en", url: base }]);
     await contexto.addInitScript((perfil) => {
@@ -342,17 +371,30 @@ try {
     const pagina = await contexto.newPage();
     await pagina.goto(`${base}${ruta}`, { waitUntil: "load" });
     await pagina.waitForTimeout(600);
-    const imagen = await pagina.screenshot({ path: path.join(directorioCapturas, nombre) });
+    if (accion === "chat") {
+      await pagina.locator('button[data-chat-flotante]').click();
+      await pagina.locator("#mensajes-flotantes-dialog").waitFor({ state: "visible" });
+      await pagina.locator("#mensajes-flotantes-dialog").getByRole("textbox").waitFor({ state: "visible" });
+      await pagina.locator("#mensajes-flotantes-dialog").getByText("Hello from the client").waitFor({ state: "visible" });
+    } else if (accion === "menu") {
+      await pagina.locator('button[aria-controls="toolbar-account-dropdown"]').click();
+      await pagina.locator("#toolbar-account-dropdown").getByRole("button", { name: "Switch to Spanish" }).waitFor({ state: "visible" });
+    } else if (accion === "barra") {
+      await pagina.getByRole("button", { name: "Switch to Spanish" }).waitFor({ state: "visible" });
+    } else if (accion === "plazos") {
+      await pagina.getByText("Deadlines by Gate", { exact: false }).first().waitFor({ state: "visible" });
+    }
+    const imagen = await pagina.screenshot({ path: path.join(directorioCapturas, nombre), animations: "disabled" });
     const [ancho, alto] = viewport;
     check(`Captura ${numero}: datos ficticios en inglés, PNG ${ancho}×${alto}`,
       imagen.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" &&
       imagen.readUInt32BE(16) === ancho && imagen.readUInt32BE(20) === alto);
     await contexto.close();
   };
-  await capturarI1({ numero: 67, nombre: "67-i1-cliente-english.png", role: "cliente", sessionToken: token, ruta: "/portal", viewport: [1366, 768] });
-  await capturarI1({ numero: 68, nombre: "68-i1-gestor-reportes-english.png", role: "coordinador_idc", sessionToken: gestorToken, ruta: "/gestor/reportes?periodo=90d", viewport: [1366, 768] });
-  await capturarI1({ numero: 69, nombre: "69-i1-admin-english.png", role: "admin_seguridad", sessionToken: adminToken, ruta: "/admin", viewport: [1366, 768] });
-  await capturarI1({ numero: 70, nombre: "70-i1-mobile-english.png", role: "cliente", sessionToken: token, ruta: "/portal", viewport: [390, 844] });
+  await capturarI1({ numero: 67, nombre: "67-i1-gestor-english.png", role: "coordinador_idc", sessionToken: gestorToken, ruta: "/gestor", viewport: [1366, 768], accion: "barra" });
+  await capturarI1({ numero: 68, nombre: "68-i1-cliente-chat-english.png", role: "cliente", sessionToken: token, ruta: "/portal", viewport: [1366, 768], accion: "chat" });
+  await capturarI1({ numero: 69, nombre: "69-i1-admin-plazos-english.png", role: "admin_seguridad", sessionToken: adminToken, ruta: "/admin/configuracion", viewport: [1366, 768], accion: "plazos" });
+  await capturarI1({ numero: 70, nombre: "70-i1-mobile-english.png", role: "cliente", sessionToken: token, ruta: "/portal", viewport: [390, 844], accion: "menu" });
 
   // 5. Traducciones auxiliares con el código real.
   const seed = fs.readFileSync(path.join(root, "lib", "db", "seed.ts"), "utf8");
@@ -382,6 +424,7 @@ try {
   check("Las preguntas frecuentes en inglés tienen las mismas 6 preguntas que las de español, sin marcas [CONFIRMAR]", faq.length === faqEs.length && faq.every((q) => q.pregunta && q.respuesta && !JSON.stringify(q).includes("CONFIRMAR")));
 
   // 6. Cambios permitidos y diseño intacto.
+  check("AppShell y campana conservan las clases de 1a007b9 salvo los dos controles de idioma", appShellClassesPreserved(root));
   check("globals.css y ui.tsx no cambian respecto de c01d6eb, ni AuthShell.tsx respecto de S1 + S2 (55c69e4, que montó el pie)", git("diff", "c01d6eb", "--stat", "--", "app/globals.css", "components/ui.tsx").trim() === "" && git("diff", "55c69e4", "--stat", "--", "components/AuthShell.tsx").trim() === "");
   const prefsDiff = git("diff", "c01d6eb", "--", "components/prefs.tsx").split("\n").filter((l) => /^[+-][^+-]/.test(l));
   check("prefs.tsx: solo se agrega la cookie en apply() y el idioma inicial que viene del servidor", prefsDiff.length > 0 && prefsDiff.every((l) => /cookie|try|catch|readPrefs|idiomaInicial|langInicial|PrefsProvider|lang:/.test(l)));

@@ -88,7 +88,7 @@ function MessagesToolbarButton({
       aria-label={fmt(t.shell.mensajesSinLeer, { n: count })}
       title={unread.error ? t.shell.errorMensajes : t.comun.mensajes}
       onClick={onOpenChat}
-      className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-9"
+      className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
     >
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M4 5h16v11H9l-5 4V5Z" />
@@ -224,7 +224,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
         </div>
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           {role === "coordinador_idc" && <BuscadorGestor disabled={navigationDisabled} />}
-          <div ref={iconGroupRef} className="flex shrink-0 items-center gap-0 sm:gap-1">
+          <div ref={iconGroupRef} className="flex shrink-0 items-center gap-1">
             <div className="relative">
               <NotificationsBell
                 localMode={localMode}
@@ -256,7 +256,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                   aria-label={t.comun.ayuda}
                   title={navigationDisabled ? t.shell.primeroOneAuth : t.comun.ayuda}
                   onClick={() => abrirDropdown("help")}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-9"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <circle cx="12" cy="12" r="9" />
@@ -295,21 +295,12 @@ export default function AppShell({ role, children, navigationDisabled = false }:
             )}
             <button
               type="button"
-              aria-label={t.barra.cambiarIdioma}
-              title={t.barra.cambiarIdioma}
-              onClick={cambiarIdioma}
-              className="grid h-8 w-7 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-[10px] font-bold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 sm:h-9 sm:w-8"
-            >
-              <span aria-hidden="true">{idioma === "en" ? "ES" : "EN"}</span>
-            </button>
-            <button
-              type="button"
               data-tema-toggle
               aria-label={tema === "oscuro" ? t.shell.modoClaro : t.shell.modoOscuro}
               aria-pressed={tema === "oscuro"}
               title={tema === "oscuro" ? t.shell.modoClaro : t.shell.modoOscuro}
               onClick={alternarTema}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 sm:h-9 sm:w-9"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2"
             >
               {tema === "oscuro" ? (
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -322,6 +313,15 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                 </svg>
               )}
             </button>
+            <button
+              type="button"
+              aria-label={t.barra.cambiarIdioma}
+              title={t.barra.cambiarIdioma}
+              onClick={cambiarIdioma}
+              className="hidden h-9 w-9 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-[10px] font-bold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 sm:grid"
+            >
+              <span aria-hidden="true">{idioma === "en" ? "ES" : "EN"}</span>
+            </button>
             <div className="relative">
               <button
                 ref={accountButtonRef}
@@ -331,7 +331,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                 aria-controls="toolbar-account-dropdown"
                 aria-label={fmt(t.shell.menuDe, { nombre: session?.name ?? t.shell.roles[role] })}
                 onClick={() => abrirDropdown("account")}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/55 bg-[#1b3d66] text-xs font-bold text-white hover:bg-[#254d7e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 sm:h-9 sm:w-9"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/55 bg-[#1b3d66] text-xs font-bold text-white hover:bg-[#254d7e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2"
               >
                 {initials(session?.name ?? "") || "?"}
               </button>
@@ -349,6 +349,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                   {navigationDisabled
                     ? <span aria-disabled="true" title={t.shell.primeroOneAuth} className="block cursor-not-allowed border-b border-[#dbe3ec] px-2 py-2 text-[#0d1f33]/50">{t.comun.miSeguridad}</span>
                     : <Link href="/seguridad" onClick={() => setOpenDropdown(null)} className="block border-b border-[#dbe3ec] px-2 py-2 hover:bg-[#5885b1]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1b3d66]">{t.comun.miSeguridad}</Link>}
+                  <button type="button" aria-label={t.barra.cambiarIdioma} onClick={cambiarIdioma} className="block w-full border-b border-[#dbe3ec] px-2 py-2 text-left hover:bg-[#5885b1]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1b3d66] sm:hidden">{idioma === "en" ? "Español" : "English"}</button>
                   <button type="button" onClick={cerrarSesion} className="w-full px-2 py-2 text-left font-semibold hover:bg-[#5885b1]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1b3d66]">{t.comun.cerrarSesion}</button>
                 </div>
               )}

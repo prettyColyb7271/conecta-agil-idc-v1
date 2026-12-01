@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright-core";
+import { appShellClassesPreserved } from "./i1-design-guard.mjs";
 
 const root = path.resolve(process.argv[2] ?? process.cwd());
 if (fs.existsSync(path.join(root, ".env.local"))) throw new Error("La prueba requiere una copia aislada sin .env.local.");
@@ -397,8 +398,7 @@ try {
   check("git diff c01d6eb de globals.css y ui.tsx está vacío", disenio.trim() === "");
   const tema = execFileSync("git", ["diff", "c01d6eb", "--stat", "--", "app/tema-oscuro.css"], { cwd: root, encoding: "utf8" });
   check("tema-oscuro.css no cambió", tema.trim() === "");
-  const shell = fs.readFileSync(path.join(root, "components", "AppShell.tsx"), "utf8");
-  check("AppShell conserva el enlace a reportes", shell.includes('href: "/gestor/reportes"'));
+  check("AppShell y campana conservan las clases aprobadas, salvo los dos controles de idioma", appShellClassesPreserved(root));
   const importa = fs.readFileSync(path.join(root, "app", "layout.tsx"), "utf8");
   check("La hoja de impresión no se importa en el layout (solo en la página de reportes)", !importa.includes("reportes-impresion") && fs.readFileSync(path.join(root, "app", "gestor", "reportes", "page.tsx"), "utf8").includes("reportes-impresion.css"));
 

@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright-core";
+import { appShellClassesPreserved } from "./i1-design-guard.mjs";
 
 const root = path.resolve(process.argv[2] ?? process.cwd());
 if (fs.existsSync(path.join(root, ".env.local"))) throw new Error("La prueba requiere una copia aislada sin .env.local.");
@@ -432,8 +433,7 @@ try {
       const auth = execFileSync("git", ["diff", "76e34ed", "-U0", "--", "components/AuthShell.tsx"], { cwd: root, encoding: "utf8" });
       const cambiosAuth = auth.split("\n").filter((linea) => /^[+-]/.test(linea) && !/^(\+\+\+|---)/.test(linea));
       check("AuthShell solo suma el montaje del pie de contacto (S1)", cambiosAuth.length > 0 && cambiosAuth.every((linea) => linea.startsWith("+") && linea.includes("PieContacto")));
-      const shell = fs.readFileSync(path.join(root, "components", "AppShell.tsx"), "utf8");
-      check("AppShell conserva la fecha corta solo en móvil y la larga desde 640 px", shell.includes("data-fecha-corta") && shell.includes("data-fecha-larga") && shell.includes("sm:hidden") && shell.includes('className="hidden break-words font-bold sm:block"'));
+      check("AppShell y campana conservan las clases aprobadas, salvo los dos controles de idioma", appShellClassesPreserved(root));
     } catch (error) {
       check(`No se pudo comparar con 76e34ed: ${String(error.message).slice(0, 80)}`, false);
     }
