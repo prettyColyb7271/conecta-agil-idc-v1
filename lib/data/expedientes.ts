@@ -7,6 +7,8 @@ import { enqueueZohoCrmOutbox, enqueueZohoOutbox } from "@/lib/zoho/outbox";
 import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
 import { AVISO_VERSION } from "@/lib/privacidad";
 import { formatoTiempoEspera } from "@/lib/fechas";
+import { escaparLike, nombreGate } from "@/lib/listado-expedientes";
+import { gateActual } from "@/lib/semaforo";
 
 export type ScopeUser = Pick<AuthUser, "id" | "role">;
 export class ValidationError extends Error {
@@ -133,6 +135,25 @@ export function listExpedientes(user: ScopeUser): ExpedienteView[] {
 export function getExpediente(user: ScopeUser, id: string): ExpedienteView | null {
   const row = rowsFor(user, id)[0];
   return row ? enrich(row) : null;
+}
+
+// Búsqueda del gestor: mismo alcance que listExpedientes, consulta parametrizada y solo campos mínimos.
+export function buscarExpedientes(user: ScopeUser, q: string, limite = 8): Array<{ id: string; folio: string; cliente_nombre: string; gate: string }> {
+  const texto = q.trim().slice(0, 80);
+  if (texto.length < 2) return [];
+  const scope = visibleWhere(user);
+  const patron = `%${escaparLike(texto)}%`;
+  const database = getDatabase();
+  const filas = database.prepare(`
+    SELECT e.id, e.folio, cu.display_name AS cliente_nombre
+    FROM expedientes e JOIN users cu ON cu.id = e.cliente_id
+    WHERE ${scope.sql} AND (e.folio LIKE ? ESCAPE '\\' OR cu.display_name LIKE ? ESCAPE '\\')
+    ORDER BY e.folio LIMIT ?
+  `).all(...scope.params, patron, patron, Math.min(Math.max(1, limite), 8)) as Array<{ id: string; folio: string; cliente_nombre: string }>;
+  return filas.map((fila) => {
+    const gates = database.prepare("SELECT gate_code, status FROM gates WHERE expediente_id = ?").all(fila.id) as Array<{ gate_code: string; status: string }>;
+    return { id: fila.id, folio: fila.folio, cliente_nombre: fila.cliente_nombre, gate: nombreGate(gateActual(gates)) };
+  });
 }
 
 export function listActiveClients(user: ScopeUser) {

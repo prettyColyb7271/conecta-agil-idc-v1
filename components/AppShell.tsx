@@ -8,6 +8,7 @@ import { ROLE_LABEL, Role } from "@/data/mock";
 import { clearSession, useSession } from "@/lib/session";
 import NotificationsBell from "@/components/NotificationsBell";
 import MensajesMenu from "@/components/MensajesMenu";
+import BuscadorGestor from "@/components/BuscadorGestor";
 import ChatFlotante from "@/components/ChatFlotante";
 import PieContacto, { ContactoAyuda } from "@/components/PieContacto";
 import { useMensajesNoLeidos } from "@/lib/mensajes-no-leidos-client";
@@ -25,6 +26,8 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   coordinador_idc: [
     { href: "/gestor", label: "Inicio" },
     { href: "/gestor/mensajes", label: "Mensajes" },
+    { href: "/gestor/expedientes", label: "Expedientes" },
+    { href: "/gestor/clientes", label: "Clientes" },
     { href: "/gestor/proyectos", label: "Proyectos" },
     { href: "/gestor/usuarios", label: "Usuarios" },
     { href: "/cuenta", label: "Mi cuenta" },
@@ -203,6 +206,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
           <Image src="/logo_blanco_1.png" alt="IDC Sistemas Eléctricos" width={384} height={183} className="h-7 w-auto sm:h-8" priority />
         </div>
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+          {role === "coordinador_idc" && <BuscadorGestor disabled={navigationDisabled} />}
           <div ref={iconGroupRef} className="flex shrink-0 items-center gap-1">
             <div className="relative">
               <NotificationsBell

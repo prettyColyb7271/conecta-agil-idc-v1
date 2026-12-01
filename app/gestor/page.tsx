@@ -87,7 +87,7 @@ export default async function Page() {
   return (
     <>
       <GestorInicio proyectos={proyectos} pendientes={pendientes} datosReales indicadores={indicadores} gatesVencidos={gatesVencidos} plazoConfigurado={plazoConfigurado} />
-      <LocalGestorReview usuarioId={user.id} />
+      <LocalGestorReview usuarioId={user.id} inhabiles={inhabiles} />
     </>
   );
 }

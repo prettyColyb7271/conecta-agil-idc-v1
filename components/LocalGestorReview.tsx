@@ -98,7 +98,7 @@ function Punto({ color }: { color: string }) {
   return <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: color }} aria-hidden />;
 }
 
-export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) {
+export default function LocalGestorReview({ usuarioId, inhabiles = [] }: { usuarioId: string; inhabiles?: string[] }) {
   const [expedientes, setExpedientes] = useState<Expediente[]>([]);
   const [selId, setSelId] = useState<string>("");
   const [requirements, setRequirements] = useState<Requirement[]>([]);
@@ -495,7 +495,7 @@ export default function LocalGestorReview({ usuarioId }: { usuarioId: string }) 
               const status = statusGate(etapa.code);
               const activo = gateSel === etapa.code;
               const gate = gates.find((item) => item.gate_code === etapa.code);
-              const plazo = status === "abierto" && gate ? plazoGate(gate, new Date()) : null;
+              const plazo = status === "abierto" && gate ? plazoGate(gate, new Date(), inhabiles) : null;
               return (
                 <li key={etapa.code}>
                   <button

@@ -107,6 +107,21 @@ export const proyectos: {
   { folio: "IDC-2026-009", proyecto: "Paneles solares oficinas", cliente: "Despacho Ejemplo", tramite: "Interconexión FV MT", estatus: "entiempo", gate: 8, responsable: "Gestor IDC Demo" },
 ];
 
+// Listado de expedientes y clientes del Gestor IDC en la demo (datos ficticios; no usa SQLite).
+export const GESTOR_DEMO_ID = "demo-gestor";
+export const filasListadoDemo: {
+  id: string; folio: string; clienteId: string; cliente: string; gate: number; dia: number | null; plazo: number | null;
+  estatus: Estatus; responsableId: string | null; responsable: string | null; tension: "MT" | "BT"; actualizado: string;
+}[] = [
+  { id: "IDC-2026-021", folio: "IDC-2026-021", clienteId: "c-industrias", cliente: "Industrias Ejemplo S.A. de C.V.", gate: 3, dia: 4, plazo: 4, estatus: "riesgo", responsableId: GESTOR_DEMO_ID, responsable: "Gestor IDC Demo", tension: "MT", actualizado: "2026-11-27T16:30:00.000Z" },
+  { id: "IDC-2026-017", folio: "IDC-2026-017", clienteId: "c-parque", cliente: "Parque Norte S.A.", gate: 5, dia: 6, plazo: 4, estatus: "atrasado", responsableId: GESTOR_DEMO_ID, responsable: "Gestor IDC Demo", tension: "MT", actualizado: "2026-11-24T18:10:00.000Z" },
+  { id: "IDC-2026-014", folio: "IDC-2026-014", clienteId: "c-logistica", cliente: "Logística Sonora S.A.", gate: 6, dia: 2, plazo: 3, estatus: "entiempo", responsableId: GESTOR_DEMO_ID, responsable: "Gestor IDC Demo", tension: "MT", actualizado: "2026-11-26T15:00:00.000Z" },
+  { id: "IDC-2026-009", folio: "IDC-2026-009", clienteId: "c-despacho", cliente: "Despacho Ejemplo", gate: 8, dia: 1, plazo: 2, estatus: "entiempo", responsableId: GESTOR_DEMO_ID, responsable: "Gestor IDC Demo", tension: "MT", actualizado: "2026-11-25T20:45:00.000Z" },
+  { id: "IDC-2026-023", folio: "IDC-2026-023", clienteId: "c-parque", cliente: "Parque Norte S.A.", gate: 2, dia: 1, plazo: 3, estatus: "entiempo", responsableId: "demo-gestor-2", responsable: "Gestora IDC Demo Dos", tension: "BT", actualizado: "2026-11-30T17:20:00.000Z" },
+  { id: "IDC-2026-024", folio: "IDC-2026-024", clienteId: "c-comercial", cliente: "Comercial Ficticia S.A.", gate: 1, dia: 3, plazo: 1, estatus: "atrasado", responsableId: "demo-gestor-2", responsable: "Gestora IDC Demo Dos", tension: "BT", actualizado: "2026-11-23T19:05:00.000Z" },
+  { id: "IDC-2026-025", folio: "IDC-2026-025", clienteId: "c-logistica", cliente: "Logística Sonora S.A.", gate: 4, dia: 3, plazo: 3, estatus: "riesgo", responsableId: "demo-gestor-2", responsable: "Gestora IDC Demo Dos", tension: "MT", actualizado: "2026-11-29T14:15:00.000Z" },
+];
+
 export type EstadoUsuario = "pendiente" | "activo" | "bloqueado" | "baja";
 export const usuariosIniciales: { id: string; nombre: string; rol: Role; estado: EstadoUsuario }[] = [
   { id: "u1", nombre: "Prudencio Villa Buenaventura", rol: "cliente", estado: "pendiente" },
