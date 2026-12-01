@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { en } from "@/lib/i18n/en";
 import { es } from "@/lib/i18n/es";
 
 const boton = { display: "inline-flex", borderRadius: 6, background: "#5885b1", color: "#fff", padding: "8px 16px", fontSize: 14, fontWeight: 600, textDecoration: "none", border: 0, cursor: "pointer" } as const;
 
+const subscribeIdioma = () => () => {};
+const leerIdioma = () => document.cookie.split("; ").some((cookie) => cookie === "conecta-idioma=en") ? "en" as const : "es" as const;
+
 export default function ErrorGlobal({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  const [idioma, setIdioma] = useState<"es" | "en">("es");
-  useEffect(() => {
-    setIdioma(document.cookie.split("; ").some((cookie) => cookie === "conecta-idioma=en") ? "en" : "es");
-  }, []);
+  const idioma = useSyncExternalStore(subscribeIdioma, leerIdioma, () => "es");
   const e = idioma === "en" ? en.errores : es.errores;
   return (
     <html lang={idioma}>

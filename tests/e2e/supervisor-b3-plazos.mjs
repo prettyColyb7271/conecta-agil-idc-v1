@@ -69,10 +69,11 @@ try {
   const code = `
     import { esDiaHabil, sumarDiasHabiles, diasHabilesTranscurridos, plazoGate } from "./lib/plazos.ts";
     import { semaforoExpediente } from "./lib/semaforo.ts";
-    import { formatoFecha } from "./lib/fechas.ts";
+    import { formatoFechaCorta } from "./lib/i18n/index.ts";
     const gate = (inicio, dias, hoy, inhabiles = []) => plazoGate({ inicio_at: inicio, plazo_dias_habiles: dias }, hoy, inhabiles);
     console.log(JSON.stringify({
-      fecha: formatoFecha("2026-01-01"),
+      fechaEs: formatoFechaCorta("2026-11-02", "es"),
+      fechaEn: formatoFechaCorta("2026-11-02", "en"),
       monday: sumarDiasHabiles("2026-11-27", 1, []),
       holiday: esDiaHabil("2026-11-16", ["2026-11-16"]),
       night: diasHabilesTranscurridos("2026-11-30T23:30:00-07:00", "2026-11-30T23:30:00-07:00", []),
@@ -83,7 +84,9 @@ try {
       observed: semaforoExpediente([{gate_code:"G1",status:"abierto",inicio_at:"2026-12-01",plazo_dias_habiles:3}], [{requirement_code:"R01",status:"observado"}], "2026-12-02", [])
     }));`;
   const pure = JSON.parse(execFileSync(process.execPath, [tsx, "-e", code], { cwd: root, env, encoding: "utf8" }).trim());
-  check("Días inhábiles se muestran dd/mm/aaaa con formatoFecha", pure.fecha === "01/01/2026" && /formatoFecha\(item\.fecha\)/.test(fs.readFileSync(path.join(root, "components", "PlazosGateConfig.tsx"), "utf8")));
+  check("Días inhábiles se localizan sin desplazar la fecha calendario",
+    pure.fechaEs === "02/11/2026" && pure.fechaEn === "11/02/2026" &&
+    /formatoFechaCorta\(item\.fecha, idioma\)/.test(fs.readFileSync(path.join(root, "components", "PlazosGateConfig.tsx"), "utf8")));
   check("Viernes a lunes suma un día hábil", pure.monday === "2026-11-30");
   check("El festivo sembrado no cuenta", pure.holiday === false);
   check("23:30 en Hermosillo pertenece al mismo día", pure.night === 1);

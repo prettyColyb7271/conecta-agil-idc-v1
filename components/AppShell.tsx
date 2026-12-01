@@ -17,6 +17,7 @@ import { useTema } from "@/lib/tema";
 import { useT } from "@/components/useT";
 import { fmt, formatoFechaLarga } from "@/lib/i18n";
 import preguntasFrecuentesEn from "@/content/dudas-frecuentes.en.json";
+import { usePrefs } from "@/components/prefs";
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
   cliente: [
@@ -87,7 +88,7 @@ function MessagesToolbarButton({
       aria-label={fmt(t.shell.mensajesSinLeer, { n: count })}
       title={unread.error ? t.shell.errorMensajes : t.comun.mensajes}
       onClick={onOpenChat}
-      className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-9"
     >
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M4 5h16v11H9l-5 4V5Z" />
@@ -139,6 +140,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
   const now = useClock();
   const { tema, alternarTema } = useTema();
   const { t, idioma } = useT();
+  const { apply } = usePrefs();
   const etiqueta = (label: string) => t.shell.nav[label as keyof typeof t.shell.nav] ?? label;
   const localMode = process.env.NEXT_PUBLIC_MODO === "local";
   const [openDropdown, setOpenDropdown] = useState<ToolbarDropdown | null>(null);
@@ -201,6 +203,12 @@ export default function AppShell({ role, children, navigationDisabled = false }:
     window.dispatchEvent(new Event("conecta-abrir-mensajes"));
   }
 
+  function cambiarIdioma() {
+    setOpenDropdown(null);
+    apply(tema === "oscuro", idioma === "en" ? "es" : "en");
+    router.refresh();
+  }
+
   // Protección DEMO: sin sesión (o con otro rol) regresa al login
   useEffect(() => {
     if (session === undefined) return;
@@ -216,7 +224,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
         </div>
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           {role === "coordinador_idc" && <BuscadorGestor disabled={navigationDisabled} />}
-          <div ref={iconGroupRef} className="flex shrink-0 items-center gap-1">
+          <div ref={iconGroupRef} className="flex shrink-0 items-center gap-0 sm:gap-1">
             <div className="relative">
               <NotificationsBell
                 localMode={localMode}
@@ -248,7 +256,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                   aria-label={t.comun.ayuda}
                   title={navigationDisabled ? t.shell.primeroOneAuth : t.comun.ayuda}
                   onClick={() => abrirDropdown("help")}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-9"
                 >
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <circle cx="12" cy="12" r="9" />
@@ -287,12 +295,21 @@ export default function AppShell({ role, children, navigationDisabled = false }:
             )}
             <button
               type="button"
+              aria-label={t.barra.cambiarIdioma}
+              title={t.barra.cambiarIdioma}
+              onClick={cambiarIdioma}
+              className="grid h-8 w-7 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-[10px] font-bold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 sm:h-9 sm:w-8"
+            >
+              <span aria-hidden="true">{idioma === "en" ? "ES" : "EN"}</span>
+            </button>
+            <button
+              type="button"
               data-tema-toggle
               aria-label={tema === "oscuro" ? t.shell.modoClaro : t.shell.modoOscuro}
               aria-pressed={tema === "oscuro"}
               title={tema === "oscuro" ? t.shell.modoClaro : t.shell.modoOscuro}
               onClick={alternarTema}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/35 bg-transparent text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 sm:h-9 sm:w-9"
             >
               {tema === "oscuro" ? (
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -314,7 +331,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                 aria-controls="toolbar-account-dropdown"
                 aria-label={fmt(t.shell.menuDe, { nombre: session?.name ?? t.shell.roles[role] })}
                 onClick={() => abrirDropdown("account")}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/55 bg-[#1b3d66] text-xs font-bold text-white hover:bg-[#254d7e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/55 bg-[#1b3d66] text-xs font-bold text-white hover:bg-[#254d7e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10c98a] focus-visible:outline-offset-2 sm:h-9 sm:w-9"
               >
                 {initials(session?.name ?? "") || "?"}
               </button>

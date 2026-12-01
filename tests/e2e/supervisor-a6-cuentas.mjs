@@ -296,7 +296,7 @@ try {
   ok("la pantalla demo de registro informa que no envía correo",
     registrationSource.includes("Demo: no se envía correo.") && registrationSource.includes("{!LOCAL_MODE"));
   ok("Cuentas muestra expedientes activos solo para Gestores y oculta Mostrar si no hay dato",
-    adminUsersSource.includes('user.role === "coordinador_idc" && ` · Expedientes activos a su cargo: ${user.responsible_count}`') &&
+    adminUsersSource.includes('user.role === "coordinador_idc" && ` · ${fmt(tx("Expedientes activos a su cargo: {n}"), { n: user.responsible_count })}`') &&
     revealSource.includes("isCaptured(item.masked)") && revealSource.includes("no capturado(?:s)?"));
   ok("Recuperación desactiva enlace y código para una cuenta bloqueada",
     recoveryUiSource.includes("Desbloquea la cuenta antes de entregar el código o el enlace.") &&

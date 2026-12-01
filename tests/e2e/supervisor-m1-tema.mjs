@@ -227,7 +227,7 @@ try {
   check("El Panel conserva cabecera #5885b1 y cuerpo #b6cde3", panel.cabecera === "rgb(88, 133, 177)" && panel.cuerpo === "rgb(182, 205, 227)");
   await seguridad.close();
 
-  // 2. Botón: uno por rol, con etiqueta y estado; sin idioma.
+  // 2. Botón de tema y selector de idioma por rol.
   const aria = { claro: "Cambiar a modo oscuro", oscuro: "Cambiar a modo claro" };
   for (const [clave, ruta] of [["cliente", "/portal"], ["gestor", "/gestor"], ["admin", "/admin"], ["cfe", "/seguridad"]]) {
     const contexto = await nuevoContexto(clave);
@@ -249,7 +249,7 @@ try {
     });
     check(`${clave}: un solo botón de tema, ${aria.claro}, aria-pressed=false, 36 px, tras ayuda/campana y antes de las iniciales`,
       await boton.count() === 1 && datos.etiqueta === aria.claro && datos.presionado === "false" && datos.orden && datos.tamano?.join("x") === "36x36");
-    check(`${clave}: no existe botón de idioma (EN/ES, inglés, English)`, datos.idioma === 0);
+    check(`${clave}: existe exactamente un selector EN/ES junto al tema`, datos.idioma === 1);
     if (clave === "cliente") {
       // 3. Cambio, persistencia y reversibilidad.
       await pagina.waitForLoadState("networkidle");

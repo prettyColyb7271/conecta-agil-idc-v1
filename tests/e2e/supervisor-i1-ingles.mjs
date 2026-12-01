@@ -57,12 +57,13 @@ try {
   const salida = execFileSync(process.execPath, [tsx, "-e", `
     import { formatoFechaLarga, formatoFechaCorta, formatoFechaHoraIdioma, normalizarIdioma } from "./lib/i18n/index.ts";
     const d = new Date("2026-11-30T18:54:00-07:00");
-    console.log(JSON.stringify({ en: formatoFechaLarga(d, "en"), es: formatoFechaLarga(d, "es"), cortaEn: formatoFechaCorta(d, "en"), cortaEs: formatoFechaCorta(d, "es"), horaEn: formatoFechaHoraIdioma(d, "en"), horaEs: formatoFechaHoraIdioma(d, "es"), n: [normalizarIdioma("en"), normalizarIdioma("fr"), normalizarIdioma(undefined), normalizarIdioma("EN")] }));
+    console.log(JSON.stringify({ en: formatoFechaLarga(d, "en"), es: formatoFechaLarga(d, "es"), cortaEn: formatoFechaCorta(d, "en"), cortaEs: formatoFechaCorta(d, "es"), calendarioEn: formatoFechaCorta("2026-11-02", "en"), calendarioEs: formatoFechaCorta("2026-11-02", "es"), horaEn: formatoFechaHoraIdioma(d, "en"), horaEs: formatoFechaHoraIdioma(d, "es"), n: [normalizarIdioma("en"), normalizarIdioma("fr"), normalizarIdioma(undefined), normalizarIdioma("EN")] }));
   `], { cwd: root, encoding: "utf8" });
   const fechas = JSON.parse(salida.trim().split("\n").pop());
   check("Fecha larga en inglés, en hora de Hermosillo: Monday, November 30, 2026 at 6:54 PM", /^Monday, November 30, 2026 at 6:54\sPM$/.test(fechas.en));
   check("Fecha larga en español, en hora de Hermosillo", /^lunes, 30 de noviembre de 2026 a las 6:54\sp\.\s?m\.$/i.test(fechas.es));
   check("Fecha corta: 11/30/2026 en inglés y 30/11/2026 en español", fechas.cortaEn === "11/30/2026" && fechas.cortaEs === "30/11/2026");
+  check("Las fechas calendario ISO conservan el día y se localizan como 11/02 o 02/11", fechas.calendarioEn === "11/02/2026" && fechas.calendarioEs === "02/11/2026");
   check("Fechas administrativas conservan la zona de Hermosillo y usan el formato del idioma", fechas.horaEn === "11/30/2026 06:54 PM" && fechas.horaEs === "30/11/2026 18:54");
   check("Un idioma desconocido, vacío o en mayúsculas cae en español", fechas.n.join() === "en,es,es,es");
 
@@ -98,7 +99,7 @@ try {
   await page.goto(`${base}/`, { waitUntil: "load" });
   check("Por defecto la app abre en español y con <html lang=\"es\">", await page.locator("html").getAttribute("lang") === "es" && (await page.locator("body").innerText()).includes("INICIO SESIÓN"));
   await page.getByRole("button", { name: "Configuración" }).click();
-  await page.locator("select").selectOption("en");
+  await page.getByRole("combobox").first().selectOption("en");
   await page.getByRole("button", { name: "Guardar" }).click();
   await page.waitForTimeout(300);
   const cookies = await ctx.cookies(base);
@@ -112,11 +113,11 @@ try {
   await page.reload({ waitUntil: "load" });
   check("El login se ve en inglés tras recargar (SIGN IN)", await page.locator("html").getAttribute("lang") === "en" && (await page.locator("body").innerText()).includes("SIGN IN"));
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.locator("select").selectOption("es");
+  await page.getByRole("combobox").first().selectOption("es");
   await page.getByRole("button", { name: "Save" }).click();
   await page.waitForTimeout(300);
   check("Volver a Español desde el login actualiza también la cookie", (await ctx.cookies(base)).find((c) => c.name === "conecta-idioma")?.value === "es");
-  check("En esta parte (I1a) todavía no existe el botón EN/ES de la barra", await page.getByRole("button", { name: /Cambiar a inglés|Switch to Spanish/ }).count() === 0);
+  check("El login conserva su selector de preferencias y no muestra el EN/ES de la barra autenticada", await page.getByRole("button", { name: /Cambiar a inglés|Switch to Spanish/ }).count() === 0);
   await ctx.close();
 
   // 4. I1b · Cliente: sesión ficticia y pantallas del cliente en inglés y en español.
@@ -281,6 +282,77 @@ try {
   check("Account page: contact fields and save action hydrate in English",
     cuentaCliente.includes("Account information") && cuentaCliente.includes("Contact phone (optional)") && cuentaCliente.includes("Save phone number") && !cuentaCliente.includes("Datos de la cuenta"));
   await contextoCuenta.close();
+
+  const probarSelectorIdioma = async ({ role, sessionToken, ruta, tituloIngles }) => {
+    const contexto = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await contexto.addCookies([{ name: "conecta-session", value: sessionToken, url: base }, { name: "conecta-idioma", value: "es", url: base }]);
+    await contexto.addInitScript((perfil) => {
+      localStorage.setItem("conecta-session", JSON.stringify({ name: "Fictitious user", role: perfil }));
+      localStorage.setItem("conecta-tema", "oscuro");
+    }, role);
+    const pagina = await contexto.newPage();
+    await pagina.goto(`${base}${ruta}`, { waitUntil: "load" });
+    await pagina.waitForTimeout(500);
+    const antes = await pagina.evaluate(() => {
+      const fecha = document.querySelector("[data-fecha-corta]");
+      const spans = [...(fecha?.querySelectorAll("span") ?? [])];
+      return {
+        fechaVisible: Boolean(fecha && fecha.getBoundingClientRect().width && spans.length === 2 && spans.every((span) => span.getBoundingClientRect().height > 0 && span.scrollWidth <= span.clientWidth && span.textContent?.trim())),
+        tema: document.documentElement.getAttribute("data-tema"),
+      };
+    });
+    const cambioAIngles = pagina.getByRole("button", { name: "Cambiar a inglés" });
+    const tieneSelector = await cambioAIngles.count() === 1 && await cambioAIngles.innerText() === "EN";
+    if (tieneSelector) await cambioAIngles.click();
+    await pagina.waitForFunction(() => document.documentElement.lang === "en");
+    const en = await pagina.evaluate(() => ({
+      lang: document.documentElement.lang,
+      theme: document.documentElement.getAttribute("data-tema"),
+      cookie: document.cookie.split("; ").find((item) => item.startsWith("conecta-idioma=")),
+      prefs: JSON.parse(localStorage.getItem("conecta-prefs") ?? "null"),
+    }));
+    const inglesVisible = await pagina.locator("main").innerText();
+    const selectorEn = pagina.getByRole("button", { name: "Switch to Spanish" });
+    const enCorrecto = en.lang === "en" && en.theme === "oscuro" && en.cookie === "conecta-idioma=en" && en.prefs?.lang === "en" && en.prefs?.dark === true &&
+      inglesVisible.includes(tituloIngles) && await selectorEn.count() === 1 && await selectorEn.innerText() === "ES";
+    if (await selectorEn.count()) await selectorEn.click();
+    await pagina.waitForFunction(() => document.documentElement.lang === "es");
+    const regreso = await pagina.evaluate(() => ({
+      lang: document.documentElement.lang,
+      theme: document.documentElement.getAttribute("data-tema"),
+      cookie: document.cookie.split("; ").find((item) => item.startsWith("conecta-idioma=")),
+    }));
+    check(`Selector EN/ES para ${role}: alterna idioma, conserva modo oscuro y la fecha se lee a 390 px`,
+      tieneSelector && antes.tema === "oscuro" && enCorrecto && regreso.lang === "es" && regreso.theme === "oscuro" && regreso.cookie === "conecta-idioma=es" &&
+      antes.fechaVisible);
+    await contexto.close();
+  };
+  await probarSelectorIdioma({ role: "cliente", sessionToken: token, ruta: "/portal", tituloIngles: "Program goals" });
+  await probarSelectorIdioma({ role: "coordinador_idc", sessionToken: gestorToken, ruta: "/gestor", tituloIngles: "Challenge goals" });
+  await probarSelectorIdioma({ role: "admin_seguridad", sessionToken: adminToken, ruta: "/admin", tituloIngles: "Security administration" });
+
+  const directorioCapturas = path.join(root, "docs", "reporte", "capturas");
+  fs.mkdirSync(directorioCapturas, { recursive: true });
+  const capturarI1 = async ({ numero, nombre, role, sessionToken, ruta, viewport }) => {
+    const contexto = await browser.newContext({ viewport: { width: viewport[0], height: viewport[1] } });
+    await contexto.addCookies([{ name: "conecta-session", value: sessionToken, url: base }, { name: "conecta-idioma", value: "en", url: base }]);
+    await contexto.addInitScript((perfil) => {
+      localStorage.setItem("conecta-session", JSON.stringify({ name: "Fictitious user", role: perfil }));
+    }, role);
+    const pagina = await contexto.newPage();
+    await pagina.goto(`${base}${ruta}`, { waitUntil: "load" });
+    await pagina.waitForTimeout(600);
+    const imagen = await pagina.screenshot({ path: path.join(directorioCapturas, nombre) });
+    const [ancho, alto] = viewport;
+    check(`Captura ${numero}: datos ficticios en inglés, PNG ${ancho}×${alto}`,
+      imagen.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" &&
+      imagen.readUInt32BE(16) === ancho && imagen.readUInt32BE(20) === alto);
+    await contexto.close();
+  };
+  await capturarI1({ numero: 67, nombre: "67-i1-cliente-english.png", role: "cliente", sessionToken: token, ruta: "/portal", viewport: [1366, 768] });
+  await capturarI1({ numero: 68, nombre: "68-i1-gestor-reportes-english.png", role: "coordinador_idc", sessionToken: gestorToken, ruta: "/gestor/reportes?periodo=90d", viewport: [1366, 768] });
+  await capturarI1({ numero: 69, nombre: "69-i1-admin-english.png", role: "admin_seguridad", sessionToken: adminToken, ruta: "/admin", viewport: [1366, 768] });
+  await capturarI1({ numero: 70, nombre: "70-i1-mobile-english.png", role: "cliente", sessionToken: token, ruta: "/portal", viewport: [390, 844] });
 
   // 5. Traducciones auxiliares con el código real.
   const seed = fs.readFileSync(path.join(root, "lib", "db", "seed.ts"), "utf8");

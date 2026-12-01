@@ -10,6 +10,12 @@ No se ejecutó `:3140`, no se migró la base real, no se leyó el `.env.local` r
 
 ## Regresión aislada del código integrado
 
+## Cierre I1
+
+En la copia aislada `C:\Users\DELL\.copilot\wt-q`, rama `paso-i1-ingles`, sin `.env.local`, el build local, lint, TypeScript y plantillas terminaron con exit 0. Lint conserva una advertencia preexistente en `components/AltaProyecto.tsx`. `npm run test:e2e:isolated` completó las **46 suites con conteo: 1,583 ✅ / 0 ❌**, incluida la compilación demo. Resultados principales: I1 **72 ✅**, B3 **20 ✅**, migración 017 **10 ✅**, M1 **64 ✅**, D1c **25 ✅**, A6 **26 ✅**, A7 **40 ✅** y demo **26 ✅**, todos sin fallos. Las capturas 67–70 se regeneraron con datos ficticios; dimensiones y SHA-256 constan en `PASO_I1.md`.
+
+No se usó `:3140`, la base real, `.env.local` ni servicios externos; no hubo push, merge ni despliegue. I1 queda pendiente de revisión del supervisor.
+
 ## Actualización D1c
 
 Validación completa en una copia aislada de la rama `paso-d1c`, basada en `desarrollo` (`a39b536`), con `npm ci`: lint, TypeScript, revisión de plantillas, builds de producción local y demo, y regresión completa pasaron. La regresión sumó **1,208 ✅ / 0 ❌** en 38 suites con conteo; D1c obtuvo **25 ✅ / 0 ❌** y la suite demo **15 ✅ / 0 ❌**. La suite D1c en modo captura obtuvo **27 ✅ / 0 ❌**. `npm run capturas` verificó 36 PNG; se renovaron las capturas existentes donde aparece la barra superior y se añadieron las imágenes 45–48. Las pruebas usaron datos ficticios; no se tocó `:3140`, la base real ni `.env.local`, y no hubo push, merge ni despliegue. Pendiente de revisión del supervisor.
@@ -94,7 +100,7 @@ Estas pruebas verifican reglas y flujos con datos ficticios; no miden el desempe
 
 ## M1 — Modo oscuro
 
-`supervisor-m1-tema.mjs` verifica que el modo claro conserve sus colores (con y sin sistema operativo en oscuro), un solo botón de tema por perfil sin botón de idioma, el cambio sin recargar, la persistencia, el almacenamiento bloqueado, que el login no cambie, la ausencia de fondos blancos y el contraste (≥ 4.5:1; 3:1 en texto grande) en las pantallas, menús y chat, el QR en blanco y la ausencia de scroll horizontal a 390 px. `supervisor-d1c-barra.mjs` y `supervisor-d1-demo.mjs` ahora esperan exactamente un botón de tema y ninguno de idioma.
+`supervisor-m1-tema.mjs` verifica que el modo claro conserve sus colores (con y sin sistema operativo en oscuro), un botón de tema y exactamente un selector EN/ES por perfil, el cambio sin recargar, la persistencia, el almacenamiento bloqueado, que el login no cambie, la ausencia de fondos blancos y el contraste (≥ 4.5:1; 3:1 en texto grande) en las pantallas, menús y chat, el QR en blanco y la ausencia de scroll horizontal a 390 px. `supervisor-d1c-barra.mjs` y `supervisor-d1-demo.mjs` esperan el control de idioma además del tema; la demo sigue sin consultar SQLite.
 
 ## E7 — Páginas de error propias
 

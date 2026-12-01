@@ -451,16 +451,16 @@ try {
   const filtered = await adminLogin.session.get(`/api/admin/access?eventType=a7_fixture&userId=${encodeURIComponent(adminUserId)}&from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`);
   ok("filtros por usuario, tipo y rango de fechas limitan los resultados", filtered.status === 200 && filtered.json?.total === 57);
   const spanishEvent = await adminLogin.session.get("/api/admin/access?eventType=login_ok");
-  ok("Accesos entrega fecha dd/mm/aaaa hh:mm y etiqueta en español con código interno para tooltip",
+  ok("API de Accesos conserva fecha ISO y etiqueta de evento con código interno para tooltip",
     spanishEvent.status === 200 &&
-    /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(spanishEvent.json?.events[0]?.createdAt ?? "") &&
+    /^\d{4}-\d{2}-\d{2}T/.test(spanishEvent.json?.events[0]?.createdAt ?? "") &&
     spanishEvent.json?.events[0]?.event === "Inicio de sesión" &&
     spanishEvent.json?.events[0]?.eventType === "login_ok");
   ok("formatoFechaHora y límites de día usan America/Hermosillo", timezoneHelpersMatchHermosillo());
   ok("correo enmascarado e IPv4/IPv6 truncadas conservan el formato seguro", auditPrivacyHelpersMatchRequirements());
   const hermosilloEvent = await adminLogin.session.get("/api/admin/access?eventType=login_ok&from=2026-11-28&to=2026-11-28");
   ok("el filtro del 28/11 incluye el evento de las 23:30 de Hermosillo",
-    hermosilloEvent.status === 200 && hermosilloEvent.json?.events.some((event) => event.createdAt === "28/11/2026 23:30"));
+    hermosilloEvent.status === 200 && hermosilloEvent.json?.events.some((event) => event.createdAt === "2026-11-29T06:30:00.000Z"));
   const invalidDate = await adminLogin.session.get("/api/admin/access?from=2026-02-30");
   ok("rechaza fechas inválidas en filtros", invalidDate.status === 400);
 

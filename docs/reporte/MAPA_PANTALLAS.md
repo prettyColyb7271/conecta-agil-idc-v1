@@ -2,7 +2,7 @@
 
 ## Base de lectura
 
-Este mapa describe la aplicación hasta D1b y el avance de D1c en la rama local `paso-d1c`, basada en `a39b536` y pendiente de revisión. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
+Este mapa describe la aplicación hasta I1 en la rama local `paso-i1-ingles`, pendiente de revisión del supervisor. No está aprobada ni integrada. La demo es ilustrativa; para cuentas persistentes y expedientes locales se necesita `APP_MODE=local`.
 
 En la rama local B3, pendiente de revisión, se agregan plazos al portal, al inicio y revisión del Gestor y a la configuración del admin. Las capturas 49–52 muestran estas pantallas con datos ficticios.
 
@@ -28,7 +28,7 @@ Fuente editable: [`diagramas/figura3-pantallas-por-perfil.mmd`](diagramas/figura
 
 El menú del Cliente también incluye un enlace al aviso de privacidad. El registro no habilita una cuenta automáticamente; la solicitud se revisa en la instancia local.
 
-En las pantallas autenticadas, la barra superior D1c presenta notificaciones, mensajes y ayuda cuando corresponden al perfil, además del menú de cuenta con iniciales. Conserva la fecha y dirección existentes y permanece en modo claro. Las imágenes 45–48 muestran los estados por perfil y en celular.
+En las pantallas autenticadas, la barra superior presenta notificaciones, mensajes y ayuda cuando corresponden al perfil, selector de idioma, tema y menú de cuenta con iniciales. La fecha y la dirección se conservan; el modo claro sigue siendo el predeterminado. Las imágenes 45–48 muestran la barra por perfil y en celular.
 
 ## Cliente
 
@@ -95,4 +95,8 @@ El chat demo es ilustrativo: usa solo el almacenamiento de cada navegador, con c
 
 ## Modo oscuro (paso M1)
 
-Todas las pantallas con barra superior (cliente, gestor, admin y `gestor_tramites_cfe`) incluyen un botón luna/sol junto a la ayuda (o a la campana en admin y CFE). El modo claro es el predeterminado, incluso con el sistema operativo en oscuro; la preferencia se guarda en `localStorage` (`conecta-tema`). El login, el registro y el aviso de privacidad conservan su propio modo y no cambian. El QR de OneAuth y los códigos de respaldo siguen en blanco. No existe selector EN/ES (paso I1, posterior al 2 de diciembre). Capturas 53–56.
+Todas las pantallas con barra superior (cliente, gestor, admin y `gestor_tramites_cfe`) incluyen un botón luna/sol junto a la ayuda (o a la campana en admin y CFE). El modo claro es el predeterminado, incluso con el sistema operativo en oscuro; la preferencia se guarda en `localStorage` (`conecta-tema`). El login, el registro y el aviso de privacidad conservan su propio modo y no cambian. El QR de OneAuth y los códigos de respaldo siguen en blanco. Capturas 53–56.
+
+## Selector de idioma (paso I1)
+
+La barra autenticada ofrece EN/ES en todos los perfiles. Cambia la preferencia y la cookie `conecta-idioma`, conserva el tema actual y actualiza las pantallas servidor. La aplicación abre en español por defecto; el login conserva su selector de idioma independiente. En móvil, la fecha y la hora permanecen legibles a 390 px. Capturas 67–70 muestran cliente, gestor, admin y móvil con datos ficticios.

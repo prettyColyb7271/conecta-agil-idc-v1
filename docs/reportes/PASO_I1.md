@@ -1,10 +1,10 @@
-# Paso I1 — Inglés en la app (I1a + I1b, sin botón EN/ES)
+# Paso I1 — Inglés en la app (I1a–I1d)
 
 ## Estado
 
-**Parcial.** Se terminaron **I1a (infraestructura)** e **I1b (cliente)** y la rama queda en verde. **No se hicieron I1c ni I1d** (gestor, admin y pantallas comunes) y **no se montó el botón EN/ES**, tal como pide el prompt cuando la noche no alcanza: nunca un botón que deja la app a medias. **No está aprobado** (pendiente de revisión del supervisor). Rama `paso-i1-ingles`, desde `paso-e2-reportes` (`792108f`), en copia aislada. Sin push, merge, Vercel, `:3140`, base real ni `.env.local`. Sin migración ni dependencias nuevas. No se cambió el diseño.
+**I1a, I1b, I1c e I1d están implementados en la rama local `paso-i1-ingles`, en la copia aislada `C:\Users\DELL\.copilot\wt-q`. El botón EN/ES se habilitó solo al completar las traducciones. I1 sigue pendiente de revisión del supervisor y no está aprobado ni integrado.** Sin push, merge, Vercel, `:3140`, base real ni `.env.local`. Sin migración ni dependencias nuevas.
 
-Commits: `62bbae0` (infraestructura y suite) y `e522129` (ajuste de la prueba M1 y avisos de lint). El commit de documentación que los sigue figura en el tablero.
+Commits locales: `f485eb7`/`1a007b9` (I1b), `e77f20f`, `5a98084`, `8e1401e`, `f1e904d`, `a222939` (I1c), `783d531` (I1d) y el commit final del selector, la cobertura y las capturas: **pendiente de crear**.
 
 ## Qué se hizo (I1a)
 
@@ -26,30 +26,36 @@ Commit `f485eb7`. Solo el cliente, sin botón EN/ES (el idioma se elige con la c
 - Corrección encontrada por la prueba: `detalleSemaforo` no reconocía «1 día hábil de atraso».
 - Diccionarios: **238 claves** por idioma (antes 41).
 
-Pruebas: I1 23 → 47 ✅; `supervisor-m1-tema` (63 → 64) acepta ahora los cambios de `prefs.tsx` del idioma inicial. Regresión completa en copia aislada, sin `.env.local`: **1,558 ✅ / 0 ❌ en 46 suites** (logs `regresion-i1b-2.log`; el intento previo, con 1 ❌ en M1 por la comprobación de `prefs.tsx`, se descartó por ser error de prueba).
+Validación histórica de I1b: suite I1 47 ✅ y regresión de aquella etapa **1,558 ✅ / 0 ❌ en 46 suites**. El resultado actual de cierre se registra abajo; no sustituirlo por los conteos de etapas previas.
 
-Quedan en español en I1b, a propósito o pendientes: las descripciones de los requisitos que vienen de la base («Vigente; a nombre del titular»), los errores que devuelve la API, el contenido de la demo (`data/mock.ts`), el aviso de privacidad y todo lo que escriben las personas. Además, la barra y el menú (AppShell) siguen en español hasta I1d. En la tabla de documentos a 390 px la página ya se desbordaba en español (476 px); en inglés queda en 481 px (diferencia de 5 px); no se rediseñó.
-## Pruebas (I1a)
+## I1c, I1d y selector final
 
-- Nueva `tests/e2e/supervisor-i1-ingles.mjs` (23 ✅), registrada en `isolated.mjs` (puerto 3229): diccionarios con las mismas claves y sin valores vacíos; glosario; nombres de Gate por código contra `etapas.ts`; fechas largas y cortas; idioma desconocido → español; el HTML del servidor trae `lang="en"` con la cookie (respuesta cruda, no solo el DOM) y `lang="es"` sin ella o con una inválida; en el navegador, guardar English en el login escribe la cookie y `conecta-prefs.lang`, el login se ve en inglés al recargar y volver a Español actualiza la cookie; diseño intacto (`globals.css`, `ui.tsx`, `AuthShell.tsx`), `prefs.tsx` y `layout.tsx` con solo los cambios permitidos. También comprueba que **aún no existe** el botón EN/ES.
-- `supervisor-m1-tema.mjs` (63 → 64 ✅): `prefs.tsx` ya no está en la lista de archivos que no pueden cambiar; ahora una comprobación aparte exige que solo sume la cookie. Es un ajuste esperado por el prompt.
-- D1c y las demás suites no cambian: la regla «ningún botón de idioma» sigue vigente porque el botón no existe todavía. Cuando se monte el botón (I1d), D1c y M1 deberán exigir exactamente uno a ≥ 640 px.
+- **I1c (Gestor):** diccionario y AppShell; inicio y listas; revisión local; reportes y exportación CSV/PDF, en bloques con commits separados.
+- **I1d (admin y comunes):** administración, seguridad/MFA, cuenta, almacenamiento, auditoría, integraciones y errores; fechas administrativas localizadas. Las fechas ISO de calendario se formatean en UTC para no retroceder un día en Hermosillo.
+- **EN/ES:** se muestra en perfiles autenticados una vez terminadas las traducciones. Cambia la cookie `conecta-idioma` y `conecta-prefs.lang`, conserva el tema, y refresca las vistas de servidor. El login mantiene sus propias preferencias y no muestra el selector de la barra.
+- **Móvil:** controles compactos bajo 640 px para evitar desbordamiento; la fecha corta y la hora permanecen visibles a 390 × 844 para cliente, gestor y admin.
+- Se excluyen intencionalmente contenido de usuarios, errores originados por APIs, avisos legales y datos de requisitos almacenados en español. FX1 (tabla de formatos CFE a 390 px) queda para otro paso.
 
-## Verificación
+## Pruebas finales
 
-Lint, `tsc`, `plantillas:check`, build local y build demo en exit 0. Regresión completa en copia aislada sin `.env.local` (`npm run test:e2e:isolated`, con build local previo):
-
-**1,534 ✅ / 0 ❌ en 46 suites con conteo.** I1 23, E2 57, demo 26, E1E8 65, M1 64, S1S2 47, E7 29, D1c 25, B3 20, migración 017 10, chat 61.
-
-Intentos descartados (logs `regresion-intento1-m1.log` y `regresion-intento2-sin-build-local.log`): el 1.º falló solo en la comprobación M1 de `prefs.tsx` (ajustada arriba) y el 2.º se ejecutó sin recompilar el build local tras el build demo (50 fallos de «APP_MODE=local no coincide»). Errores de prueba y de procedimiento, no del código.
+- `supervisor-i1-ingles.mjs`: **72 ✅ / 0 ❌**; alternancia ES↔EN en cliente, gestor y admin, conservación del tema, cookie, `<html lang>`, contenido traducido, fecha móvil y fechas ISO de calendario en ambos idiomas.
+- `supervisor-m1-tema.mjs`: **64 ✅ / 0 ❌**.
+- `supervisor-d1c-barra.mjs`: **25 ✅ / 0 ❌**.
+- `npm run test:e2e:isolated`, en la copia `wt-q` sin `.env.local`: **1,583 ✅ / 0 ❌ en 46 suites con conteo**. B3 **20 ✅ / 0 ❌**, migración 017 **10 ✅ / 0 ❌**, A6 **26 ✅ / 0 ❌**, A7 **40 ✅ / 0 ❌** y demo **26 ✅ / 0 ❌**. Build demo incluido; registro íntegro en los archivos de sesión.
+- `npm run lint`: exit 0, con una advertencia preexistente en `components/AltaProyecto.tsx`; `npx tsc --noEmit`: exit 0; `npm run plantillas:check`: 5 DOCX y F-01 PDF válidos; build local con `APP_MODE=local` y `NEXT_PUBLIC_MODO=local`: exit 0.
+- Hash final del commit local: **pendiente de crear**.
 
 ## Capturas
 
-**67–70 quedan pendientes explícitas**: dependen de pantallas traducidas (gestor, cliente, admin y celular con el menú de iniciales), que no existen sin I1b–I1d.
+Generadas con datos ficticios y verificadas como PNG: 67 cliente, 68 reportes del gestor, 69 admin y 70 portal móvil 390 × 844. El índice está en [`INDICE_REPORTE_FINAL.md`](../reporte/INDICE_REPORTE_FINAL.md).
 
-## Pendiente
+| Captura | Dimensiones | SHA-256 |
+|---|---:|---|
+| 67 · Cliente | 1366 × 768 | `F8E3D59016AF05FA817DFF9E345D105097EC72CA7E371B828B5B9FDC29F732AF` |
+| 68 · Reportes del gestor | 1366 × 768 | `953DCF8FB1EABC9D3E2D8AE592CC92E5B24F9A1E69324C261BEDCE31D9DD6C75` |
+| 69 · Admin | 1366 × 768 | `624FD9EF65232EFA6EAB2D1A38DEED0D33F0E2578E39CBD5F56D5A6F19A52F0D` |
+| 70 · Portal móvil | 390 × 844 | `FBC32C4E8503B6CE507D5D4C3C6417FBA6A2DBE768FDB68CFACFFE83B442D4B3` |
 
-- **I1c** (gestor) e **I1d** (admin y pantallas comunes): pantallas y componentes (~450 KB de TSX) con texto en español dentro del código; el catálogo de requisitos R01…, `content/dudas-frecuentes.json`, los encabezados del CSV de E2, los avisos de S1 + S2 y las páginas de error de E7.
-- **Botón EN/ES** en el último commit (≥ 640 px junto a la luna; en celular dentro del menú de iniciales), ajustando D1c y M1.
-- No se traducen, por diseño: lo que escriben las personas, el aviso de privacidad (en inglés solo con la nota de revisión legal), los formatos CFE y los PDF, los correos y las notificaciones guardadas.
-- Revisión del supervisor.
+## Estado
+
+I1 queda pendiente exclusivamente de revisión del supervisor. No hubo push, merge, despliegue, uso de `:3140`, acceso a la base real ni servicios externos.

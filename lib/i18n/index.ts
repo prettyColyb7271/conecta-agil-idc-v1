@@ -61,7 +61,8 @@ export function formatoFechaLarga(fecha: string | Date, idioma: Idioma): string 
 }
 
 export function formatoFechaCorta(fecha: string | Date, idioma: Idioma): string {
-  return new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-MX", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Hermosillo" }).format(aFecha(fecha));
+  const timeZone = typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? "UTC" : "America/Hermosillo";
+  return new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-MX", { day: "2-digit", month: "2-digit", year: "numeric", timeZone }).format(aFecha(fecha));
 }
 
 export function formatoFechaHoraIdioma(fecha: string | Date, idioma: Idioma): string {

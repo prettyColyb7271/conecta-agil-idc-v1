@@ -101,10 +101,10 @@ try {
   check("La campana demo muestra avisos de ejemplo con contador ficticio",
     await notificationPanel.getByText("Ejemplo", { exact: true }).count() === 3 &&
     await notificationPanel.getByText("Mensaje nuevo", { exact: true }).isVisible());
-  check("La barra demo no consulta notificaciones del servidor, muestra un solo botón de tema y ningún idioma",
+  check("La barra demo no consulta notificaciones del servidor y muestra un botón de tema y uno de idioma",
     notificationRequests.length === 0 &&
     await page.locator("header button[data-tema-toggle]").count() === 1 &&
-    await page.locator('header button[aria-label*="inglés" i], header button[aria-label*="english" i], header button[aria-label*="idioma" i]').count() === 0);
+    await page.locator('header button[aria-label="Cambiar a inglés"]').count() === 1);
   await page.keyboard.press("Escape");
   const botonTema = page.locator("header button[data-tema-toggle]");
   await botonTema.click();
@@ -173,8 +173,8 @@ try {
   check("Cliente y gestor comparten la conversación en el mismo navegador y sobrevive a recargar", true);
   await page.getByRole("button", { name: "Cerrar Sesión" }).click();
   await login(page, "admin_seguridad");
-  check("Admin demo ve campana, tema e iniciales, sin globo ni ayuda",
-    await page.locator("header button").count() === 3 &&
+  check("Admin demo ve campana, idioma, tema e iniciales, sin globo ni ayuda",
+    await page.locator("header button").count() === 4 &&
     await page.locator('header button[aria-label="Ayuda"], header button[aria-label^="Mensajes,"]').count() === 0);
   await page.getByRole("button", { name: "Notificaciones, 3 sin leer" }).click();
   const adminNotificationPanel = page.locator("#toolbar-notifications-dropdown");

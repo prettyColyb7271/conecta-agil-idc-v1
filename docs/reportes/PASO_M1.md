@@ -2,7 +2,7 @@
 
 ## Estado
 
-Implementado en la rama `paso-m1-modo-oscuro`, desde `desarrollo` (`76e34ed`), en una copia aislada. M1 **no está aprobado** (pendiente de revisión del supervisor). No hubo push, merge, Vercel, `:3140`, base real ni `.env.local`.
+Implementado en la rama `paso-m1-modo-oscuro`, desde `desarrollo` (`76e34ed`), en una copia aislada. M1 fue **aprobado por el supervisor** en `c01d6eb`. No hubo push, merge, Vercel, `:3140`, base real ni `.env.local`.
 
 Commits: `4e48781` (código y pruebas) y el commit de documentación que lo sigue (ver el hash final en el tablero).
 
@@ -39,7 +39,7 @@ Se quedan en blanco por diseño: el QR de OneAuth y los códigos de respaldo.
 
 ## Cambios a pruebas existentes
 
-- `supervisor-d1c-barra.mjs` y `supervisor-d1-demo.mjs`: antes exigían «sin tema ni idioma» y 4/2/2 botones; ahora exigen **exactamente un botón de tema y ninguno de idioma** y 5/3/3 botones (cliente y gestor / admin / CFE). El demo suma dos comprobaciones de alternar tema sin tocar SQLite (la sonda sigue intacta).
+- `supervisor-d1c-barra.mjs` y `supervisor-d1-demo.mjs`: en la validación original de M1 exigían exactamente un botón de tema y ninguno de idioma. Tras el paso I1, se actualizaron para exigir también exactamente un selector EN/ES; ahora comprueban 6/4/4 botones (cliente y gestor / admin / CFE). El demo confirma que el selector no provoca consultas a SQLite.
 - Nueva `supervisor-m1-tema.mjs` (55 ✅), registrada en `isolated.mjs`.
 
 ## Verificación
@@ -48,7 +48,7 @@ Regresión completa en copia aislada sin `.env.local`, con lint, `tsc`, `plantil
 
 **1,297 ✅ / 0 ❌ en 41 suites con conteo** (1,240 anteriores + 55 de M1 + 2 de demo). M1 55 ✅, D1c 25 ✅, demo 19 ✅, B3 20 ✅, migración 017 10 ✅, chat 61 ✅.
 
-M1 verifica: modo claro con los mismos colores (con y sin sistema en oscuro); un botón por perfil y ningún botón de idioma; cambio sin recargar, persistencia y `data-tema` antes de hidratar; almacenamiento bloqueado; login sin cambios; sin fondos blancos y contraste suficiente en todas las pantallas del paso, menús desplegables y chat; QR en blanco; sin scroll horizontal a 390 px.
+M1 verifica: modo claro con los mismos colores (con y sin sistema en oscuro); un botón de tema por perfil y, tras I1, exactamente un selector EN/ES; cambio sin recargar, persistencia y `data-tema` antes de hidratar; almacenamiento bloqueado; login sin cambios; sin fondos blancos y contraste suficiente en todas las pantallas del paso, menús desplegables y chat; QR en blanco; sin scroll horizontal a 390 px.
 
 ## Capturas
 
@@ -64,7 +64,7 @@ Revisión sobre `0fa9b6f` (regresión del supervisor 1,297 ✅ / 0 ❌).
 
 Verificación: lint, `tsc`, plantillas, build local y demo en exit 0; regresión completa en copia aislada sin `.env.local`: **1,304 ✅ / 0 ❌ en 41 suites** (M1 62, D1c 25, demo 19, B3 20, migración 017 10, chat 61).
 
-## Pendiente
+## Seguimiento
 
-- EN/ES (inglés) **no se replicó**: es el paso I1, después del 2 de diciembre.
-- Revisión del supervisor. M1 entra a la presentación solo si queda aprobado el martes 1 dic a las 22:00.
+- EN/ES no formó parte del alcance de M1; quedó implementado posteriormente en I1, cuya revisión del supervisor sigue pendiente.
+- La fecha móvil y los selectores EN/ES se verifican en la regresión actual de I1.

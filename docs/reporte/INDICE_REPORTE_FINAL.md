@@ -21,3 +21,7 @@
 | 64 | [Expedientes del gestor en celular 390 × 844 (tarjetas)](capturas/64-e1-expedientes-celular.png) |
 | 65 | [Reportes del gestor con datos ficticios](capturas/65-e2-reportes.png) |
 | 66 | [Reportes del gestor en vista de impresión (PDF)](capturas/66-e2-reportes-impresion.png) |
+| 67 | [Portal del cliente en inglés (datos ficticios)](capturas/67-i1-cliente-english.png) |
+| 68 | [Reportes del gestor en inglés (datos ficticios)](capturas/68-i1-gestor-reportes-english.png) |
+| 69 | [Inicio del admin en inglés (datos ficticios)](capturas/69-i1-admin-english.png) |
+| 70 | [Portal móvil en inglés, 390 × 844 (datos ficticios)](capturas/70-i1-mobile-english.png) |
