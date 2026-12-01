@@ -86,3 +86,7 @@ La matriz de roles y los permisos están implementados en el servidor. No hay bo
 El registro en Vercel funciona como pantalla de la demo, pero el API de registro responde 404 en `APP_MODE=demo`; no crea cuentas persistentes. Por lo tanto, el administrador no puede asignar allí un rol a una cuenta recién registrada. La creación y aprobación de cuentas requieren una instancia local que use base persistente.
 
 El chat demo es ilustrativo: usa solo el almacenamiento de cada navegador, con conversaciones precargadas compartidas entre los perfiles seleccionados en ese navegador. El Gestor IDC ve tres clientes ficticios; el Cliente solo ve su expediente de ejemplo. No utiliza las rutas de chat del servidor, SQLite ni correos reales; el selector de perfil no proporciona seguridad. Si el almacenamiento falla, muestra el ejemplo en solo lectura. Las capturas 40–44 corresponden al chat D1b y las 45–48 a la barra D1c, verificadas en una copia aislada.
+
+## Modo oscuro (paso M1)
+
+Todas las pantallas con barra superior (cliente, gestor, admin y `gestor_tramites_cfe`) incluyen un botón luna/sol junto a la ayuda (o a la campana en admin y CFE). El modo claro es el predeterminado, incluso con el sistema operativo en oscuro; la preferencia se guarda en `localStorage` (`conecta-tema`). El login, el registro y el aviso de privacidad conservan su propio modo y no cambian. El QR de OneAuth y los códigos de respaldo siguen en blanco. No existe selector EN/ES (paso I1, posterior al 2 de diciembre). Capturas 53–56.

@@ -91,3 +91,7 @@ La suite A10 verifica la rotación con `.env.local` ficticio, los scopes OAuth a
 ## Interpretación
 
 Estas pruebas verifican reglas y flujos con datos ficticios; no miden el desempeño de un piloto ni demuestran el cumplimiento de metas de operación. La consulta de expediente sí se registra en auditoría sin guardar contenido, lo cual permite medir la meta de consulta menor a cinco minutos durante un ensayo real.
+
+## M1 — Modo oscuro
+
+`supervisor-m1-tema.mjs` verifica que el modo claro conserve sus colores (con y sin sistema operativo en oscuro), un solo botón de tema por perfil sin botón de idioma, el cambio sin recargar, la persistencia, el almacenamiento bloqueado, que el login no cambie, la ausencia de fondos blancos y el contraste (≥ 4.5:1; 3:1 en texto grande) en las pantallas, menús y chat, el QR en blanco y la ausencia de scroll horizontal a 390 px. `supervisor-d1c-barra.mjs` y `supervisor-d1-demo.mjs` ahora esperan exactamente un botón de tema y ninguno de idioma.
