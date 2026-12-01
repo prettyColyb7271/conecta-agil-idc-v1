@@ -96,3 +96,14 @@ Se generaron y revisaron las cuatro capturas en una instancia local aislada, con
 - Esperar «Aprobado por supervisor: Paso B3».
 - Integración: no hacer antes del 3 de diciembre.
 - Sin push ni merge.
+
+## Ajustes de la revisión del supervisor
+
+Rama aislada `paso-b3-ajustes-supervisor` (worktree fuera de OneDrive, sobre `23671d2`), commit `7b43169`.
+
+- `createExpediente` abre G0 con `inicio_at` igual al momento del alta y `plazo_dias_habiles` leído de `gate_plazos`, en la misma transacción; los Gates bloqueados siguen sin inicio ni plazo.
+- «Días inhábiles» del admin muestra dd/mm/aaaa con `formatoFecha`; se siguen guardando como `YYYY-MM-DD`.
+- `supervisor-b3-plazos.mjs` crea el expediente por `POST /api/expedientes` (rol gestor), verifica inicio y plazo de G0 y que el semáforo pasa a «Vence hoy» y luego a atrasado al avanzar `hoy`; añade la comprobación del formato de fecha.
+- Regresión completa en copia aislada sin `.env.local`: **1,240 ✅ / 0 ❌** (40 suites con conteo); B3 **20 ✅ / 0 ❌**, migración 017 **10 ✅ / 0 ❌**, D1c **25 ✅ / 0 ❌**, demo **17 ✅ / 0 ❌**; lint, TypeScript y plantillas con exit 0.
+
+B3 sigue pendiente de revisión del supervisor; no está aprobado ni integrado.
