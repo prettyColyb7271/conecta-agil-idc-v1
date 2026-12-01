@@ -99,4 +99,4 @@ Todas las pantallas con barra superior (cliente, gestor, admin y `gestor_tramite
 
 ## Selector de idioma (paso I1)
 
-La barra autenticada ofrece EN/ES en todos los perfiles. Cambia la preferencia y la cookie `conecta-idioma`, conserva el tema actual y actualiza las pantallas servidor. La aplicación abre en español por defecto; el login conserva su selector de idioma independiente. En móvil, la fecha y la hora permanecen legibles a 390 px. Capturas 67–70 muestran cliente, gestor, admin y móvil con datos ficticios.
+En todos los perfiles autenticados, EN/ES está en la barra a partir de 640 px y en el menú de iniciales por debajo de ese ancho. Cambia la preferencia y la cookie `conecta-idioma`, conserva el tema actual y actualiza las pantallas servidor. La aplicación abre en español por defecto; el login conserva su selector de idioma independiente. En móvil, la fecha y la hora permanecen legibles a 390 px. Capturas 67–70 muestran gestor, cliente con chat, plazos del admin y menú móvil con datos ficticios.

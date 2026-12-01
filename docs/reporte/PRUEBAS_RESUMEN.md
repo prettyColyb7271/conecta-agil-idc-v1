@@ -8,7 +8,11 @@ En la revalidación del cierre visual, con `npm ci --offline` y copia sin `.env.
 
 No se ejecutó `:3140`, no se migró la base real, no se leyó el `.env.local` real, no hubo llamadas reales a Zoho/Resend, push, merge ni despliegue.
 
-## Regresión aislada del código integrado
+## I1-fix — selector de idioma
+
+En `C:\Users\DELL\.copilot\wt-q`, sin `.env.local`, se validó el código que quedó en `e269d65`: lint, TypeScript, plantillas y builds local y demo con exit 0. Lint conserva una advertencia preexistente. `npm run test:e2e:isolated` terminó con **1,590 ✅ / 0 ❌ en 46 suites con conteo**: I1 **77**, D1c **27**, M1 **64**, E1E8 **65**, E2 **57**, B3 **20**, migración 017 **10** y demo **26**, todos sin fallos.
+
+Una primera ejecución focalizada de D1c, en paralelo con I1, falló en una comprobación de contadores; la repetición serial y la regresión completa pasaron, sin causa determinada. Se renovaron las capturas 67–70 con datos ficticios. El detalle de escenarios, hashes y la observación de traducción de Gate 8 está en [`PASO_I1.md`](../reportes/PASO_I1.md). El supervisor aprobó las traducciones, pero I1-fix queda pendiente de revisión; no se integró.
 
 ## Cierre I1
 
@@ -100,7 +104,7 @@ Estas pruebas verifican reglas y flujos con datos ficticios; no miden el desempe
 
 ## M1 — Modo oscuro
 
-`supervisor-m1-tema.mjs` verifica que el modo claro conserve sus colores (con y sin sistema operativo en oscuro), un botón de tema y exactamente un selector EN/ES por perfil, el cambio sin recargar, la persistencia, el almacenamiento bloqueado, que el login no cambie, la ausencia de fondos blancos y el contraste (≥ 4.5:1; 3:1 en texto grande) en las pantallas, menús y chat, el QR en blanco y la ausencia de scroll horizontal a 390 px. `supervisor-d1c-barra.mjs` y `supervisor-d1-demo.mjs` esperan el control de idioma además del tema; la demo sigue sin consultar SQLite.
+`supervisor-m1-tema.mjs` verifica que el modo claro conserve sus colores (con y sin sistema operativo en oscuro), los controles de tema e idioma por perfil, el cambio sin recargar, la persistencia, el almacenamiento bloqueado, que el login no cambie, la ausencia de fondos blancos y el contraste (≥ 4.5:1; 3:1 en texto grande) en las pantallas, menús y chat, el QR en blanco y la ausencia de scroll horizontal a 390 px. En móvil el selector de idioma está en el menú de iniciales; en escritorio está en la barra. `supervisor-d1c-barra.mjs` y `supervisor-d1-demo.mjs` también cubren estos controles; la demo sigue sin consultar SQLite.
 
 ## E7 — Páginas de error propias
 
