@@ -424,9 +424,11 @@ try {
   // 8. El diseño no cambió (solo cuando hay historial git disponible).
   if (fs.existsSync(path.join(root, ".git"))) {
     try {
-      const protegidos = ["app/globals.css", "components/ui.tsx", "components/prefs.tsx", "app/page.tsx", "app/registro"];
+      const protegidos = ["app/globals.css", "components/ui.tsx", "app/page.tsx", "app/registro"];
       const diff = execFileSync("git", ["diff", "76e34ed", "--", ...protegidos], { cwd: root, encoding: "utf8" });
       check("Los archivos de diseño protegidos no cambiaron respecto de 76e34ed", diff.trim() === "");
+      const prefsCambios = execFileSync("git", ["diff", "76e34ed", "--", "components/prefs.tsx"], { cwd: root, encoding: "utf8" }).split("\n").filter((linea) => /^[+-][^+-]/.test(linea));
+      check("prefs.tsx solo suma la cookie de idioma (I1a); el modo oscuro y el del login no cambian", prefsCambios.every((linea) => linea.startsWith("+") && /cookie|try|catch/.test(linea)));
       const auth = execFileSync("git", ["diff", "76e34ed", "-U0", "--", "components/AuthShell.tsx"], { cwd: root, encoding: "utf8" });
       const cambiosAuth = auth.split("\n").filter((linea) => /^[+-]/.test(linea) && !/^(\+\+\+|---)/.test(linea));
       check("AuthShell solo suma el montaje del pie de contacto (S1)", cambiosAuth.length > 0 && cambiosAuth.every((linea) => linea.startsWith("+") && linea.includes("PieContacto")));
