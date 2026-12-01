@@ -15,3 +15,7 @@
 | 58 | [«Algo salió mal» en celular 390 × 844](capturas/58-e7-algo-salio-mal-movil.png) |
 | 59 | [Portal con el pie de contacto (datos ficticios)](capturas/59-s1-portal-pie-contacto.png) |
 | 60 | [Chat del cliente fuera de horario (datos ficticios)](capturas/60-s2-chat-fuera-de-horario.png) |
+| 61 | [Expedientes del gestor filtrados por semáforo (datos ficticios)](capturas/61-e1-expedientes-filtros.png) |
+| 62 | [Clientes del gestor sin datos de contacto (datos ficticios)](capturas/62-e1-clientes.png) |
+| 63 | [Buscador de folio o cliente en la barra del gestor](capturas/63-e8-buscador-resultados.png) |
+| 64 | [Expedientes del gestor en celular 390 × 844 (tarjetas)](capturas/64-e1-expedientes-celular.png) |
