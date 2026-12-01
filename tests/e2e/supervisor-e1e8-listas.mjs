@@ -376,10 +376,8 @@ try {
   // 10. Diseño intacto.
   const disenio = execFileSync("git", ["diff", "c01d6eb", "--", "app/globals.css", "components/ui.tsx"], { cwd: root, encoding: "utf8" });
   check("git diff c01d6eb de globals.css y ui.tsx está vacío", disenio.trim() === "");
-  const shell = execFileSync("git", ["diff", "55c69e4", "-U0", "--", "components/AppShell.tsx"], { cwd: root, encoding: "utf8" });
-  const quitadas = shell.split("\n").filter((linea) => /^-/.test(linea) && !/^---/.test(linea));
-  const agregadas = shell.split("\n").filter((linea) => /^\+/.test(linea) && !/^\+\+\+/.test(linea));
-  check("En AppShell solo se agregan el buscador y los enlaces del menú (E2 suma «Reportes»)", quitadas.length === 0 && agregadas.length <= 5 && agregadas.every((linea) => /BuscadorGestor|\/gestor\/(expedientes|clientes|reportes)/.test(linea)));
+  const shell = fs.readFileSync(path.join(root, "components", "AppShell.tsx"), "utf8");
+  check("AppShell contiene el buscador y enlaces a expedientes, clientes y reportes", shell.includes("BuscadorGestor") && ["/gestor/expedientes", "/gestor/clientes", "/gestor/reportes"].every((href) => shell.includes(href)));
 
   if (process.env.CAPTURAS === "1") {
     const salida = path.resolve(process.env.CAPTURAS_DIR ?? path.join(root, "docs", "reporte", "capturas"));

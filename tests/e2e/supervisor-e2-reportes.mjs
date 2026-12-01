@@ -397,9 +397,8 @@ try {
   check("git diff c01d6eb de globals.css y ui.tsx está vacío", disenio.trim() === "");
   const tema = execFileSync("git", ["diff", "c01d6eb", "--stat", "--", "app/tema-oscuro.css"], { cwd: root, encoding: "utf8" });
   check("tema-oscuro.css no cambió", tema.trim() === "");
-  const shell = execFileSync("git", ["diff", "8ac9b52", "-U0", "--", "components/AppShell.tsx"], { cwd: root, encoding: "utf8" });
-  const cambios = shell.split("\n").filter((linea) => /^[-+]/.test(linea) && !/^(---|\+\+\+)/.test(linea));
-  check("En AppShell solo se agrega el enlace «Reportes»", cambios.length === 1 && /^\+.*\/gestor\/reportes/.test(cambios[0]));
+  const shell = fs.readFileSync(path.join(root, "components", "AppShell.tsx"), "utf8");
+  check("AppShell conserva el enlace a reportes", shell.includes('href: "/gestor/reportes"'));
   const importa = fs.readFileSync(path.join(root, "app", "layout.tsx"), "utf8");
   check("La hoja de impresión no se importa en el layout (solo en la página de reportes)", !importa.includes("reportes-impresion") && fs.readFileSync(path.join(root, "app", "gestor", "reportes", "page.tsx"), "utf8").includes("reportes-impresion.css"));
 

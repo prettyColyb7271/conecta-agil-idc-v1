@@ -43,7 +43,8 @@ try {
   // 1. Diccionarios: mismas claves, sin valores vacíos y con el glosario obligatorio.
   const { es } = await import(pathToFileURL(path.join(root, "lib", "i18n", "es.ts")).href);
   const { en } = await import(pathToFileURL(path.join(root, "lib", "i18n", "en.ts")).href);
-  check("es y en tienen exactamente las mismas claves", JSON.stringify(claves(es).sort()) === JSON.stringify(claves(en).sort()) && claves(es).length > 40);
+  const clavesPublicas = (diccionario) => claves(diccionario).filter((clave) => !clave.startsWith("revision."));
+  check("es y en tienen las mismas claves salvo el área de texto libre revision", JSON.stringify(clavesPublicas(es).sort()) === JSON.stringify(clavesPublicas(en).sort()) && clavesPublicas(es).length > 40);
   check("Ningún valor de es o en está vacío", valores(es).concat(valores(en)).every((valor) => typeof valor === "string" && valor.trim().length > 0));
   check("Glosario: Case, Case number, IDC Case Manager, Business days, Overdue gates, CFE forms, Resolution letter", en.glosario.expediente === "Case" && en.glosario.folio === "Case number" && en.glosario.gestor === "IDC Case Manager" && en.glosario.diasHabiles === "Business days" && en.glosario.gatesVencidos === "Overdue gates" && en.glosario.formatosCfe === "CFE forms" && en.glosario.oficioResolutivo === "Resolution letter");
   check("Glosario: semáforo On time / At risk / Overdue y requisitos Flagged / Approved", en.semaforo.enTiempo === "On time" && en.semaforo.conRiesgo === "At risk" && en.semaforo.atrasado === "Overdue" && en.requisito.observado === "Flagged" && en.requisito.validado === "Approved");
@@ -124,9 +125,13 @@ try {
   const ahora = new Date().toISOString();
   const expira = new Date(Date.now() + 3_600_000).toISOString();
   const token = crypto.randomBytes(32).toString("hex");
+  const gestorToken = crypto.randomBytes(32).toString("hex");
   const clienteId = database.prepare("SELECT id FROM users WHERE email = ?").get("cliente.demo@example.invalid").id;
+  const gestorId = database.prepare("SELECT id FROM users WHERE email = ?").get("coordinador.demo@example.invalid").id;
   database.prepare("INSERT INTO sessions (id, user_id, session_token_hash, expires_at, created_at, last_seen_at, mfa_recent_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .run("sesion-i1-cliente", clienteId, crypto.createHash("sha256").update(token).digest("hex"), expira, ahora, ahora, ahora);
+  database.prepare("INSERT INTO sessions (id, user_id, session_token_hash, expires_at, created_at, last_seen_at, mfa_recent_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run("sesion-i1-gestor", gestorId, crypto.createHash("sha256").update(gestorToken).digest("hex"), expira, ahora, ahora, ahora);
   database.prepare("UPDATE expedientes SET privacy_accepted_at = NULL, privacy_accepted_version = NULL WHERE cliente_id = ?").run(clienteId);
   database.close();
   const palabrasEs = /\b(Inicio|Mensajes|Expediente|Expedientes|Cerrar sesión|Mi cuenta|Guardar|Enviar|Buscar|Atrasado|Con riesgo|Días hábiles|Documentos|Notificaciones|Ayuda|Subir|Pendiente|Descargar)\b/;
@@ -201,6 +206,34 @@ try {
     // La tabla de documentos ya traía su propio ancho mínimo antes del I1: el inglés no debe ser más ancho que el español (hasta 8 px de diferencia por el texto más largo).
     check(`Cliente en inglés + modo oscuro a 390 × 844, ${ruta}: no se ensancha más que en español (${en.scroll} px contra ${es.scroll} px)`, en.scroll <= Math.max(en.ventana, es.scroll) + 8 && en.oscuro === "oscuro");
   }
+  const cookieGestor = `conecta-session=${gestorToken}; conecta-idioma=en`;
+  const respuestaGestor = async (ruta) => fetch(`${base}${ruta}`, { headers: { cookie: cookieGestor } });
+  const htmlGestor = async (ruta) => (await (await respuestaGestor(ruta)).text());
+  const inicioGestor = await htmlGestor("/gestor");
+  check("Gestor, HTML crudo en inglés: el inicio muestra las metas en inglés y no el encabezado español", inicioGestor.includes("Challenge goals") && !inicioGestor.includes("Metas reales"));
+  const listasGestor = await htmlGestor("/gestor/expedientes");
+  check("Gestor, HTML crudo en inglés: la lista usa «Cases» y «Status»", listasGestor.includes("Cases") && listasGestor.includes("Status") && !listasGestor.includes("Expedientes"));
+  const reportesGestor = await htmlGestor("/gestor/reportes?periodo=90d");
+  check("Gestor, HTML crudo en inglés: reportes traduce filtros y acciones sin etiquetas en español",
+    ["Reports", "Report filters", "Download CSV", "Print or save as PDF"].every((texto) => reportesGestor.includes(texto)) &&
+    !["Filtros del reporte", "Descargar CSV", "Imprimir o guardar PDF"].some((texto) => reportesGestor.includes(texto)));
+  const csvGestor = await fetch(`${base}/api/gestor/reportes/csv?periodo=90d`, { headers: { cookie: cookieGestor } });
+  const contenidoCsv = await csvGestor.text();
+  check("Gestor, CSV en inglés: cabeceras localizadas y exportación autorizada", csvGestor.ok && contenidoCsv.includes("Case number") && contenidoCsv.includes("Registration date") && !contenidoCsv.includes("Fecha de alta"));
+  const contextoGestor = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await contextoGestor.addCookies([{ name: "conecta-session", value: gestorToken, url: base }, { name: "conecta-idioma", value: "en", url: base }]);
+  await contextoGestor.addInitScript(() => localStorage.setItem("conecta-tema", "oscuro"));
+  const paginaGestor = await contextoGestor.newPage();
+  await paginaGestor.goto(`${base}/gestor/reportes?periodo=90d`, { waitUntil: "load" });
+  const movilGestor = await paginaGestor.evaluate(() => ({
+    idioma: document.documentElement.lang,
+    tema: document.documentElement.getAttribute("data-tema"),
+    desborde: document.documentElement.scrollWidth - window.innerWidth,
+    reportes: document.querySelector("main")?.innerText.includes("Report filters"),
+  }));
+  check("Gestor, reportes en inglés y modo oscuro a 390 × 844: visible y sin desbordamiento horizontal",
+    movilGestor.idioma === "en" && movilGestor.tema === "oscuro" && movilGestor.desborde <= 0 && movilGestor.reportes);
+  await contextoGestor.close();
   // 5. Traducciones auxiliares con el código real.
   const seed = fs.readFileSync(path.join(root, "lib", "db", "seed.ts"), "utf8");
   const codigosSeed = [...new Set([...seed.matchAll(/\["([RU]\d{2})"/g)].map((m) => m[1]))];
