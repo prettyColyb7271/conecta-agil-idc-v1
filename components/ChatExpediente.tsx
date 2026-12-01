@@ -5,6 +5,7 @@ import { MessageBox, Panel, SmallButton, StatusBadge } from "@/components/ui";
 import preguntas from "@/content/dudas-frecuentes.json";
 import { formatoFechaHora } from "@/lib/fechas";
 import { enviarDemo, marcarDemo } from "@/lib/demo-mensajes";
+import AvisoRespuestaIdc from "@/components/AvisoRespuestaIdc";
 
 type Role = "cliente" | "coordinador_idc";
 type Mensaje = { id: string; autor_rol: Role; autor_nombre: string; cuerpo: string; created_at: string; otro_leyo: boolean };
@@ -183,6 +184,7 @@ export default function ChatExpediente({ expedienteId, role, modoDemo = false, c
   );
   const contenido = (
     <div className={compacto ? "flex min-h-0 flex-1 flex-col gap-2 p-2.5" : "space-y-2"}>
+      {role === "cliente" && <AvisoRespuestaIdc modoDemo={modoDemo} />}
       {compacto
         ? <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto">{zonaConversacion}</div>
         : zonaConversacion}

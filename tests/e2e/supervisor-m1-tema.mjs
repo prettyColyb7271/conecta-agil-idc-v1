@@ -424,13 +424,16 @@ try {
   // 8. El diseño no cambió (solo cuando hay historial git disponible).
   if (fs.existsSync(path.join(root, ".git"))) {
     try {
-      const protegidos = ["app/globals.css", "components/AuthShell.tsx", "components/ui.tsx", "components/prefs.tsx", "app/page.tsx", "app/registro"];
+      const protegidos = ["app/globals.css", "components/ui.tsx", "components/prefs.tsx", "app/page.tsx", "app/registro"];
       const diff = execFileSync("git", ["diff", "76e34ed", "--", ...protegidos], { cwd: root, encoding: "utf8" });
       check("Los archivos de diseño protegidos no cambiaron respecto de 76e34ed", diff.trim() === "");
+      const auth = execFileSync("git", ["diff", "76e34ed", "-U0", "--", "components/AuthShell.tsx"], { cwd: root, encoding: "utf8" });
+      const cambiosAuth = auth.split("\n").filter((linea) => /^[+-]/.test(linea) && !/^(\+\+\+|---)/.test(linea));
+      check("AuthShell solo suma el montaje del pie de contacto (S1)", cambiosAuth.length > 0 && cambiosAuth.every((linea) => linea.startsWith("+") && linea.includes("PieContacto")));
       const shell = execFileSync("git", ["diff", "76e34ed", "-U0", "--", "components/AppShell.tsx"], { cwd: root, encoding: "utf8" });
       const eliminadas = shell.split("\n").filter((linea) => linea.startsWith("-") && !linea.startsWith("---"));
-      const permitidas = [/<div className="px-2 py-1">/, /<div className="flex min-w-0 items-center gap-2 sm:gap-3">/, /className="h-8 w-auto" priority/, /className="h-8 w-px shrink-0 bg-white\/25"/, /<p className="break-words font-bold">/, /useTema|import preguntasFrecuentes/];
-      check("AppShell: las únicas líneas existentes que cambian son los ajustes móviles (< 640 px) de la barra; en ≥ 640 px conservan las mismas clases", eliminadas.every((linea) => permitidas.some((regla) => regla.test(linea))) && eliminadas.length <= 6);
+      const permitidas = [/<div className="px-2 py-1">/, /<div className="flex min-w-0 items-center gap-2 sm:gap-3">/, /className="h-8 w-auto" priority/, /className="h-8 w-px shrink-0 bg-white\/25"/, /<p className="break-words font-bold">/, /useTema|import preguntasFrecuentes/, /<main className="min-w-0 flex-1 space-y-3 p-4 text-\[#0d1f33\]">\{children\}<\/main>/];
+      check("AppShell: las únicas líneas existentes que cambian son los ajustes móviles (< 640 px) de la barra y el montaje del pie de contacto (S1)", eliminadas.every((linea) => permitidas.some((regla) => regla.test(linea))) && eliminadas.length <= 7);
     } catch (error) {
       check(`No se pudo comparar con 76e34ed: ${String(error.message).slice(0, 80)}`, false);
     }

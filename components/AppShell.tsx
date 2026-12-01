@@ -9,6 +9,7 @@ import { clearSession, useSession } from "@/lib/session";
 import NotificationsBell from "@/components/NotificationsBell";
 import MensajesMenu from "@/components/MensajesMenu";
 import ChatFlotante from "@/components/ChatFlotante";
+import PieContacto, { ContactoAyuda } from "@/components/PieContacto";
 import { useMensajesNoLeidos } from "@/lib/mensajes-no-leidos-client";
 import preguntasFrecuentes from "@/content/dudas-frecuentes.json";
 import { useTema } from "@/lib/tema";
@@ -266,6 +267,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
                     >
                       Escríbenos
                     </button>
+                    <ContactoAyuda />
                   </div>
                 )}
               </div>
@@ -385,7 +387,7 @@ export default function AppShell({ role, children, navigationDisabled = false }:
           </button>
         </aside>
 
-        <main className="min-w-0 flex-1 space-y-3 p-4 text-[#0d1f33]">{children}</main>
+        <main className="min-w-0 flex-1 space-y-3 p-4 text-[#0d1f33]">{children}<PieContacto /></main>
       </div>
       {(role === "cliente" || role === "coordinador_idc") &&
         <ChatFlotante role={role} disabled={navigationDisabled} modoDemo={!localMode} />}

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, ReactNode } from "react";
 import { usePrefs, Lang } from "./prefs";
+import PieContacto from "./PieContacto";
 
 const NAVY = "#1b3d66";
 const SKY = "#d3e4f5";
@@ -121,6 +122,7 @@ export default function AuthShell({ children, logo = "/logo_blanco.png" }: { chi
       </div>
       <footer className={`pb-4 text-center text-sm ${rightText}`}>
         <Link href="/privacidad" className="font-semibold underline">Aviso de privacidad</Link>
+        <PieContacto variante="auth" />
       </footer>
     </main>
   );

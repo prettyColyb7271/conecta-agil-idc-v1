@@ -47,7 +47,7 @@ try {
     ZOHO_PROJECT_ID: "",
     ZOHO_DC: "com",
   };
-  const ports = [Number(port), 3194, 3195, 3196, 3197, 3198, 3201, 3202, 3203, 3204, 3205, 3206, 3207, 3208, 3209, 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3217, 3218, 3220, 3221, 3223, 3224];
+  const ports = [Number(port), 3194, 3195, 3196, 3197, 3198, 3201, 3202, 3203, 3204, 3205, 3206, 3207, 3208, 3209, 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3217, 3218, 3220, 3221, 3223, 3224, 3225, 3226];
   if (!Number.isInteger(ports[0]) || ports[0] < 1 || ports[0] > 65535 || ports[0] === 3140 || new Set(ports).size !== ports.length) {
     throw new Error("ISOLATED_PORT debe ser un puerto libre distinto de 3140 y de los usados por las suites.");
   }
@@ -100,6 +100,7 @@ try {
     ["supervisor-b3-plazos", ["tests/e2e/supervisor-b3-plazos.mjs", root], false],
     ["supervisor-m1-tema", ["tests/e2e/supervisor-m1-tema.mjs", root], false],
     ["supervisor-e7-errores", ["tests/e2e/supervisor-e7-errores.mjs", root], false],
+    ["supervisor-s1s2-contacto", ["tests/e2e/supervisor-s1s2-contacto.mjs", root], false],
     ["supervisor-pasos-1-4", ["tests/e2e/supervisor-pasos-1-4.mjs"], true],
     ["supervisor-documentos", ["tests/e2e/supervisor-documentos.mjs", root], false],
     ["supervisor-paso6", ["tests/e2e/supervisor-paso6.mjs"], true],

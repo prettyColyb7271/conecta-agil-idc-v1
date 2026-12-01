@@ -77,6 +77,10 @@ try {
   check("E7: en demo, una dirección inexistente da 404 con la página en español", noExiste.status === 404 &&
     htmlNoExiste.includes("No encontramos esta página") && !htmlNoExiste.includes("could not be found"));
 
+  const contactoDemo = await fetch(`${base}/api/contacto`);
+  const contactoDemoJson = await contactoDemo.json();
+  check("S1: /api/contacto funciona en demo con los campos vacíos", contactoDemo.status === 200 && contactoDemoJson.telefono === "" && contactoDemoJson.horario.length === 0 && contactoDemoJson.respuestaHorasHabiles === null);
+
   browser = await chromium.launch({ channel: "msedge", headless: true });
   const context = await browser.newContext();
   const page = await context.newPage();

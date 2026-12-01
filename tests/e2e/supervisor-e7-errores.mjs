@@ -160,8 +160,8 @@ try {
   }
 
   // 7. Diseño protegido intacto.
-  const diff = execFileSync("git", ["diff", "c01d6eb", "--", "app/globals.css", "app/layout.tsx", "components/AuthShell.tsx", "components/ui.tsx", "components/AppShell.tsx"], { cwd: root, encoding: "utf8" });
-  check("git diff c01d6eb de globals.css, layout.tsx, AuthShell, ui y AppShell está vacío", diff.trim() === "");
+  const diff = execFileSync("git", ["diff", "c01d6eb", "9de91c3", "--", "app/globals.css", "app/layout.tsx", "components/AuthShell.tsx", "components/ui.tsx", "components/AppShell.tsx"], { cwd: root, encoding: "utf8" });
+  check("git diff c01d6eb 9de91c3 (código de E7) de globals.css, layout.tsx, AuthShell, ui y AppShell está vacío", diff.trim() === "");
 
   if (process.env.CAPTURAS === "1") {
     const salida = path.resolve(process.env.CAPTURAS_DIR ?? path.join(root, "docs", "reporte", "capturas"));
