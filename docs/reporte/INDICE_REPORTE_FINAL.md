@@ -13,3 +13,5 @@
 | 56 | [Celular 390 × 844, gestor en oscuro con el menú de iniciales](capturas/56-m1-movil-gestor-oscuro.png) |
 | 57 | [«No encontramos esta página» en escritorio](capturas/57-e7-no-encontrada-escritorio.png) |
 | 58 | [«Algo salió mal» en celular 390 × 844](capturas/58-e7-algo-salio-mal-movil.png) |
+| 59 | [Portal con el pie de contacto (datos ficticios)](capturas/59-s1-portal-pie-contacto.png) |
+| 60 | [Chat del cliente fuera de horario (datos ficticios)](capturas/60-s2-chat-fuera-de-horario.png) |

@@ -20,6 +20,7 @@ Fuente editable: [`diagramas/figura3-pantallas-por-perfil.mmd`](diagramas/figura
 | `/registro` | Solicitud pública de cuenta Cliente. En local queda pendiente de revisión; en demo el API no la persiste y responde 404. |
 | `/recuperar` | Solicita recuperación con respuesta pública genérica. |
 | `/recuperar/codigo` | Valida un código de un solo uso y permite cambiar la contraseña. |
+| `/api/contacto` | API pública (solo lectura) con teléfono, WhatsApp, correo y horario de IDC para el pie, Ayuda y el chat del cliente. Entrega vacío hasta que IDC proporcione los datos. |
 | `/definir-contrasena` | Define contraseña desde un enlace temporal de un solo uso. |
 | `/cambiar-contrasena` | Cambia la contraseña de la propia cuenta autenticada. |
 | `/privacidad` | Aviso versionado `0.2-borrador`; aún requiere confirmaciones de IDC y revisión legal. |
