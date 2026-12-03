@@ -7,6 +7,7 @@ import { verifyRecentMfa } from "@/lib/admin/recent-mfa";
 import { formatoFechaHora } from "@/lib/fechas";
 import { ROLE_LABEL, type Role } from "@/data/mock";
 import { readJson, RequestInputError } from "@/lib/http";
+import { publicUrl } from "@/lib/public-url";
 import { enqueueZohoCrmOutbox, enqueueZohoOutbox, enqueueZohoUserOutbox, hasCurrentClientConsent } from "@/lib/zoho/outbox";
 import { scheduleZohoDelivery } from "@/lib/zoho/adapter";
 import { canEnableZohoCrmSync, canEnableZohoManagerSync, getZohoTransport, isZohoCrmSyncEnabled, isZohoManagerSyncEnabled } from "@/lib/integrations/settings";
@@ -252,7 +253,7 @@ export async function POST(request: Request) {
       if (!setup) throw new Error("No se pudo generar el enlace de definición de contraseña.");
       return NextResponse.json({
         user: { id, email: maskContactEmail(email), display_name: displayName, role, status: "activo" },
-        setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(),
+        setupUrl: publicUrl(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request).toString(),
         expiresAt: setup.expiresAt,
       }, { status: 201 });
     }
@@ -274,7 +275,7 @@ export async function POST(request: Request) {
       });
       for (const outboxId of outboxIds) scheduleZohoDelivery(outboxId);
       const setup = createPasswordSetupToken(id, actor.id);
-      return NextResponse.json({ user: { id, email: maskContactEmail(email), display_name: displayName, role: "coordinador_idc", status: "activo" }, setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(), expiresAt: setup.expiresAt }, { status: 201 });
+      return NextResponse.json({ user: { id, email: maskContactEmail(email), display_name: displayName, role: "coordinador_idc", status: "activo" }, setupUrl: publicUrl(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request).toString(), expiresAt: setup.expiresAt }, { status: 201 });
     }
     if (!body.userId || !body.action) return NextResponse.json({ error: "Faltan datos." }, { status: 400 });
     if (!["block", "unblock", "revoke", "update_profile", "reset_password", "reset_client_password", "disable_mfa", "deactivate", "reactivate", "sync_zoho", "sync_crm"].includes(body.action)) {
@@ -499,14 +500,14 @@ export async function POST(request: Request) {
         database.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(now, target.id);
         auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "reset_contrasena", entityType: "user", entityId: target.id });
         const setup = createPasswordSetupToken(target.id, actor.id);
-        returnValue = { ok: true, setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(), expiresAt: setup.expiresAt };
+        returnValue = { ok: true, setupUrl: publicUrl(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request).toString(), expiresAt: setup.expiresAt };
       } else if (body.action === "reset_client_password") {
         if (target.role !== "cliente") throw new Error("USER_NOT_CLIENT");
         database.prepare("UPDATE users SET password_hash = ?, must_change_password = 1, updated_at = ? WHERE id = ?").run(hashPassword(crypto.randomBytes(32).toString("base64url")), now, target.id);
         database.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(now, target.id);
         auditEvent({ actorId: actor.id, actorRole: actor.role, eventType: "recuperacion_cliente_generada", entityType: "user", entityId: target.id });
         const setup = createPasswordSetupToken(target.id, actor.id);
-        returnValue = { ok: true, setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(), expiresAt: setup.expiresAt };
+        returnValue = { ok: true, setupUrl: publicUrl(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request).toString(), expiresAt: setup.expiresAt };
       } else if (body.action === "disable_mfa") {
         disableUserMfa(target.id);
         database.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(now, target.id);

@@ -4,6 +4,7 @@ import { maskContactEmail, maskContactPhone, maskSurname, truncateIp } from "@/l
 import { assertSameOrigin, auditEvent, createPasswordSetupToken, getCurrentUser, hashPassword, hashToken, passwordChangeRequired, withTransaction } from "@/lib/auth";
 import { getDatabase } from "@/lib/db/sqlite";
 import { readJson, RequestInputError } from "@/lib/http";
+import { publicUrl } from "@/lib/public-url";
 
 type RecoveryStatus = "pendiente" | "atendida";
 const PUBLIC_RECOVERY_MESSAGE = "Si la cuenta existe, un Gestor IDC o el administrador entregará un enlace por un medio verificado.";
@@ -255,7 +256,7 @@ export async function POST(request: Request) {
         }
       });
       if (!setup) throw new Error("No se pudo crear el enlace de recuperación.");
-      return NextResponse.json({ setupUrl: new URL(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request.url).toString(), expiresAt: setup.expiresAt });
+      return NextResponse.json({ setupUrl: publicUrl(`/definir-contrasena?token=${encodeURIComponent(setup.token)}`, request).toString(), expiresAt: setup.expiresAt });
     }
 
     if (!recovery) return NextResponse.json({ error: "La solicitud de recuperación es obligatoria." }, { status: 400 });

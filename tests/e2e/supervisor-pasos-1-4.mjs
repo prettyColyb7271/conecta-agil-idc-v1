@@ -243,7 +243,9 @@ ok("admin desbloquea Gestor IDC", (await manager.get("/api/expedientes")).status
 const oc = await anon.get("/api/auth/clear?next=//evil.example/x");
 ok("/api/auth/clear no redirige a dominio externo", !(oc.loc ?? "").includes("evil.example"), oc.loc);
 const oc2 = await anon.get("/api/auth/clear?next=/%5Cevil.example/x");
-ok("/api/auth/clear rechaza ruta /\\ externa", oc2.loc === `${B}/`);
+ok("/api/auth/clear rechaza ruta /\\ externa", oc2.loc === "/", oc2.loc);
+const oc3 = await anon.get("/api/auth/clear?next=/portal");
+ok("/api/auth/clear redirige relativo (sirve detrás de un túnel)", oc3.loc === "/portal", oc3.loc);
 const blk = await admin.get("/api/admin/users"); const uA = blk.json?.users?.find((u) => u.display_name === "E2E a");
 await admin.post("/api/admin/users", { userId: uA?.id, action: "block" });
 ok("A bloqueado → API expedientes 401/403", [401, 403].includes((await A.s.get("/api/expedientes")).status));
