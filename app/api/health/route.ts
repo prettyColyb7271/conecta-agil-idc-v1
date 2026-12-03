@@ -2,19 +2,29 @@ import { connection, NextResponse } from "next/server";
 import { getAdapters } from "@/lib/adapters";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+const LOOPBACK_IPS = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
-// Los conteos de tablas solo se muestran a quien entra desde la misma computadora.
-// Detrás de un túnel (Tailscale Funnel, Cloudflare) llega el host público o
-// X-Forwarded-For, y la respuesta queda sin conteos.
-function isLocalRequest(request: Request): boolean {
-  if (request.headers.get("x-forwarded-for") || request.headers.get("x-forwarded-host") || request.headers.get("forwarded")) return false;
-  const host = request.headers.get("host");
-  if (!host) return false;
+function isLocalHost(value: string | null): boolean {
+  if (!value) return false;
   try {
-    return LOCAL_HOSTS.has(new URL(`http://${host}`).hostname);
+    return LOCAL_HOSTS.has(new URL(`http://${value.split(",")[0].trim()}`).hostname);
   } catch {
     return false;
   }
+}
+
+// Los conteos de tablas solo se muestran a quien entra desde la misma computadora.
+// Next agrega x-forwarded-* también a las solicitudes locales, así que se revisa
+// su valor: detrás de un túnel (Tailscale Funnel, Cloudflare) llegan el host
+// público y la IP del visitante, y la respuesta queda sin conteos.
+function isLocalRequest(request: Request): boolean {
+  if (request.headers.get("forwarded")) return false;
+  if (!isLocalHost(request.headers.get("host"))) return false;
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  if (forwardedHost && !isLocalHost(forwardedHost)) return false;
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor && !forwardedFor.split(",").every((ip) => LOOPBACK_IPS.has(ip.trim()))) return false;
+  return true;
 }
 
 export async function GET(request: Request) {
