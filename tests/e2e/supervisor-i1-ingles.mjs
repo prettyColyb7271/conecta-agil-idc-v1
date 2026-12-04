@@ -167,7 +167,7 @@ try {
   check("Cliente en inglés, inicio: Program goals, Case number:, Weeks to energization, Today → Goal y Day N of M business days", ["Program goals", "Case number:", "Weeks to energization", "Today → Goal"].every((t) => main.includes(t)) && /Day \d+ of \d+ business days/.test(main));
   check("Cliente en inglés, inicio: sin palabras en español (Inicio, Expediente, Guardar, Atrasado, Días hábiles, Documentos, Notificaciones…)", !palabrasEs.test(main));
   check("Cliente en inglés, inicio: el semáforo y la etapa salen en inglés (On time / At risk / Overdue y «Registration and data capture»)", /On time|At risk|Overdue/.test(main) && !/En tiempo|Atrasado|Con riesgo/.test(main));
-  check("Cliente en inglés: el aviso de privacidad trae la nota de revisión legal y su texto sigue en español (lang=\"es\")", main.includes("pending legal review") && await sesion.pagina.locator('main [lang="es"]').count() > 0);
+  check("Cliente en inglés: el aviso de privacidad trae su resumen en inglés (lang=\"en\") y la nota de que rige la versión en español", main.includes("The Spanish version of the notice is the one in effect") && main.includes("IDC Sistemas Eléctricos is responsible for the data") && await sesion.pagina.locator('main ul[lang="en"]').count() > 0 && !main.includes("[CONFIRMAR"));
   const fechaEn = (await sesion.pagina.locator("html").getAttribute("lang")) === "en";
   check("Cliente en inglés: <html lang=\"en\" > y el título de la sección «Privacy notice · version»", fechaEn && main.includes("Privacy notice · version"));
   await sesion.contexto.close();

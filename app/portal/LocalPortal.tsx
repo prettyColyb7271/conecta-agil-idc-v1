@@ -11,7 +11,7 @@ import { alertaVigenciaOficio } from "@/lib/vigencia-oficio";
 import AlertaVigenciaOficioBanner from "@/components/AlertaVigenciaOficio";
 import { traducirGateMensaje } from "@/lib/gate-display";
 import { formatoFecha } from "@/lib/fechas";
-import { AVISO_RESUMEN, AVISO_VERSION } from "@/lib/privacidad";
+import { AVISO_RESUMEN, AVISO_RESUMEN_EN, AVISO_VERSION } from "@/lib/privacidad";
 import OptionalMfaPrompt from "@/components/OptionalMfaPrompt";
 import { plazoGate, totalExpediente } from "@/lib/plazos";
 import { useT } from "@/components/useT";
@@ -113,8 +113,8 @@ export default function LocalPortal({ expediente, review, plazoConfigurado, inha
               : <p className="mt-1">{c.avisoLee}</p>}
           </div>
           {idioma === "en" && <p className="font-semibold">{c.avisoRevisionLegal}</p>}
-          <ul className="list-disc space-y-1 pl-5" lang="es">
-            {AVISO_RESUMEN.map((line) => <li key={line}>{line}</li>)}
+          <ul className="list-disc space-y-1 pl-5" lang={idioma === "en" ? "en" : "es"}>
+            {(idioma === "en" ? AVISO_RESUMEN_EN : AVISO_RESUMEN).map((line) => <li key={line}>{line}</li>)}
           </ul>
           <Link href="/privacidad" className="inline-block font-semibold underline">{c.avisoLeer}</Link>
           <label className="flex items-start gap-2 font-semibold">

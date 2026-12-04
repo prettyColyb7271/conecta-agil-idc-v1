@@ -90,7 +90,7 @@ export const en: Diccionario = {
     avisoLeer: "Read the full notice",
     avisoLei: "I have read and accept the privacy notice (version {version}).",
     aceptar: "Accept",
-    avisoRevisionLegal: "The English version of this privacy notice is pending legal review. The Spanish version below is the one in effect.",
+    avisoRevisionLegal: "This English text is a translation for your reference. The Spanish version of the notice is the one in effect.",
     errorAviso: "The notice could not be accepted.",
     errorConexion: "No connection to the server. Please try again.",
     mfaTexto: "Protect your account by linking OneAuth. It is optional for clients.",
